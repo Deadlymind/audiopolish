@@ -109,6 +109,18 @@
   font-size: 12px;
   letter-spacing: 0.04em;
 }
+.audiopolish .cut-bar .cut-mono bdi {
+  text-transform: none;
+  letter-spacing: normal;
+}
+.audiopolish .cut-slider > span {
+  flex-wrap: wrap;
+}
+html:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"])
+  .audiopolish :is(.cut-mono, .ap-length strong, .cut-slider output) {
+  font-family: "Loadout Script", system-ui, sans-serif;
+  letter-spacing: normal;
+}
 .audiopolish .ap-tools {
   margin-top: 12px;
   gap: 8px;

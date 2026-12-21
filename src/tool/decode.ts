@@ -1,3 +1,5 @@
+import { AudioError, DurationError } from "./media";
+
 // Keep the source sample rate and preserve the integer scale on WAV imports.
 // Browser decoders can resample or normalize the two polarities differently.
 export function readPCM(bytes: ArrayBuffer, limit: number) {
@@ -17,14 +19,15 @@ export function readPCM(bytes: ArrayBuffer, limit: number) {
       channels = v.getUint16(data + 2, true);
       rate = v.getUint32(data + 4, true);
       width = v.getUint16(data + 14, true) / 8;
-      if (channels < 1 || channels > 2) throw Error("Choose mono or stereo audio.");
+      if (channels < 1 || channels > 2)
+        throw new AudioError("Choose mono or stereo audio.");
       if ((width !== 2 && width !== 3) || rate < 8000 || rate > 96000) return;
       if (v.getUint16(data + 12, true) !== width * channels) return;
     } else if (tag === 0x64617461 && channels) {
       const count = length / (width * channels);
       if (!Number.isInteger(count)) return;
       if (count < rate * 0.1 || count > rate * limit)
-        throw Error("Choose audio between 0.1 and " + limit + " seconds long.");
+        throw new DurationError(limit);
       const samples = Array.from({ length: channels }, () => new Float32Array(count));
       let offset = data;
       for (let i = 0; i < count; i++) {
@@ -42,7 +45,7 @@ export function readPCM(bytes: ArrayBuffer, limit: number) {
 
 export async function decode(file: File, limit: number) {
   if (file.size > 65 * 1024 * 1024)
-    throw Error("Choose a file smaller than 65 MB.");
+    throw new AudioError("Choose a file smaller than 65 MB.");
   const bytes = await file.arrayBuffer();
   const lossless = readPCM(bytes, limit);
   if (lossless) return lossless;
@@ -50,7 +53,7 @@ export async function decode(file: File, limit: number) {
   try {
     const data = await ctx.decodeAudioData(bytes);
     if (data.duration > limit || data.duration < 0.1)
-      throw Error("Choose audio between 0.1 and " + limit + " seconds long.");
+      throw new DurationError(limit);
     return data;
   } finally {
     await ctx.close();

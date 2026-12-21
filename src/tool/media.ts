@@ -1,6 +1,16 @@
+// Keep app validation distinct from browser-specific exceptions. The editor
+// translates these messages when displaying them, including after a switch.
+export class AudioError extends Error {}
+
+export class DurationError extends AudioError {
+  constructor(readonly limit: number) {
+    super(`Choose audio between 0.1 and ${limit} seconds long.`);
+  }
+}
+
 export function download(blob: Blob, name: string) {
   if (!blob.size)
-    throw Error("The browser returned an empty file. Try another format.");
+    throw new AudioError("The browser returned an empty file. Try another format.");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = name;
@@ -21,13 +31,17 @@ export function timecode(t: number, digits = 3) {
     String(ticks % scale).padStart(digits, "0")
   );
 }
-export function wavName(name: string) {
-  const stem = name
+export function wavStem(name: string) {
+  return name
     .trim()
     .replace(/(?:\.wav)+$/i, "")
     .replace(/[\\/:*?"<>|\u0000-\u001f]/g, "-")
     .replace(/^[. ]+|[. ]+$/g, "");
-  return (stem || "polished") + ".wav";
 }
-export const message = (e: unknown) =>
-  e instanceof Error ? e.message : "The browser could not process that file.";
+export function wavName(name: string, fallback = "polished") {
+  return (wavStem(name) || wavStem(fallback)) + ".wav";
+}
+export const message = (
+  e: unknown,
+  fallback = "The browser could not process that file.",
+) => e instanceof AudioError ? e : new AudioError(fallback);

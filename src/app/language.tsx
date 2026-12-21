@@ -1,6 +1,8 @@
 "use client";
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Languages } from "lucide-react";
+import { normalizeKey, t, setDictionary } from "@/i18n";
+import { useLocale } from "@/use-locale";
 import "./language.css";
 
 export const languages = {
@@ -111,11 +113,8 @@ export function LanguageMenu() {
   );
 }
 
-const normalize = (s: string) => s.replace(/\s+/g, " ").trim();
-// Use only the exact interface strings shipped with this app. Do not feed text
-// from a file, an editable region, or an exported preview into any service.
 const exclude =
-  "[translate=no], [data-user-content], [contenteditable], script, noscript, style, pre, code, kbd, samp, [data-radix-popper-content-wrapper] [contenteditable], [data-export], [data-preview], .ProseMirror, .tiptap, output[data-value], .markdown-body, .md-body, .editor-mirror, .rf-root, .rf-sheet, .doc-sheet, #print-portal, [data-export-root], [data-document], svg text, [role=textbox], .cm-editor, .monaco-editor, [data-language]";
+  "[translate=no]:not(html), [data-user-content], [contenteditable], script, noscript, style, pre, code, kbd, samp, [data-radix-popper-content-wrapper] [contenteditable], [data-export], [data-preview], .ProseMirror, .tiptap, output[data-value], .markdown-body, .md-body, .editor-mirror, .rf-root, .rf-sheet, .doc-sheet, #print-portal, [data-export-root], [data-document], svg text, [role=textbox], .cm-editor, .monaco-editor, [data-language]";
 const attrs = [
   "aria-label",
   "title",
@@ -123,34 +122,98 @@ const attrs = [
   "alt",
   "aria-description",
   "aria-valuetext",
+  "label",
 ];
-// Native confirmation dialogs and labels containing a counter need a lookup
-// before they can be shown. Keep the internal option identifiers unchanged.
-let activeWords: Dictionary = Object.create(null);
-export function localized(text: string) {
-  return activeWords[normalize(text)] || text;
-}
 function lookup(words: Dictionary, s: string) {
-  if (words[s]) return words[s];
+  if (words[s]) return t(s);
   if (s.length > 120) return;
   const suffix = /^(.+?) (\d+(?:[.,]\d+)?%?)$/.exec(s);
   if (suffix && words[suffix[1]]) return words[suffix[1]] + " " + suffix[2];
   const prefix = /^(\d[\d.,]*%?) (.+)$/.exec(s);
   if (prefix && words[prefix[2]]) return prefix[1] + " " + words[prefix[2]];
 }
+// Use exact app-owned keys only. User-provided content stays on the device.
+const failure = {
+  en: [
+    "The language could not be loaded. Check your connection and try again.",
+    "Close",
+  ],
+  fr: [
+    "Impossible de charger la langue. Vérifiez votre connexion et réessayez.",
+    "Fermer",
+  ],
+  ar: ["تعذّر تحميل اللغة. تحقّق من اتصالك وحاول مرة أخرى.", "إغلاق"],
+  tr: ["Dil yüklenemedi. Bağlantınızı kontrol edip tekrar deneyin.", "Kapat"],
+  es: [
+    "No se pudo cargar el idioma. Comprueba la conexión e inténtalo de nuevo.",
+    "Cerrar",
+  ],
+  de: [
+    "Die Sprache konnte nicht geladen werden. Prüfe deine Verbindung und versuche es erneut.",
+    "Schließen",
+  ],
+  it: [
+    "Impossibile caricare la lingua. Controlla la connessione e riprova.",
+    "Chiudi",
+  ],
+  pt: [
+    "Não foi possível carregar o idioma. Verifique a conexão e tente novamente.",
+    "Fechar",
+  ],
+  nl: [
+    "De taal kon niet worden geladen. Controleer je verbinding en probeer het opnieuw.",
+    "Sluiten",
+  ],
+  pl: [
+    "Nie udało się wczytać języka. Sprawdź połączenie i spróbuj ponownie.",
+    "Zamknij",
+  ],
+  ru: [
+    "Не удалось загрузить язык. Проверьте подключение и повторите попытку.",
+    "Закрыть",
+  ],
+  uk: [
+    "Не вдалося завантажити мову. Перевірте підключення й повторіть спробу.",
+    "Закрити",
+  ],
+  hi: [
+    "भाषा लोड नहीं हो सकी। अपना कनेक्शन जाँचें और फिर कोशिश करें।",
+    "बंद करें",
+  ],
+  bn: ["ভাষা লোড করা যায়নি। সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।", "বন্ধ করুন"],
+  id: ["Bahasa tidak dapat dimuat. Periksa koneksi dan coba lagi.", "Tutup"],
+  vi: ["Không thể tải ngôn ngữ. Hãy kiểm tra kết nối rồi thử lại.", "Đóng"],
+  ja: [
+    "言語を読み込めませんでした。接続を確認してもう一度お試しください。",
+    "閉じる",
+  ],
+  ko: ["언어를 불러올 수 없습니다. 연결을 확인하고 다시 시도하세요.", "닫기"],
+  zh: ["无法加载语言。请检查网络连接后重试。", "关闭"],
+  ur: [
+    "زبان لوڈ نہیں ہو سکی۔ اپنا کنکشن چیک کریں اور دوبارہ کوشش کریں۔",
+    "بند کریں",
+  ],
+};
+
+export const localized = t;
+export function useFieldLabel() {
+  useLocale();
+  return t;
+}
 type Copy = { source: string; rendered: string };
 export function LanguageRuntime() {
+  const [failed, setFailed] = useState<Locale | null>(null);
   useEffect(() => {
     let ticket = 0,
       active = true,
       current: Locale = "en",
       words: Dictionary = Object.create(null);
     const entries = new WeakMap<Node, Map<string, Copy>>();
-    function render(node: Node, key: string, value: string) {
-      const prior = entries.get(node)?.get(key);
+    function render(node: Node, attr: string, value: string) {
+      const prior = entries.get(node)?.get(attr);
       const source = prior?.rendered === value ? prior.source : value;
-      if (!source || source.length > 4096) return;
-      const s = normalize(source);
+      if (!source || source.length > 16384) return;
+      const s = normalizeKey(source);
       if (!s) return;
       const translation = lookup(words, s);
       if (!translation && !prior) return;
@@ -159,17 +222,21 @@ export function LanguageRuntime() {
         : source;
       if (next === value) return;
       const known = entries.get(node) || new Map<string, Copy>();
-      known.set(key, { source, rendered: next });
+      known.set(attr, { source, rendered: next });
       entries.set(node, known);
-      if (!key) {
+      if (!attr) {
         const option = node.parentElement;
         if (
           option instanceof HTMLOptionElement &&
           !option.hasAttribute("value")
         )
-          option.value = source.trim();
+          option.setAttribute("value", option.value);
         node.nodeValue = next;
-      } else if (node instanceof Element) node.setAttribute(key, next);
+      } else if (node instanceof Element) node.setAttribute(attr, next);
+    }
+    function attribute(element: Element, attr: string) {
+      const value = element.getAttribute(attr);
+      if (value) render(element, attr, value);
     }
     function walk(node: Node) {
       if (node.nodeType === Node.TEXT_NODE) {
@@ -178,13 +245,7 @@ export function LanguageRuntime() {
         return;
       }
       if (!(node instanceof Element) || node.closest(exclude)) return;
-      const update = (element: Element) => {
-        for (const key of attrs) {
-          const value = element.getAttribute(key);
-          if (value) render(element, key, value);
-        }
-      };
-      update(node);
+      for (const attr of attrs) attribute(node, attr);
       const cursor = document.createTreeWalker(
         node,
         NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
@@ -196,26 +257,82 @@ export function LanguageRuntime() {
           },
         },
       );
-      let next = cursor.nextNode();
-      while (next) {
-        if (next instanceof Element) update(next);
-        else if (!next.parentElement?.matches("iframe,textarea,canvas"))
+      for (let next = cursor.nextNode(); next; next = cursor.nextNode()) {
+        if (next instanceof Element) {
+          for (const attr of attrs) attribute(next, attr);
+        } else if (!next.parentElement?.matches("iframe,textarea,canvas"))
           render(next, "", next.nodeValue || "");
-        next = cursor.nextNode();
+      }
+    }
+    const headEntries = new WeakMap<Element, Copy>();
+    function head() {
+      if (document.documentElement.hasAttribute("data-print-title")) return;
+      for (const element of document.head.querySelectorAll(
+        'title,meta[name="description"],meta[name="twitter:title"],meta[name="twitter:description"],meta[property="og:title"],meta[property="og:description"]',
+      )) {
+        const meta = element instanceof HTMLMetaElement;
+        const value = meta ? element.content : element.textContent || "";
+        const prior = headEntries.get(element);
+        const source = prior?.rendered === value ? prior.source : value;
+        const name = normalizeKey(source);
+        const next =
+          current === "en"
+            ? source
+            : words[name]
+              ? t(name)
+              : name
+                  .split(/(\s+[·|]\s+)/)
+                  .map((label) =>
+                    words[label]
+                      ? t(label)
+                      : label
+                          .split(/(\s+—\s+)/)
+                          .map((part) =>
+                            words[part]
+                              ? t(part)
+                              : words[part + "."]
+                                ? t(part + ".")
+                                : part,
+                          )
+                          .join(""),
+                  )
+                  .join("");
+        if (value === next) continue;
+        headEntries.set(element, { source, rendered: next });
+        if (meta) element.content = next;
+        else element.textContent = next;
       }
     }
     const observer = new MutationObserver((events) => {
-      const nodes = new Set<Node>();
-      for (const e of events) {
-        if (e.type === "childList") {
-          for (const n of e.addedNodes) nodes.add(n);
-        } else nodes.add(e.target);
-      }
+      const added = new Set<Node>();
+      let refreshHead = false;
       observer.disconnect();
-      for (const n of nodes) if (n.isConnected) walk(n);
-      if (active) listen();
+      try {
+        for (const e of events) {
+          if (!e.target.isConnected) continue;
+          if (document.head.contains(e.target)) {
+            refreshHead = true;
+            continue;
+          }
+          if (e.type === "childList") {
+            for (const n of e.addedNodes) added.add(n);
+          } else {
+            entries.get(e.target)?.delete(e.attributeName || "");
+            if (e.target instanceof Element && e.attributeName) {
+              if (!e.target.closest(exclude))
+                attribute(e.target, e.attributeName);
+            } else added.add(e.target);
+          }
+        }
+        for (const n of added)
+          if (n.isConnected && !added.has(n.parentNode || document)) walk(n);
+        if (refreshHead) head();
+      } finally {
+        listen();
+      }
     });
-    const listen = () =>
+    function listen() {
+      if (!active || current === "en") return;
       observer.observe(document.body, {
         attributes: true,
         attributeFilter: attrs,
@@ -223,33 +340,54 @@ export function LanguageRuntime() {
         subtree: true,
         characterData: true,
       });
+      observer.observe(document.head, {
+        attributes: true,
+        attributeFilter: ["content"],
+        childList: true,
+        subtree: true,
+        characterData: true,
+      });
+    }
     async function set(lang: Locale) {
       const id = ++ticket;
+      let map: Dictionary = {};
+      if (lang !== "en") {
+        try {
+          const response = await fetch(
+            "/locales/" + lang + ".json?v=20261221-3",
+            { credentials: "omit" },
+          );
+          if (!response.ok) throw Error();
+          map = await response.json();
+          if (!map || typeof map !== "object" || Array.isArray(map))
+            throw Error();
+        } catch {
+          if (!active || id !== ticket) return;
+          setFailed(lang);
+          try {
+            localStorage.setItem(key, current);
+          } catch {}
+          const url = new URL(location.href);
+          if (url.searchParams.has("lang")) {
+            url.searchParams.set("lang", current);
+            history.replaceState(history.state, "", url);
+          }
+          notify(current);
+          return;
+        }
+      }
+      if (!active || id !== ticket) return;
+      setFailed(null);
+      observer.disconnect();
       try {
-        const map =
-          lang === "en"
-            ? {}
-            : ((await fetch("/locales/" + lang + ".json?v=2026.12.21-1", {
-                credentials: "omit",
-              }).then((r) => {
-                if (!r.ok) throw Error();
-                return r.json();
-              })) as Dictionary);
-        if (!active || id !== ticket) return;
-        observer.disconnect();
         words = Object.assign(Object.create(null), map);
-        activeWords = words;
+        setDictionary(lang, words);
         current = lang;
         notify(lang);
+        head();
         walk(document.body);
-        if (lang !== "en") listen();
-        const alert = document.getElementById("ld-failure");
-        if (alert) alert.hidden = true;
-      } catch {
-        if (!active || id !== ticket) return;
-        const alert = document.getElementById("ld-failure");
-        if (alert) alert.hidden = false;
-        notify(current);
+      } finally {
+        listen();
       }
     }
     const onSelect = (e: Event) => {
@@ -262,31 +400,32 @@ export function LanguageRuntime() {
     window.addEventListener("loadout-select", onSelect);
     window.addEventListener("storage", onStorage);
     const start = preference();
-    if (start !== "en") {
-      try {
+    try {
+      if (new URLSearchParams(location.search).has("lang") || start !== "en")
         localStorage.setItem(key, start);
-      } catch {}
-      void set(start);
-    }
+    } catch {}
+    void set(start);
     return () => {
       active = false;
-      activeWords = Object.create(null);
+      setDictionary("en", {});
       observer.disconnect();
       window.removeEventListener("loadout-select", onSelect);
       window.removeEventListener("storage", onStorage);
     };
   }, []);
+  const lang = failed || "en";
   return (
-    <div translate="no" id="ld-failure" hidden role="alert">
-      Language unavailable. Check your connection and try again.
-      <button
-        type="button"
-        onClick={(e) => {
-          if (e.currentTarget.parentElement)
-            e.currentTarget.parentElement.hidden = true;
-        }}
-      >
-        OK
+    <div
+      translate="no"
+      id="ld-failure"
+      lang={lang}
+      dir={lang === "ar" || lang === "ur" ? "rtl" : "ltr"}
+      hidden={!failed}
+      role="alert"
+    >
+      {failure[lang][0]}
+      <button type="button" onClick={() => setFailed(null)}>
+        {failure[lang][1]}
       </button>
     </div>
   );

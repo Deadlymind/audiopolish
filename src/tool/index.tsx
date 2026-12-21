@@ -12,8 +12,19 @@ import {
   Square,
   Upload,
 } from "lucide-react";
+import { plural, t } from "@/i18n";
+import { useLocale } from "@/use-locale";
 import { decode } from "./decode";
-import { clamp, download, message, timecode, wavName } from "./media";
+import {
+  AudioError,
+  DurationError,
+  clamp,
+  download,
+  message,
+  timecode,
+  wavName,
+  wavStem,
+} from "./media";
 import {
   type PCM,
   type Mix,
@@ -32,13 +43,38 @@ import {
 import "./studio.css";
 import "./wave.css";
 
+// Keep timecodes and editable numeric inputs exact. Only format readouts.
+function audioDisplay(lang: string) {
+  const number = (min: number, max = min) =>
+    new Intl.NumberFormat(lang, {
+      useGrouping: false,
+      minimumFractionDigits: min,
+      maximumFractionDigits: max,
+    }).format;
+  const decimal = number(0, 3);
+  const tenths = number(1);
+  const hundredths = number(2);
+  return {
+    decimal,
+    seconds: (value: number) => t("{value} s", { value: decimal(value) }),
+    hertz: (value: number) => t("{value} Hz", { value: decimal(value) }),
+    kilohertz: (hz: number) => t("{value} kHz", { value: decimal(hz / 1000) }),
+    decibels: (value: number) => t("{value} dB", { value: decimal(value) }),
+    peak: (value: number) =>
+      value === 0 ? "−∞" : tenths(Number(dB(value))),
+    size: (bytes: number) =>
+      bytes < 1000000
+        ? tenths(bytes / 1000) + " " + t("KB")
+        : hundredths(bytes / 1000000) + " " + t("MB"),
+  };
+}
+
 function Slider({
   label,
   value,
   min = 0,
   max = 100,
   step = 1,
-  unit = "",
   caption,
   onChange,
 }: {
@@ -47,19 +83,19 @@ function Slider({
   min?: number;
   max?: number;
   step?: number;
-  unit?: string;
-  caption?: string;
+  caption: string;
   onChange: (v: number) => void;
 }) {
+  const title = t(label);
   return (
-    <label className="cut-slider">
+    <label className="cut-slider" translate="no">
       <span>
-        {label} <output>{caption ?? value + unit}</output>
+        {title} <output>{caption}</output>
       </span>
       <input
         type="range"
-        aria-label={label}
-        aria-valuetext={caption ?? value + unit}
+        aria-label={title}
+        aria-valuetext={caption}
         value={value}
         min={min}
         max={max}
@@ -70,9 +106,9 @@ function Slider({
   );
 }
 const ms = (v: number) => Math.round(v * 1000) / 1000;
-type Item = { name: string; pcm: PCM };
+type Item = { name: string | null; pcm: PCM };
 function sample() {
-  return { name: "Amber keys · Sample", pcm: makeDemo() };
+  return { name: null, pcm: makeDemo() };
 }
 function Waveform({
   pcm,
@@ -163,7 +199,10 @@ function Waveform({
         }}
       >
         <canvas
-          aria-label="Full source waveform"
+          translate="no"
+          aria-label={
+            view ? t("Zoomed source waveform") : t("Full source waveform")
+          }
           ref={wave}
           width={1980}
           height={540}
@@ -234,9 +273,11 @@ function limitFades(mix: Mix, max: number) {
 }
 
 export default function AudioPolish() {
+  const lang = useLocale();
+  const display = useMemo(() => audioDisplay(lang), [lang]);
   const [item, setItem] = useState<Item>(sample);
-  const [outputName, setOutputName] = useState("amber-keys-polished");
-  const [fault, setFault] = useState("");
+  const [customName, setCustomName] = useState<string | null>(null);
+  const [fault, setFault] = useState<AudioError | null>(null);
   const [edit, setEdit] = useState<Edit>({
     start: 0,
     end: 12,
@@ -252,8 +293,10 @@ export default function AudioPolish() {
   const [pos, setPos] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [meter, setMeter] = useState("");
-  const [clipped, setClipped] = useState(false);
+  const [meter, setMeter] = useState<{
+    peak: number;
+    clipped: number;
+  } | null>(null);
   const [notice, setNotice] = useState("");
   const file = useRef<HTMLInputElement>(null);
   const current = useRef<{
@@ -263,6 +306,11 @@ export default function AudioPolish() {
     position: () => number;
   } | null>(null);
   const { pcm, name } = item;
+  // Only the generated parts follow the locale. Preserve uploaded names and
+  // user edits even when they happen to match a dictionary entry.
+  const stem = name === null ? t("amber-keys") : name.replace(/\.[^.]+$/, "");
+  const suggestion = stem + "-" + t("polished");
+  const outputName = customName ?? suggestion;
   const { start, end, bits } = edit;
   const total = lengthOf(pcm);
   const duration = end - start;
@@ -296,7 +344,7 @@ export default function AudioPolish() {
   }
   function apply(next: Edit) {
     pause();
-    setMeter("");
+    setMeter(null);
     setNotice("");
     setBypass(false);
     if (
@@ -341,62 +389,53 @@ export default function AudioPolish() {
       setNotice("No edge silence to trim.");
     else setRange(range.start, range.end);
   }
-  function replace(next: Item, isFile: boolean) {
+  function replace(next: Item) {
     pause();
-    setFault("");
-    setOutputName(
-      (isFile ? next.name.replace(/\.[^.]+$/, "") : "amber-keys") + "-polished",
-    );
+    setFault(null);
+    setCustomName(null);
     setItem(next);
     setPast([]);
     setFuture([]);
     setEdit({
       start: 0,
       end: lengthOf(next.pcm),
-      mix: isFile ? presets.Original : presets.Music,
+      mix: next.name === null ? presets.Music : presets.Original,
       bits,
     });
     setView(null);
     setBypass(false);
     setPos(0);
-    setMeter("");
+    setMeter(null);
     setNotice("");
   }
   async function load(f?: File) {
     if (!f) return;
     pause();
     setBusy(true);
-    setFault("");
+    setFault(null);
     try {
       const b = await decode(f, 300);
-      if (b.numberOfChannels > 2) throw Error("Choose mono or stereo audio.");
+      if (b.numberOfChannels > 2)
+        throw new AudioError("Choose mono or stereo audio.");
       const channels = Array.from({ length: b.numberOfChannels }, (_, i) =>
         b.getChannelData(i),
       );
-      replace({ name: f.name, pcm: { rate: b.sampleRate, channels } }, true);
+      replace({ name: f.name, pcm: { rate: b.sampleRate, channels } });
     } catch (e) {
-      setFault(message(e));
+      setFault(
+        message(e, "Could not open this audio. Check the file or try another format."),
+      );
     } finally {
       setBusy(false);
     }
   }
   function renderAudio() {
     const out = processAudio(pcm, start, end, mix);
-    setClipped(out.clipped > 0);
-    setMeter(
-      "Peak " +
-        dB(out.peak) +
-        " dBFS" +
-        (out.clipped
-          ? " · " +
-            out.clipped +
-            " clipped samples. Lower the gain or normalize."
-          : " · No clipping"),
-    );
+    setMeter({ peak: out.peak, clipped: out.clipped });
     return out;
   }
   function checkPeak() {
-    setFault("");
+    setFault(null);
     try {
       renderAudio();
     } catch (e) {
@@ -408,7 +447,7 @@ export default function AudioPolish() {
       pause();
       return;
     }
-    setFault("");
+    setFault(null);
     try {
       const ctx = new AudioContext();
       const node = ctx.createBufferSource();
@@ -458,18 +497,21 @@ export default function AudioPolish() {
       node.start(began, skip);
       tick();
     } catch (e) {
-      setFault(message(e));
+      setFault(message(e, "Could not play this audio."));
       pause();
     }
   }
   function save() {
     pause();
-    setFault("");
+    setFault(null);
     try {
       const data = encodeWav(renderAudio(), bits);
-      download(new Blob([data], { type: "audio/wav" }), wavName(outputName));
+      download(
+        new Blob([data], { type: "audio/wav" }),
+        wavName(outputName, suggestion),
+      );
     } catch (e) {
-      setFault(message(e));
+      setFault(message(e, "Could not save the WAV file."));
     }
   }
   return (
@@ -524,7 +566,7 @@ export default function AudioPolish() {
             <button
               type="button"
               className="cut-action"
-              onClick={() => replace(sample(), false)}
+              onClick={() => replace(sample())}
             >
               <RotateCcw size={15} />
               Sample track
@@ -540,8 +582,12 @@ export default function AudioPolish() {
           </div>
         </div>
         {fault && (
-          <div className="cut-error" role="alert">
-            {fault}
+          <div className="cut-error" role="alert" translate="no">
+            {fault instanceof DurationError
+              ? t("Choose audio between 0.1 and {limit} seconds long.", {
+                  limit: display.decimal(fault.limit),
+                })
+              : t(fault.message)}
           </div>
         )}
         <div className="cut-grid">
@@ -550,11 +596,13 @@ export default function AudioPolish() {
               <div className="cut-bar">
                 <strong className="cut-row">
                   <AudioLines size={19} />
-                  <span>{name}</span>
+                  <span translate="no" dir="auto">
+                    {name ?? t("Amber keys · Sample")}
+                  </span>
                 </strong>
-                <span className="cut-mono">
-                  {pcm.channels.length === 1 ? "Mono" : "Stereo"} ·{" "}
-                  {pcm.rate / 1000} kHz
+                <span className="cut-mono" translate="no">
+                  {pcm.channels.length === 1 ? t("Mono") : t("Stereo")} ·{" "}
+                  <bdi>{display.kilohertz(pcm.rate)}</bdi>
                 </span>
               </div>
               <Waveform
@@ -572,7 +620,8 @@ export default function AudioPolish() {
                   type="button"
                   className="cut-icon cut-play"
                   onClick={() => void play()}
-                  aria-label={playing ? "Pause" : "Play selection"}
+                  translate="no"
+                  aria-label={playing ? t("Pause") : t("Play selection")}
                 >
                   {playing ? (
                     <Pause size={15} />
@@ -596,7 +645,9 @@ export default function AudioPolish() {
                   value={pos}
                   step={0.001}
                   onChange={(e) => seek(+e.target.value)}
-                  aria-label="Playback position"
+                  translate="no"
+                  aria-label={t("Playback position")}
+                  aria-valuetext={display.seconds(pos)}
                 />
                 <span>{timecode(mix.reverse ? start : end)}</span>
               </div>
@@ -626,9 +677,10 @@ export default function AudioPolish() {
                 type="button"
                 className="cut-action"
                 disabled={!view && start === 0 && end === total}
+                translate="no"
                 onClick={() => setView(view ? null : [start, end])}
               >
-                {view ? "Full track" : "Zoom to selection"}
+                {view ? t("Full track") : t("Zoom to selection")}
               </button>
               <label className="cut-check">
                 <input
@@ -654,11 +706,11 @@ export default function AudioPolish() {
                 Bypass effects
               </label>
             </div>
-            <p className="cut-hint">
+            <p className="cut-hint" translate="no">
               <Scissors size={15} />
               {bypass
-                ? "Preview skips effects and mono mixing. WAV export keeps your edits."
-                : "Drag the edges to trim or click inside the source waveform to seek. Playback includes your effects."}
+                ? t("Preview skips effects and mono mixing. WAV export keeps your edits.")
+                : t("Drag the edges to trim or click inside the source waveform to seek. Playback includes your effects.")}
             </p>
             <div className="cut-timeline cut-group">
               <h2>
@@ -682,8 +734,8 @@ export default function AudioPolish() {
                 </span>
               </h2>
               {notice && (
-                <p className="cut-small" role="status">
-                  {notice}
+                <p className="cut-small" role="status" translate="no">
+                  {t(notice)}
                 </p>
               )}
               <div className="ap-three">
@@ -702,7 +754,9 @@ export default function AudioPolish() {
                 />
                 <div className="ap-length">
                   <span className="cut-mono">Length</span>
-                  <strong>{ms(duration)} s</strong>
+                  <strong translate="no">
+                    {display.seconds(ms(duration))}
+                  </strong>
                 </div>
               </div>
               <div className="cut-pair">
@@ -711,7 +765,7 @@ export default function AudioPolish() {
                   max={fadeMax}
                   value={mix.fadeIn}
                   step={0.01}
-                  unit="s"
+                  caption={display.seconds(mix.fadeIn)}
                   onChange={(fadeIn) => update({ fadeIn })}
                 />
                 <Slider
@@ -719,7 +773,7 @@ export default function AudioPolish() {
                   max={fadeMax}
                   value={mix.fadeOut}
                   step={0.01}
-                  unit="s"
+                  caption={display.seconds(mix.fadeOut)}
                   onChange={(fadeOut) => update({ fadeOut })}
                 />
               </div>
@@ -746,12 +800,13 @@ export default function AudioPolish() {
                     <button
                       type="button"
                       key={key}
+                      translate="no"
                       onClick={() => update(presets[key])}
                       aria-pressed={Object.entries(
                         limitFades(presets[key], fadeMax),
                       ).every(([k, v]) => mix[k as keyof Mix] === v)}
                     >
-                      {key}
+                      {t(key)}
                     </button>
                   ),
                 )}
@@ -762,20 +817,21 @@ export default function AudioPolish() {
                 max={350}
                 step={5}
                 value={mix.lowCut}
-                caption={mix.lowCut ? mix.lowCut + " Hz" : "Off"}
+                caption={mix.lowCut ? display.hertz(mix.lowCut) : t("Off")}
                 onChange={(lowCut) => update({ lowCut })}
               />
               <label className="cut-label">
                 High cut
                 <select
                   className="cut-input"
+                  translate="no"
                   value={mix.highCut}
                   onChange={(e) => update({ highCut: +e.target.value })}
                 >
-                  <option value="0">Off</option>
+                  <option value="0">{t("Off")}</option>
                   {[3500, 5000, 7500, 10000, 14000, 18000].map((n) => (
                     <option key={n} value={n}>
-                      {n / 1000} kHz
+                      {display.kilohertz(n)}
                     </option>
                   ))}
                 </select>
@@ -785,7 +841,7 @@ export default function AudioPolish() {
                 min={-80}
                 max={-18}
                 value={mix.gate}
-                caption={mix.gate === -80 ? "Off" : mix.gate + " dB"}
+                caption={mix.gate === -80 ? t("Off") : display.decibels(mix.gate)}
                 onChange={(gate) => update({ gate })}
               />
               <p className="cut-small">
@@ -814,7 +870,7 @@ export default function AudioPolish() {
                 min={-30}
                 max={mix.normalize ? 0 : 18}
                 step={0.5}
-                unit=" dB"
+                caption={display.decibels(mix.level)}
                 onChange={(level) => update({ level })}
               />
               <button type="button" className="cut-action" onClick={checkPeak}>
@@ -823,9 +879,21 @@ export default function AudioPolish() {
               <p
                 role="status"
                 className="cut-small"
-                data-clipped={meter ? clipped : undefined}
+                translate="no"
+                data-clipped={meter ? meter.clipped > 0 : undefined}
               >
-                {meter || "Play to check peak level and clipping."}
+                {meter ? (
+                  <>
+                    {t("Peak")} <bdi dir="ltr">{display.peak(meter.peak)} dBFS</bdi>{" "}
+                    {meter.clipped
+                      ? "· " + plural(
+                          meter.clipped,
+                          "{count} clipped sample. Lower the gain or normalize.",
+                          "{count} clipped samples. Lower the gain or normalize.",
+                        )
+                      : t("· No clipping")}
+                  </>
+                ) : t("Play to check peak level and clipping.")}
               </p>
             </section>
             <section>
@@ -835,10 +903,11 @@ export default function AudioPolish() {
                   <button
                     type="button"
                     key={n}
+                    translate="no"
                     aria-pressed={bits === n}
                     onClick={() => commit({ ...edit, bits: n })}
                   >
-                    {n}-bit
+                    {n === 16 ? t("16-bit") : t("24-bit")}
                   </button>
                 ))}
               </div>
@@ -856,10 +925,15 @@ export default function AudioPolish() {
                 <input
                   className="cut-input"
                   type="text"
+                  dir="auto"
+                  translate="no"
                   maxLength={100}
                   value={outputName}
-                  onChange={(event) => setOutputName(event.target.value)}
-                  onBlur={() => setOutputName(wavName(outputName).slice(0, -4))}
+                  onChange={(event) => setCustomName(event.target.value)}
+                  onBlur={() => {
+                    if (customName !== null)
+                      setCustomName(wavStem(customName) || null);
+                  }}
                 />
               </label>
               <button
@@ -870,17 +944,14 @@ export default function AudioPolish() {
                 <Download size={16} />
                 Download WAV
               </button>
-              <div className="cut-small">
-                {busy
-                  ? "Processing…"
-                  : (bytes < 1000000
-                      ? (bytes / 1000).toFixed(1) + " KB"
-                      : (bytes / 1000000).toFixed(2) + " MB") +
-                    " · " +
-                    channelCount +
-                    " ch · " +
-                    pcm.rate +
-                    " Hz"}
+              <div className="cut-small" translate="no">
+                {busy ? t("Processing…") : (
+                  <>
+                    <bdi>{display.size(bytes)}</bdi> ·{" "}
+                    <bdi>{channelCount === 1 ? t("1 ch") : t("2 ch")}</bdi> ·{" "}
+                    <bdi>{display.hertz(pcm.rate)}</bdi>
+                  </>
+                )}
               </div>
             </section>
           </div>

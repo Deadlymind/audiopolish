@@ -1,4 +1,8 @@
 import { Launch } from "./pages";
+export const metadata = {
+  title: { absolute: "Page not found · AudioPolish" },
+  robots: { index: false },
+};
 export default function NotFound() {
   return (
     <section className="site-article">
