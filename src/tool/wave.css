@@ -1,0 +1,113 @@
+.audiopolish .ap-editor {
+  padding: 16px 22px 12px;
+  background: #101d2b;
+}
+.audiopolish .ap-plot {
+  position: relative;
+  touch-action: none;
+  user-select: none;
+  cursor: crosshair;
+}
+.audiopolish .ap-plot canvas {
+  width: 100%;
+  height: clamp(170px, 21vw, 325px);
+  display: block;
+}
+.audiopolish .ap-handle {
+  position: absolute;
+  inset-block: 0;
+  width: 3px;
+  background: #64eacd;
+  transform: translateX(-50%);
+}
+.audiopolish .ap-handle:after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 14px;
+  height: 34px;
+  border-radius: 4px;
+  background: linear-gradient(
+    90deg,
+    #67ebcf 38%,
+    #192e41 38% 48%,
+    #67ebcf 48% 58%,
+    #192e41 58% 68%,
+    #67ebcf 68%
+  );
+  border-block: 10px solid #67ebcf;
+  cursor: ew-resize;
+}
+.audiopolish .ap-playhead {
+  position: absolute;
+  inset-block: 0;
+  width: 1px;
+  background: #fff;
+  pointer-events: none;
+}
+.audiopolish .ap-playhead:before {
+  content: "";
+  position: absolute;
+  border: 6px solid transparent;
+  border-top: 10px solid white;
+  transform: translateX(-50%);
+  top: -4px;
+}
+.audiopolish .ap-ruler {
+  display: flex;
+  justify-content: space-between;
+  font: 11px var(--mono);
+  color: #b0bece;
+  gap: 3px;
+  margin-top: 11px;
+}
+.audiopolish .ap-three {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: center;
+  gap: 12px;
+}
+.audiopolish .cut-bar {
+  flex-wrap: wrap;
+  padding: 17px 20px;
+  gap: 10px;
+}
+.audiopolish .cut-bar strong {
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  flex: 1 1 220px;
+}
+.audiopolish .cut-bar strong span {
+  flex: 1;
+}
+.audiopolish .ap-length {
+  background: var(--wash);
+  border-radius: 10px;
+  display: grid;
+  padding: 10px 14px;
+  align-items: center;
+  gap: 5px;
+}
+.audiopolish .ap-length strong {
+  font: 600 18px var(--mono);
+  color: var(--accent);
+}
+@media (max-width: 580px) {
+  .audiopolish .ap-three {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .audiopolish .ap-length {
+    grid-column: span 2;
+    grid-template-columns: auto auto;
+    justify-content: space-between;
+  }
+  .audiopolish .ap-ruler {
+    font-size: 10px;
+  }
+  .audiopolish .cut-transport > input {
+    width: 0;
+  }
+}

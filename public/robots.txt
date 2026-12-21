@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://audiopolish.deadlymind.com/sitemap.xml

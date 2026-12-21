@@ -1,0 +1,60 @@
+# Builds the site on every push to main and publishes the result as the
+# "live" release of this repository. The server behind SITE_URL fetches that
+# release by itself, so this workflow holds no secret and signs in nowhere.
+name: Publish
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+env:
+  SITE_URL: https://audiopolish.deadlymind.com
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 26.15.1
+          cache: npm
+
+      - run: npm install --global npm@12.2.3
+      - run: npm ci --no-audit --no-fund
+
+      - name: Build the static site
+        run: npm run check
+        env:
+          NEXT_PUBLIC_SITE_URL: ${{ env.SITE_URL }}
+          NEXT_TELEMETRY_DISABLED: 1
+
+      - name: Pack the built site
+        run: |
+          test -f out/index.html
+          tar -C out -czf site.tar.gz .
+          sha256sum site.tar.gz | cut -d' ' -f1 > site.sha256
+
+      # The archive goes up before its checksum: the server reads the checksum
+      # first, so it never fetches an archive that is only half replaced.
+      - name: Publish as the live release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes="The built site, replaced on every push to main and served at $SITE_URL. Built from $GITHUB_SHA."
+          if gh release view live >/dev/null 2>&1; then
+            gh release edit live --notes "$notes"
+          else
+            gh release create live --title "Live build" --notes "$notes"
+          fi
+          gh release upload live site.tar.gz --clobber
+          gh release upload live site.sha256 --clobber
