@@ -1,4 +1,4 @@
-import Tool from "../tool";
+import { Home } from "./pages";
 import { product as p } from "./product";
 export default function Page() {
   return (
@@ -15,7 +15,7 @@ export default function Page() {
           offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
         })}
       </script>
-      <Tool />
+      <Home />
     </>
   );
 }

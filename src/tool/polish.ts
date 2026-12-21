@@ -61,11 +61,50 @@ export const lengthOf = (pcm: PCM) => pcm.channels[0].length / pcm.rate;
 export const dB = (v: number) =>
   v === 0 ? "−∞" : (Math.round(200 * Math.log10(v)) / 10).toFixed(1);
 
-export function processAudio(pcm: PCM, start: number, end: number, mix: Mix) {
+export function frames(pcm: PCM, start: number, end: number) {
   const { channels, rate } = pcm;
   const offset = clamp(Math.round(start * rate), 0, channels[0].length - 1);
   const stop = clamp(Math.round(end * rate), offset + 1, channels[0].length);
-  const n = stop - offset;
+  return { offset, stop, count: stop - offset };
+}
+
+// Keep short handles around the audible section so consonants aren't cut off.
+export function trimSilence(pcm: PCM, start: number, end: number) {
+  const { offset, stop } = frames(pcm, start, end);
+  const threshold = 10 ** (-45 / 20);
+  const padding = Math.round(pcm.rate * 0.01);
+  const quiet = (i: number) => {
+    for (const channel of pcm.channels)
+      if (Math.abs(channel[i]) >= threshold) return false;
+    return true;
+  };
+  let first = offset;
+  let last = stop;
+  while (first < last && quiet(first)) first++;
+  if (first === last) return null;
+  while (quiet(last - 1)) last--;
+  const a = Math.max(
+    start,
+    Math.floor(((first - padding) / pcm.rate) * 1000) / 1000,
+  );
+  const b = Math.min(
+    end,
+    Math.ceil(((last + padding) / pcm.rate) * 1000) / 1000,
+  );
+  return {
+    start: Math.max(start, Math.min(a, end - 0.05)),
+    end: Math.min(end, Math.max(b, a + 0.05)),
+  };
+}
+
+export function wavSize(count: number, channels: number, bits: 16 | 24) {
+  const bytes = (count * channels * bits) / 8;
+  return 44 + bytes + (bytes % 2);
+}
+
+export function processAudio(pcm: PCM, start: number, end: number, mix: Mix) {
+  const { channels, rate } = pcm;
+  const { offset, stop, count: n } = frames(pcm, start, end);
   const output = Array.from(
     { length: mix.mono ? 1 : channels.length },
     () => new Float32Array(n),
@@ -127,13 +166,29 @@ export function processAudio(pcm: PCM, start: number, end: number, mix: Mix) {
   return { rate, channels: output, peak: Math.min(1, peak * gain), clipped };
 }
 
+function quantize(sample: number, scale: number) {
+  const value = clamp(sample, -1, 1);
+  return Math.min(scale - 1, Math.round(value * scale));
+}
+
+// Web Audio decodes integer PCM by dividing by 2^(bits-1).
+export function copyPreview(
+  source: Float32Array,
+  dest: Float32Array,
+  bits: 16 | 24,
+) {
+  const scale = 2 ** (bits - 1);
+  for (let i = 0; i < source.length; i++)
+    dest[i] = quantize(source[i], scale) / scale;
+}
+
 // Interleaved, signed little-endian PCM.
 export function encodeWav(pcm: PCM, bits: 16 | 24) {
   const count = pcm.channels.length,
     n = pcm.channels[0].length;
   const block = (count * bits) / 8;
   const bytes = n * block;
-  const data = new ArrayBuffer(44 + bytes + (bytes % 2));
+  const data = new ArrayBuffer(wavSize(n, count, bits));
   const v = new DataView(data);
   function text(i: number, s: string) {
     for (let k = 0; k < s.length; k++) v.setUint8(i + k, s.charCodeAt(k));
@@ -154,8 +209,7 @@ export function encodeWav(pcm: PCM, bits: 16 | 24) {
   let p = 44;
   for (let i = 0; i < n; i++)
     for (const ch of pcm.channels) {
-      const value = clamp(ch[i], -1, 1);
-      const int = Math.round(value * (value < 0 ? max : max - 1));
+      const int = quantize(ch[i], max);
       v.setUint16(p, int & 65535, true);
       p += 2;
       if (bits === 24) v.setUint8(p++, (int >> 16) & 255);
@@ -163,11 +217,19 @@ export function encodeWav(pcm: PCM, bits: 16 | 24) {
   return data;
 }
 
-export function peakPairs(input: PCM, count: number) {
-  const length = input.channels[0].length;
+export function peakPairs(
+  input: PCM,
+  count: number,
+  startTime = 0,
+  endTime = lengthOf(input),
+) {
+  const { offset, count: length } = frames(input, startTime, endTime);
   return Array.from({ length: count }, (_, i) => {
-    const start = Math.floor((i * length) / count);
-    const stop = Math.max(start + 1, Math.floor(((i + 1) * length) / count));
+    const start = offset + Math.floor((i * length) / count);
+    const stop = Math.max(
+      start + 1,
+      offset + Math.floor(((i + 1) * length) / count),
+    );
     let lo = 0,
       hi = 0;
     for (const ch of input.channels)

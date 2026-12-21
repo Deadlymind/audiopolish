@@ -1,3 +1,4 @@
+import { LanguageRuntime } from "./language";
 import type { Metadata } from "next";
 import "@fontsource-variable/dm-sans/index.css";
 import "@fontsource-variable/space-grotesk/index.css";
@@ -22,6 +23,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     <html lang="en" suppressHydrationWarning>
       <body>
         <Shell>{children}</Shell>
+        <LanguageRuntime />
       </body>
     </html>
   );

@@ -6,12 +6,14 @@ import {
   Pause,
   Play,
   RotateCcw,
+  Undo2,
+  Redo2,
   Scissors,
   Square,
   Upload,
 } from "lucide-react";
 import { decode } from "./decode";
-import { clamp, download, message, timecode } from "./media";
+import { clamp, download, message, timecode, wavName } from "./media";
 import {
   type PCM,
   type Mix,
@@ -22,6 +24,10 @@ import {
   peakPairs,
   processAudio,
   encodeWav,
+  copyPreview,
+  frames,
+  trimSilence,
+  wavSize,
 } from "./polish";
 import "./studio.css";
 import "./wave.css";
@@ -52,6 +58,8 @@ function Slider({
       </span>
       <input
         type="range"
+        aria-label={label}
+        aria-valuetext={caption ?? value + unit}
         value={value}
         min={min}
         max={max}
@@ -68,6 +76,8 @@ function sample() {
 }
 function Waveform({
   pcm,
+  view,
+  busy,
   start,
   end,
   pos,
@@ -75,20 +85,27 @@ function Waveform({
   onSeek,
 }: {
   pcm: PCM;
+  view: [number, number] | null;
+  busy: boolean;
   start: number;
   end: number;
   pos: number;
   onRange: (a: number, b: number) => void;
   onSeek: (v: number) => void;
 }) {
-  const total = lengthOf(pcm);
-  const peaks = useMemo(() => peakPairs(pcm, 660), [pcm]);
+  const [left, right] = view ?? [0, lengthOf(pcm)];
+  const span = right - left;
+  const peaks = useMemo(
+    () => peakPairs(pcm, 660, left, right),
+    [pcm, left, right],
+  );
   const wave = useRef<HTMLCanvasElement>(null);
   const dest = useRef<"start" | "end" | "head" | null>(null);
-  const s = start / total,
-    e = end / total;
+  const s = (start - left) / span,
+    e = (end - left) / span;
   useEffect(() => {
-    const c = wave.current!.getContext("2d")!;
+    const c = wave.current?.getContext("2d");
+    if (!c) return;
     const { width: w, height: h } = c.canvas;
     c.fillStyle = "#101d2b";
     c.fillRect(0, 0, w, h);
@@ -114,6 +131,7 @@ function Waveform({
     }
   }, [peaks, s, e]);
   function track(ev: PointerEvent<HTMLDivElement>, begin: boolean) {
+    if (busy || !ev.isPrimary || (begin && ev.button !== 0)) return;
     const rect = ev.currentTarget.getBoundingClientRect();
     const t = clamp((ev.clientX - rect.left) / rect.width);
     if (begin) {
@@ -129,11 +147,10 @@ function Waveform({
               ? "end"
               : "head";
     }
-    if (dest.current === "start")
-      onRange(Math.min(ms(t * total), end - 0.05), end);
-    if (dest.current === "end")
-      onRange(start, Math.max(ms(t * total), start + 0.05));
-    if (dest.current === "head") onSeek(clamp(t * total, start, end));
+    const time = clamp(ms(left + t * span), left, right);
+    if (dest.current === "start") onRange(Math.min(time, end - 0.05), end);
+    if (dest.current === "end") onRange(start, Math.max(time, start + 0.05));
+    if (dest.current === "head") onSeek(clamp(time, start, end));
   }
   return (
     <div className="ap-editor">
@@ -155,12 +172,12 @@ function Waveform({
         <span className="ap-handle ap-end" style={{ left: e * 100 + "%" }} />
         <span
           className="ap-playhead"
-          style={{ left: (pos / total) * 100 + "%" }}
+          style={{ left: ((pos - left) / span) * 100 + "%" }}
         />
       </div>
       <div className="ap-ruler">
-        {[0, 0.25, 0.5, 0.75, 1].map((v) => (
-          <span key={v}>{timecode(total * v)}</span>
+        {(span < 2 ? [0, 0.5, 1] : [0, 0.25, 0.5, 0.75, 1]).map((v) => (
+          <span key={v}>{timecode(left + span * v, span < 2 ? 3 : 1)}</span>
         ))}
       </div>
     </div>
@@ -169,11 +186,13 @@ function Waveform({
 function Seconds({
   label,
   value,
+  min = 0,
   max,
   onChange,
 }: {
   label: string;
   value: number;
+  min?: number;
   max: number;
   onChange: (v: number) => void;
 }) {
@@ -184,48 +203,73 @@ function Seconds({
         key={value}
         type="number"
         className="cut-input"
-        min={0}
+        min={ms(min)}
         step={0.001}
         max={ms(max)}
         defaultValue={ms(value)}
         onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            e.currentTarget.value = String(ms(value));
+            e.currentTarget.blur();
+          }
           if (e.key === "Enter") e.currentTarget.blur();
         }}
         onBlur={(e) => {
           const v = e.target.valueAsNumber;
-          if (Number.isFinite(v)) onChange(v);
+          if (Number.isFinite(v) && ms(v) !== ms(value)) onChange(ms(v));
           e.target.value = String(ms(value));
         }}
       />
     </label>
   );
 }
+type Edit = { start: number; end: number; mix: Mix; bits: 16 | 24 };
+
+function limitFades(mix: Mix, max: number) {
+  return {
+    ...mix,
+    fadeIn: Math.min(mix.fadeIn, max),
+    fadeOut: Math.min(mix.fadeOut, max),
+  };
+}
+
 export default function AudioPolish() {
   const [item, setItem] = useState<Item>(sample);
-  const [upload, setUpload] = useState(false);
+  const [outputName, setOutputName] = useState("amber-keys-polished");
   const [fault, setFault] = useState("");
-  const [mix, setMix] = useState(presets.Music);
-  const [bits, setBits] = useState<16 | 24>(16);
-  const [start, setStart] = useState(0);
-  const [end, setEnd] = useState(12);
+  const [edit, setEdit] = useState<Edit>({
+    start: 0,
+    end: 12,
+    mix: presets.Music,
+    bits: 16,
+  });
+  const [past, setPast] = useState<Edit[]>([]);
+  const [future, setFuture] = useState<Edit[]>([]);
+  const drag = useRef<"begin" | "editing" | null>(null);
+  const [view, setView] = useState<[number, number] | null>(null);
+  const [loop, setLoop] = useState(false);
+  const [bypass, setBypass] = useState(false);
   const [pos, setPos] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [busy, setBusy] = useState(false);
   const [meter, setMeter] = useState("");
+  const [clipped, setClipped] = useState(false);
+  const [notice, setNotice] = useState("");
   const file = useRef<HTMLInputElement>(null);
   const current = useRef<{
     ctx: AudioContext;
     node: AudioBufferSourceNode;
     id: number;
+    position: () => number;
   } | null>(null);
   const { pcm, name } = item;
+  const { start, end, bits } = edit;
   const total = lengthOf(pcm);
-  const channelCount = mix.mono ? 1 : pcm.channels.length;
   const duration = end - start;
-  const fadeMax = Math.max(
-    0.01,
-    Math.min(10, Math.floor(duration * 100) / 100),
-  );
+  const fadeMax = Math.min(10, Math.floor(duration * 100 + 1e-7) / 100);
+  const mix = limitFades(edit.mix, fadeMax);
+  const channelCount = mix.mono ? 1 : pcm.channels.length;
+  const bytes = wavSize(frames(pcm, start, end).count, channelCount, bits);
   const origin = mix.reverse ? end : start;
   function halt() {
     const s = current.current;
@@ -242,6 +286,7 @@ export default function AudioPolish() {
   }
   useEffect(() => () => halt(), []);
   function pause() {
+    if (current.current) setPos(current.current.position());
     halt();
     setPlaying(false);
   }
@@ -249,41 +294,73 @@ export default function AudioPolish() {
     pause();
     setPos(clamp(v, start, end));
   }
-  function setRange(a: number, b: number) {
+  function apply(next: Edit) {
     pause();
-    const s = clamp(a, 0, total - 0.05),
-      e = clamp(b, s + 0.05, total);
-    setStart(s);
-    setEnd(e);
-    setPos(mix.reverse ? e : s);
     setMeter("");
-    setMix({
-      ...mix,
-      fadeIn: Math.min(mix.fadeIn, Math.floor((e - s) * 100) / 100),
-      fadeOut: Math.min(mix.fadeOut, Math.floor((e - s) * 100) / 100),
-    });
+    setNotice("");
+    setBypass(false);
+    if (
+      start !== next.start ||
+      end !== next.end ||
+      next.mix.reverse !== mix.reverse
+    )
+      setPos(next.mix.reverse ? next.end : next.start);
+    if (view && (next.start < view[0] || next.end > view[1])) setView(null);
+    setEdit(next);
+  }
+  function commit(next: Edit) {
+    if (JSON.stringify(next) === JSON.stringify(edit)) return;
+    if (drag.current !== "editing") setPast((p) => [...p.slice(-49), edit]);
+    if (drag.current === "begin") drag.current = "editing";
+    setFuture([]);
+    apply(next);
+  }
+  function undo() {
+    if (!past.length) return;
+    setPast(past.slice(0, -1));
+    setFuture([...future, edit]);
+    apply(past[past.length - 1]);
+  }
+  function redo() {
+    if (!future.length) return;
+    setFuture(future.slice(0, -1));
+    setPast([...past, edit]);
+    apply(future[future.length - 1]);
+  }
+  function setRange(a: number, b: number) {
+    const s = clamp(a, 0, total - 0.05);
+    commit({ ...edit, start: s, end: clamp(b, s + 0.05, total) });
   }
   function update(values: Partial<Mix>) {
-    pause();
-    setMeter("");
-    const m = { ...mix, ...values };
-    if (m.reverse !== mix.reverse) setPos(m.reverse ? end : start);
-    setMix({
-      ...m,
-      fadeIn: Math.min(m.fadeIn, fadeMax),
-      fadeOut: Math.min(m.fadeOut, fadeMax),
-    });
+    commit({ ...edit, mix: { ...edit.mix, ...values } });
+  }
+  function trim() {
+    const range = trimSilence(pcm, start, end);
+    if (!range) setNotice("No audio above −45 dBFS in the selection.");
+    else if (range.start === start && range.end === end)
+      setNotice("No edge silence to trim.");
+    else setRange(range.start, range.end);
   }
   function replace(next: Item, isFile: boolean) {
     pause();
     setFault("");
-    setUpload(isFile);
+    setOutputName(
+      (isFile ? next.name.replace(/\.[^.]+$/, "") : "amber-keys") + "-polished",
+    );
     setItem(next);
-    setMix(isFile ? presets.Original : presets.Music);
-    setStart(0);
-    setEnd(lengthOf(next.pcm));
+    setPast([]);
+    setFuture([]);
+    setEdit({
+      start: 0,
+      end: lengthOf(next.pcm),
+      mix: isFile ? presets.Original : presets.Music,
+      bits,
+    });
+    setView(null);
+    setBypass(false);
     setPos(0);
     setMeter("");
+    setNotice("");
   }
   async function load(f?: File) {
     if (!f) return;
@@ -305,6 +382,7 @@ export default function AudioPolish() {
   }
   function renderAudio() {
     const out = processAudio(pcm, start, end, mix);
+    setClipped(out.clipped > 0);
     setMeter(
       "Peak " +
         dB(out.peak) +
@@ -317,71 +395,114 @@ export default function AudioPolish() {
     );
     return out;
   }
+  function checkPeak() {
+    setFault("");
+    try {
+      renderAudio();
+    } catch (e) {
+      setFault(message(e));
+    }
+  }
   async function play() {
-    if (playing) {
+    if (current.current) {
       pause();
       return;
     }
     setFault("");
-    setBusy(true);
     try {
       const ctx = new AudioContext();
       const node = ctx.createBufferSource();
-      const state = { ctx, node, id: 0 };
+      const state = { ctx, node, id: 0, position: () => pos };
       current.current = state;
+      setPlaying(true);
       await ctx.resume();
       if (current.current !== state) return;
-      const rendered = renderAudio();
+      const rendered = bypass
+        ? processAudio(pcm, start, end, {
+            ...presets.Original,
+            reverse: mix.reverse,
+          })
+        : renderAudio();
       const buffer = ctx.createBuffer(
-        channelCount,
+        rendered.channels.length,
         rendered.channels[0].length,
         pcm.rate,
       );
-      rendered.channels.forEach((v, i) => buffer.getChannelData(i).set(v));
+      rendered.channels.forEach((v, i) => {
+        const dest = buffer.getChannelData(i);
+        if (bypass) dest.set(v);
+        else copyPreview(v, dest, bits);
+      });
       node.buffer = buffer;
+      node.loop = loop;
       node.connect(ctx.destination);
-      const rel = mix.reverse ? end - pos : pos - start;
-      const offset = rel >= duration - 0.015 ? 0 : Math.max(0, rel);
+      const { offset, stop, count } = frames(pcm, start, end);
+      const frame = Math.round(pos * pcm.rate);
+      const rel = mix.reverse ? stop - frame : frame - offset;
+      const skip = rel >= count ? 0 : Math.max(0, rel) / pcm.rate;
       const began = ctx.currentTime;
+      state.position = () => {
+        const elapsed = (ctx.currentTime - began + skip) % buffer.duration;
+        return clamp(mix.reverse ? end - elapsed : start + elapsed, start, end);
+      };
       node.onended = () => {
+        if (state !== current.current) return;
         pause();
         setPos(origin);
       };
       function tick() {
         if (state !== current.current) return;
-        const elapsed = ctx.currentTime - began + offset;
-        setPos(
-          clamp(mix.reverse ? end - elapsed : start + elapsed, start, end),
-        );
+        setPos(state.position());
         state.id = requestAnimationFrame(tick);
       }
-      node.start(0, offset);
-      setPlaying(true);
+      node.start(began, skip);
       tick();
     } catch (e) {
       setFault(message(e));
       pause();
-    } finally {
-      setBusy(false);
     }
   }
   function save() {
     pause();
     setFault("");
     try {
-      const bytes = encodeWav(renderAudio(), bits);
-      download(
-        new Blob([bytes], { type: "audio/wav" }),
-        (upload ? name.replace(/\.[^.]+$/, "") : "amber-keys") +
-          "-polished.wav",
-      );
+      const data = encodeWav(renderAudio(), bits);
+      download(new Blob([data], { type: "audio/wav" }), wavName(outputName));
     } catch (e) {
       setFault(message(e));
     }
   }
   return (
     <div className="audiopolish cut-studio">
-      <fieldset disabled={busy}>
+      <fieldset
+        disabled={busy}
+        aria-busy={busy}
+        onPointerDownCapture={() => {
+          drag.current = "begin";
+        }}
+        onPointerUpCapture={() => {
+          drag.current = null;
+        }}
+        onPointerCancelCapture={() => {
+          drag.current = null;
+        }}
+        onLostPointerCapture={() => {
+          drag.current = null;
+        }}
+        onKeyDown={(event) => {
+          if (busy || !(event.ctrlKey || event.metaKey) || event.altKey) return;
+          if (
+            event.target instanceof HTMLInputElement &&
+            ["number", "text"].includes(event.target.type)
+          )
+            return;
+          const key = event.key.toLowerCase();
+          if (key !== "z" && key !== "y") return;
+          event.preventDefault();
+          if (key === "y" || event.shiftKey) redo();
+          else undo();
+        }}
+      >
         <div className="cut-head">
           <div>
             <h1>Audio workbench</h1>
@@ -438,6 +559,8 @@ export default function AudioPolish() {
               </div>
               <Waveform
                 pcm={pcm}
+                view={view}
+                busy={busy}
                 start={start}
                 end={end}
                 pos={pos}
@@ -475,25 +598,94 @@ export default function AudioPolish() {
                   onChange={(e) => seek(+e.target.value)}
                   aria-label="Playback position"
                 />
-                <span>{timecode(end)}</span>
+                <span>{timecode(mix.reverse ? start : end)}</span>
               </div>
+            </div>
+            <div className="cut-row ap-tools">
+              <button
+                type="button"
+                className="cut-icon"
+                disabled={!past.length}
+                aria-label="Undo"
+                title="Undo"
+                onClick={undo}
+              >
+                <Undo2 size={16} />
+              </button>
+              <button
+                type="button"
+                className="cut-icon"
+                disabled={!future.length}
+                aria-label="Redo"
+                title="Redo"
+                onClick={redo}
+              >
+                <Redo2 size={16} />
+              </button>
+              <button
+                type="button"
+                className="cut-action"
+                disabled={!view && start === 0 && end === total}
+                onClick={() => setView(view ? null : [start, end])}
+              >
+                {view ? "Full track" : "Zoom to selection"}
+              </button>
+              <label className="cut-check">
+                <input
+                  type="checkbox"
+                  checked={loop}
+                  onChange={(event) => {
+                    if (current.current)
+                      current.current.node.loop = event.target.checked;
+                    setLoop(event.target.checked);
+                  }}
+                />
+                Loop
+              </label>
+              <label className="cut-check">
+                <input
+                  type="checkbox"
+                  checked={bypass}
+                  onChange={(event) => {
+                    pause();
+                    setBypass(event.target.checked);
+                  }}
+                />
+                Bypass effects
+              </label>
             </div>
             <p className="cut-hint">
               <Scissors size={15} />
-              Drag the edges to trim or click inside the source waveform to
-              seek. Playback includes your effects.
+              {bypass
+                ? "Preview skips effects and mono mixing. WAV export keeps your edits."
+                : "Drag the edges to trim or click inside the source waveform to seek. Playback includes your effects."}
             </p>
             <div className="cut-timeline cut-group">
               <h2>
                 Selection{" "}
-                <button
-                  type="button"
-                  className="cut-action"
-                  onClick={() => setRange(0, total)}
-                >
-                  Select all
-                </button>
+                <span className="cut-row">
+                  <button
+                    type="button"
+                    className="cut-action"
+                    title="Trim edges below −45 dBFS"
+                    onClick={trim}
+                  >
+                    Trim silence
+                  </button>
+                  <button
+                    type="button"
+                    className="cut-action"
+                    onClick={() => setRange(0, total)}
+                  >
+                    Select all
+                  </button>
+                </span>
               </h2>
+              {notice && (
+                <p className="cut-small" role="status">
+                  {notice}
+                </p>
+              )}
               <div className="ap-three">
                 <Seconds
                   label="Start (s)"
@@ -504,6 +696,7 @@ export default function AudioPolish() {
                 <Seconds
                   label="End (s)"
                   value={end}
+                  min={start + 0.05}
                   max={total}
                   onChange={(v) => setRange(start, v)}
                 />
@@ -554,9 +747,9 @@ export default function AudioPolish() {
                       type="button"
                       key={key}
                       onClick={() => update(presets[key])}
-                      aria-pressed={Object.entries(presets[key]).every(
-                        ([k, v]) => mix[k as keyof Mix] === v,
-                      )}
+                      aria-pressed={Object.entries(
+                        limitFades(presets[key], fadeMax),
+                      ).every(([k, v]) => mix[k as keyof Mix] === v)}
                     >
                       {key}
                     </button>
@@ -624,7 +817,14 @@ export default function AudioPolish() {
                 unit=" dB"
                 onChange={(level) => update({ level })}
               />
-              <p role="status" className="cut-small">
+              <button type="button" className="cut-action" onClick={checkPeak}>
+                Check peak
+              </button>
+              <p
+                role="status"
+                className="cut-small"
+                data-clipped={meter ? clipped : undefined}
+              >
                 {meter || "Play to check peak level and clipping."}
               </p>
             </section>
@@ -636,7 +836,7 @@ export default function AudioPolish() {
                     type="button"
                     key={n}
                     aria-pressed={bits === n}
-                    onClick={() => setBits(n)}
+                    onClick={() => commit({ ...edit, bits: n })}
                   >
                     {n}-bit
                   </button>
@@ -651,6 +851,17 @@ export default function AudioPolish() {
                 />
                 Mix to mono
               </label>
+              <label className="cut-label">
+                File name
+                <input
+                  className="cut-input"
+                  type="text"
+                  maxLength={100}
+                  value={outputName}
+                  onChange={(event) => setOutputName(event.target.value)}
+                  onBlur={() => setOutputName(wavName(outputName).slice(0, -4))}
+                />
+              </label>
               <button
                 type="button"
                 className="cut-action cut-save"
@@ -662,12 +873,10 @@ export default function AudioPolish() {
               <div className="cut-small">
                 {busy
                   ? "Processing…"
-                  : (
-                      (duration * pcm.rate * channelCount * bits) /
-                      8 /
-                      1000000
-                    ).toFixed(2) +
-                    " MB · " +
+                  : (bytes < 1000000
+                      ? (bytes / 1000).toFixed(1) + " KB"
+                      : (bytes / 1000000).toFixed(2) + " MB") +
+                    " · " +
                     channelCount +
                     " ch · " +
                     pcm.rate +

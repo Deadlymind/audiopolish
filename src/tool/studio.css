@@ -6,12 +6,14 @@
   --cut-shadow: 0 2px 3px #18253005, 0 12px 28px #18253005;
   color: var(--ink);
   font-size: 14px;
+  overflow-wrap: anywhere;
   min-width: 0;
   padding-bottom: 36px;
   -webkit-font-smoothing: antialiased;
 }
 html.dark .cut-studio {
   --action-ink: #0d1218;
+  color-scheme: dark;
 }
 .cut-studio fieldset {
   padding: 0;
@@ -35,12 +37,20 @@ html.dark .cut-studio {
   cursor: pointer;
 }
 .cut-studio :disabled:not(fieldset) {
-  opacity: 0.48;
-  cursor: default;
+  opacity: 0.62;
+  cursor: not-allowed;
+}
+.cut-studio fieldset[aria-busy="true"] {
+  opacity: 1;
+  cursor: progress;
+}
+.cut-studio fieldset[aria-busy="true"] .ap-plot {
+  pointer-events: none;
 }
 .cut-studio :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 3px solid var(--accent);
   outline-offset: 3px;
+  scroll-margin-block: 80px;
 }
 .cut-studio .cut-head {
   display: flex;
@@ -48,10 +58,10 @@ html.dark .cut-studio {
   justify-content: space-between;
   gap: 18px;
   flex-wrap: wrap;
-  margin: clamp(22px, 3vw, 38px) 0 24px;
+  margin: clamp(18px, 2vw, 30px) 0 20px;
 }
 .cut-studio h1 {
-  font-size: clamp(27px, 3vw, 38px);
+  font-size: clamp(26px, 3vw, 34px);
   font-weight: 670;
   letter-spacing: -0.05em;
   line-height: 1.09;
@@ -71,6 +81,9 @@ html.dark .cut-studio {
 }
 .cut-studio .cut-row > * {
   min-width: 0;
+}
+.cut-studio button svg {
+  flex-shrink: 0;
 }
 .cut-studio .cut-group {
   display: grid;
@@ -99,9 +112,9 @@ html.dark .cut-studio {
 }
 .cut-studio .cut-icon {
   padding: 0;
-  width: 33px;
-  min-height: 33px;
-  height: 33px;
+  width: 40px;
+  min-height: 40px;
+  height: 40px;
   border-radius: 8px;
   flex-shrink: 0;
 }
@@ -209,16 +222,18 @@ html.dark .cut-studio {
   height: auto;
 }
 .cut-studio .cut-transport {
-  padding: 14px 16px;
+  direction: ltr;
+  padding: 10px 16px;
 }
 .cut-studio .cut-transport > input {
   flex: 1;
   width: 100%;
+  height: 32px;
   min-width: 46px;
 }
 .cut-studio .cut-play {
-  width: 38px;
-  height: 38px;
+  width: 42px;
+  height: 42px;
   background: var(--ink);
   color: var(--panel);
   border-radius: 50%;
@@ -233,7 +248,7 @@ html.dark .cut-studio {
   gap: 8px;
   align-items: flex-start;
   margin: 12px 4px 16px;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.5;
   color: var(--muted);
 }
@@ -242,10 +257,10 @@ html.dark .cut-studio {
   margin-top: 2px;
 }
 .cut-studio .cut-controls > section {
-  padding: 20px;
+  padding: 18px;
   min-width: 0;
   display: grid;
-  gap: 14px;
+  gap: 11px;
 }
 .cut-studio .cut-controls > section + section {
   border-top: 1px solid var(--line);
@@ -260,19 +275,21 @@ html.dark .cut-studio {
   letter-spacing: -0.025em;
   margin: 0;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
 }
 .cut-studio .cut-small {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
 .cut-studio .cut-slider {
   display: grid;
-  gap: 5px;
+  min-width: 0;
+  gap: 1px;
   align-content: start;
 }
 .cut-studio .cut-slider > span {
@@ -284,16 +301,21 @@ html.dark .cut-studio {
   font-size: 13px;
 }
 .cut-studio .cut-slider output {
-  font: 500 12px var(--mono);
-  color: var(--muted);
+  font: 600 13px var(--mono);
+  color: var(--accent);
+  white-space: nowrap;
+  unicode-bidi: isolate;
+  direction: ltr;
 }
 .cut-studio .cut-slider input {
-  height: 18px;
+  height: 28px;
   min-width: 0;
   width: 100%;
 }
 .cut-studio .cut-options {
-  display: flex;
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
   background: var(--bg);
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -301,9 +323,10 @@ html.dark .cut-studio {
   gap: 4px;
 }
 .cut-studio .cut-options button {
-  flex: 1;
+  min-width: 0;
+  min-height: 36px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   padding: 7px 4px;
   border-radius: 7px;
@@ -311,12 +334,17 @@ html.dark .cut-studio {
 }
 .cut-studio .cut-options button[aria-pressed="true"] {
   box-shadow: 0 1px 2px #00000010;
-  color: var(--ink);
-  background: var(--panel);
-  border-color: var(--line);
-}
-.cut-studio .cut-options button:hover {
   color: var(--accent);
+  background: var(--wash);
+  border-color: var(--accent);
+}
+.cut-studio .cut-options button:enabled:hover {
+  color: var(--accent);
+  background: var(--wash);
+}
+.cut-studio .cut-options button:focus-visible {
+  position: relative;
+  outline-offset: 1px;
 }
 .cut-studio .cut-label {
   display: grid;
@@ -330,7 +358,7 @@ html.dark .cut-studio {
   background: var(--bg);
   color: var(--ink);
   border-radius: 9px;
-  border: 1px solid var(--line);
+  border: 1px solid color-mix(in srgb, var(--line), var(--muted) 35%);
   padding: 9px 10px;
   font-size: 14px;
   font-weight: 400;
@@ -349,10 +377,15 @@ html.dark .cut-studio {
   align-items: center;
   font-size: 13px;
   font-weight: 500;
+  min-height: 30px;
+  cursor: pointer;
+  width: fit-content;
+  max-width: 100%;
 }
 .cut-studio .cut-check input {
-  width: 17px;
-  height: 17px;
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
 }
 .cut-studio .cut-swatches {
   display: flex;
@@ -418,38 +451,73 @@ html.dark .cut-studio {
   }
   .cut-studio .cut-controls {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .cut-studio .cut-controls > section {
     align-content: start;
   }
-  .cut-studio .cut-controls > section + section {
+  .cut-studio .cut-controls > section:nth-child(2) {
     border-top: 0;
-    box-shadow: inset 1px 0 var(--line);
+    border-inline-start: 1px solid var(--line);
+  }
+  .cut-studio .cut-controls > section:last-child {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    column-gap: 18px;
+  }
+  .cut-studio .cut-controls > section:last-child :is(h2, .cut-label) {
+    grid-column: 1 / -1;
   }
 }
-@media (max-width: 600px) {
-  .cut-studio .cut-transport {
-    flex-wrap: wrap;
-    padding: 12px;
-    gap: 8px;
+@media (pointer: coarse), (max-width: 660px) {
+  .cut-studio :is(.cut-action, .cut-icon, .cut-check, .cut-input) {
+    min-height: 44px;
   }
-  .cut-studio .cut-transport .cut-save {
-    width: 100%;
+  .cut-studio .cut-icon {
+    width: 44px;
+  }
+  .cut-studio .cut-options button {
+    min-height: 44px;
+  }
+  .cut-studio .cut-input {
+    font-size: 16px;
+  }
+  .cut-studio .cut-slider input {
+    height: 34px;
+  }
+}
+@media (max-width: 660px) {
+  .cut-studio .cut-transport {
+    padding: 9px 12px;
+    gap: 8px;
   }
   .cut-studio .cut-controls {
     display: block;
   }
-  .cut-studio .cut-controls > section + section {
-    box-shadow: none;
+  .cut-studio .cut-controls > section:nth-child(2) {
+    border-inline-start: 0;
     border-top: 1px solid var(--line);
+  }
+  .cut-studio .cut-controls > section:last-child {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cut-studio .cut-controls > section {
+    padding: 16px;
+    gap: 9px;
   }
   .cut-studio .cut-dims {
     display: none;
   }
   .cut-studio .cut-head {
-    gap: 14px;
-    margin-bottom: 17px;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .cut-studio .cut-head .cut-row {
+    width: 100%;
+  }
+  .cut-studio .cut-head button {
+    flex: 1;
   }
   .cut-studio .cut-bar {
     padding: 8px 12px;
@@ -462,5 +530,26 @@ html.dark .cut-studio {
   }
   .cut-studio .cut-badge {
     font-size: 10px;
+  }
+}
+@media (max-width: 410px) {
+  .cut-studio .cut-transport {
+    display: grid;
+    grid-template-columns: auto auto repeat(2, minmax(0, 1fr));
+    gap: 0 8px;
+  }
+  .cut-studio .cut-transport button {
+    grid-row: 1 / 3;
+  }
+  .cut-studio .cut-transport input {
+    grid-column: 3 / 5;
+    grid-row: 2;
+  }
+  .cut-studio .cut-transport span:last-child {
+    text-align: end;
+  }
+  .cut-studio .cut-options:has(button:nth-child(4)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: row;
   }
 }

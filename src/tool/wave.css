@@ -1,6 +1,11 @@
+.audiopolish .cut-main {
+  container-type: inline-size;
+}
 .audiopolish .ap-editor {
   padding: 16px 22px 12px;
   background: #101d2b;
+  /* Pointer positions and the sample clock both start on the left. */
+  direction: ltr;
 }
 .audiopolish .ap-plot {
   position: relative;
@@ -10,7 +15,7 @@
 }
 .audiopolish .ap-plot canvas {
   width: 100%;
-  height: clamp(170px, 21vw, 325px);
+  height: clamp(160px, min(20vw, 29svh), 310px);
   display: block;
 }
 .audiopolish .ap-handle {
@@ -19,6 +24,15 @@
   width: 3px;
   background: #64eacd;
   transform: translateX(-50%);
+  cursor: ew-resize;
+}
+.audiopolish .ap-handle::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: 50%;
+  width: 44px;
+  transform: translateX(-50%);
 }
 .audiopolish .ap-handle:after {
   content: "";
@@ -26,9 +40,10 @@
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  width: 14px;
-  height: 34px;
+  width: 16px;
+  height: 40px;
   border-radius: 4px;
+  box-shadow: 0 0 0 1px #101d2b90, 0 2px 6px #101d2b70;
   background: linear-gradient(
     90deg,
     #67ebcf 38%,
@@ -38,13 +53,17 @@
     #67ebcf 68%
   );
   border-block: 10px solid #67ebcf;
-  cursor: ew-resize;
+}
+.audiopolish .ap-handle:hover::after {
+  outline: 2px solid white;
+  outline-offset: 2px;
 }
 .audiopolish .ap-playhead {
   position: absolute;
   inset-block: 0;
   width: 1px;
   background: #fff;
+  box-shadow: 0 0 2px #101d2b;
   pointer-events: none;
 }
 .audiopolish .ap-playhead:before {
@@ -58,29 +77,84 @@
 .audiopolish .ap-ruler {
   display: flex;
   justify-content: space-between;
-  font: 11px var(--mono);
-  color: #b0bece;
+  font: 12px var(--mono);
+  color: #c7d6e6;
   gap: 3px;
   margin-top: 11px;
 }
 .audiopolish .ap-three {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-items: center;
+  align-items: end;
   gap: 12px;
 }
 .audiopolish .cut-bar {
   flex-wrap: wrap;
-  padding: 17px 20px;
-  gap: 10px;
+  padding: 12px 16px;
+  gap: 5px 12px;
 }
 .audiopolish .cut-bar strong {
   overflow-wrap: anywhere;
   max-width: 100%;
-  flex: 1 1 220px;
+  flex: 1 1 160px;
+}
+.audiopolish .cut-bar svg {
+  color: var(--accent);
 }
 .audiopolish .cut-bar strong span {
   flex: 1;
+  unicode-bidi: plaintext;
+}
+.audiopolish .cut-bar .cut-mono {
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+.audiopolish .ap-tools {
+  margin-top: 12px;
+  gap: 8px;
+}
+.audiopolish .ap-tools .cut-check {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  padding: 7px 11px;
+  min-height: 40px;
+}
+.audiopolish .ap-tools .cut-check:first-of-type {
+  margin-inline-start: auto;
+}
+.audiopolish .ap-tools .cut-check:has(:checked) {
+  background: var(--wash);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.audiopolish .ap-tools .cut-check:has(:focus-visible) {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.audiopolish .ap-tools .cut-check input:focus-visible {
+  outline: none;
+}
+.audiopolish .cut-small[role="status"] {
+  font-variant-numeric: tabular-nums;
+  border-inline-start: 3px solid var(--line);
+  padding-inline-start: 10px;
+}
+.audiopolish .cut-small[data-clipped="false"],
+.audiopolish .cut-timeline [role="status"] {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+.audiopolish .cut-small[data-clipped="true"] {
+  color: var(--ink);
+  background: #fa8a301c;
+  border-color: #df7625;
+  padding-block: 8px;
+  padding-inline-end: 8px;
+}
+.audiopolish .ap-three .cut-input {
+  direction: ltr;
+  font-family: var(--mono);
 }
 .audiopolish .ap-length {
   background: var(--wash);
@@ -89,14 +163,48 @@
   padding: 10px 14px;
   align-items: center;
   gap: 5px;
+  align-self: stretch;
 }
 .audiopolish .ap-length strong {
   font: 600 18px var(--mono);
   color: var(--accent);
+  direction: ltr;
+  justify-self: start;
+}
+@media (pointer: coarse), (max-width: 660px) {
+  .audiopolish .ap-tools .cut-check {
+    min-height: 44px;
+  }
+}
+@container (max-width: 590px) {
+  .audiopolish .ap-tools {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr);
+    align-items: stretch;
+  }
+  .audiopolish .ap-tools .cut-check {
+    width: 100%;
+    justify-content: center;
+    padding-inline: 6px;
+    gap: 6px;
+  }
+  .audiopolish .ap-tools .cut-check:first-of-type {
+    grid-column: span 2;
+  }
 }
 @media (max-width: 580px) {
+  .audiopolish .cut-bar {
+    padding: 10px 12px;
+  }
+  .audiopolish .cut-timeline h2 .cut-row {
+    flex: 1 1 210px;
+  }
+  .audiopolish .cut-timeline h2 button {
+    flex: 1;
+    padding-inline: 6px;
+  }
   .audiopolish .ap-three {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
   }
   .audiopolish .ap-length {
@@ -105,9 +213,6 @@
     justify-content: space-between;
   }
   .audiopolish .ap-ruler {
-    font-size: 10px;
-  }
-  .audiopolish .cut-transport > input {
-    width: 0;
+    font-size: 11px;
   }
 }

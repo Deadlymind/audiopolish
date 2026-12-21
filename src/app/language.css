@@ -1,0 +1,206 @@
+.ld-lang {
+  display: inline-flex;
+  position: relative;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border-radius: 8px;
+  height: 36px;
+  min-width: 38px;
+  padding: 0 7px;
+  cursor: pointer;
+  flex-shrink: 0;
+  font: 600 12px/1.2 system-ui;
+  letter-spacing: 0.01em;
+  color: inherit;
+  isolation: isolate;
+}
+.ld-lang:hover {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.ld-lang:focus-within {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
+}
+.ld-lang select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+  font-size: 16px;
+}
+#ld-failure {
+  position: fixed;
+  z-index: 2147483645;
+  inset-inline: 10%;
+  bottom: 20px;
+  border: 1px solid #aaa;
+  background: white;
+  color: #181e2e;
+  border-radius: 12px;
+  padding: 16px;
+  box-shadow: 0 8px 60px #0003;
+}
+#ld-failure button {
+  margin-inline-start: 10px;
+  text-decoration: underline;
+}
+html:not([lang="en"]) :where(h1, h2, h3, h4, button, label, summary, p, nav a) {
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+html:not([lang="en"]) :where(button:not([aria-label]), .btn) {
+  white-space: normal;
+  min-width: 0;
+}
+#ld-failure[hidden] {
+  display: none !important;
+}
+html[dir="rtl"]
+  :where(
+    input[type="url"],
+    input[type="email"],
+    input[type="number"],
+    input[type="range"],
+    code,
+    pre,
+    kbd,
+    canvas,
+    [data-ltr]
+  ) {
+  direction: ltr;
+}
+html[dir="rtl"] :where(h1, h2, h3, .eyebrow) {
+  letter-spacing: normal;
+  line-height: 1.33;
+}
+@media (max-width: 720px) {
+  .ld-lang {
+    min-width: 32px;
+    padding: 0 4px;
+  }
+  .ld-lang span {
+    display: none;
+  }
+}
+@media print {
+  .ld-lang,
+  #ld-failure {
+    display: none !important;
+  }
+}
+
+@font-face {
+  font-family: "Loadout Script";
+  src: url("/locale-fonts/noto-sans-arabic-arabic-wght-normal.woff2")
+    format("woff2");
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  unicode-range:
+    U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
+}
+@font-face {
+  font-family: "Loadout Script";
+  src: url("/locale-fonts/noto-sans-bengali-bengali-wght-normal.woff2")
+    format("woff2");
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  unicode-range: U+0980-09FF;
+}
+@font-face {
+  font-family: "Loadout Script";
+  src: url("/locale-fonts/noto-sans-devanagari-devanagari-wght-normal.woff2")
+    format("woff2");
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  unicode-range: U+0900-097F;
+}
+html:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"])
+  :is(
+    body,
+    h1,
+    h2,
+    h3,
+    h4,
+    h5,
+    p,
+    button,
+    nav a,
+    summary,
+    select,
+    input,
+    textarea,
+    label,
+    a.btn,
+    .eyebrow,
+    dt,
+    dd,
+    th,
+    td
+  ):not(
+    [translate="no"],
+    [translate="no"] *,
+    .rf-root *,
+    .md-body *,
+    .editor-mirror *
+  ) {
+  font-family: "Loadout Script", system-ui, sans-serif;
+  letter-spacing: normal;
+  line-height: 1.6;
+}
+html:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"])
+  :is(h1, h2, h3, .eyebrow) {
+  line-height: 1.4;
+}
+html[dir="rtl"] .ld-lang {
+  direction: ltr;
+}
+html[dir="rtl"] [data-user-content] {
+  unicode-bidi: isolate;
+}
+html[dir="rtl"] :where([role="slider"]) {
+  direction: ltr;
+}
+html[lang="ur"] :where(p, li, button, label) {
+  line-height: 1.8;
+}
+
+html[dir="rtl"]
+  :is(.doc-sheet, .rf-root, .md-body, .editor-mirror, #print-portal) {
+  direction: ltr;
+  text-align: start;
+}
+html:not([lang="en"]) header:has(.ld-lang) nav a {
+  line-height: 1.2;
+}
+html:not([lang="en"]) header:has(.ld-lang) :is(a, button):not([aria-label]) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  height: auto;
+}
+@media (max-width: 1050px) {
+  header:has(.ld-lang) > div.flex {
+    column-gap: 10px;
+  }
+  header:has(.ld-lang) nav a {
+    padding-inline: 6px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 390px) {
+  header:has(.ld-lang) > div.flex {
+    column-gap: 5px;
+    padding-inline: 9px;
+  }
+  header:has(.ld-lang) .ld-lang {
+    padding-inline: 2px;
+    min-width: 28px;
+  }
+}
