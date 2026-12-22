@@ -130,6 +130,43 @@ test("opens on a Mac without an error", async ({ page }) => {
   report("care-mac", [...found]);
 });
 
+/** The app's own pages that can be reached from the header right now, open menus included. */
+const reachable = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll<HTMLAnchorElement>("header a[href^='/'], :popover-open a[href^='/'], dialog[open] a[href^='/'], [role=menu] a[href^='/']")]
+      .filter((link) => {
+        const { width, height, left, right } = link.getBoundingClientRect();
+        return link.checkVisibility({ opacityProperty: true, visibilityProperty: true } as CheckVisibilityOptions) && width > 4 && height > 4 && right > 0 && left < innerWidth;
+      })
+      .map((link) => new URL(link.href).pathname)
+      .filter((path) => path !== "/"),
+  );
+// On a phone the pages fold into a menu. It is quickly built and rarely opened by its maker.
+test("offers its pages on a phone too", async ({ page }) => {
+  const found: string[] = [];
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await settle(page, 300);
+  const wide = [...new Set(await reachable(page))];
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await settle(page, 300);
+  const menu = page.locator("header").getByRole("button", { name: /menu|pages/i }).first();
+  if (await menu.count()) {
+    await menu.click();
+    await page.waitForTimeout(400);
+  }
+  const narrow = await reachable(page);
+  for (const path of wide) if (!narrow.includes(path)) found.push(`${path} is in the header of a wide window, but not on a phone`);
+  const [first] = narrow;
+  if (first) {
+    const link = page.locator("header, :popover-open, dialog[open], [role=menu]").locator(`a[href^='${first}']:visible`).last();
+    const opened = link.click({ timeout: 5000 }).then(() => page.waitForURL(`**${first}`, { timeout: 8000 }));
+    await opened.catch(() => found.push(`${first} did not open from the menu`));
+  }
+  report("care-pages", found);
+});
+
 type Field = { at: number; label: string; kind: "colour" | "number"; type: string; shown: string };
 /** Fields for colours and numbers that can be used right now, each with something sensible to type. */
 const fields = (page: Page): Promise<Field[]> =>

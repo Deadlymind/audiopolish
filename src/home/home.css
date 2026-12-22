@@ -10,8 +10,9 @@
 
 /* First screen: the unit */
 .hero {
-  /* The right part of the unit, and the distance of its content from the edge of the plate */
+  /* The right part of the unit, the height of the meters in it, and the distance of its content from the edge of the plate */
   --right: 23.5rem;
+  --meters: 7.65rem;
   --rim: 5.15rem;
   max-width: var(--wide);
   margin-inline: auto;
@@ -19,16 +20,13 @@
 }
 .unit {
   display: grid;
+  /* Every row has its height before its parts arrive, so that none of them moves. */
   grid-template:
-    "title needles" auto
+    "title needles" minmax(var(--meters), auto)
     "scope polish" minmax(18.5rem, 1fr)
-    "keys polish" auto / minmax(0, 1fr) var(--right);
+    "keys polish" minmax(3.75rem, auto) / minmax(0, 1fr) var(--right);
   gap: 1.15rem 2.5rem;
   padding: 1.75rem var(--rim) 1.9rem;
-}
-/* A page arrives in pieces. The unit shows when all of it is here, so that none of its parts has to move. */
-.hero > .unit:last-child {
-  visibility: hidden;
 }
 .unit h1 {
   grid-area: title;
@@ -530,6 +528,7 @@
 @media (max-width: 75rem) {
   .hero {
     --right: 19rem;
+    --meters: 6.3rem;
   }
   .unit,
   .lead {

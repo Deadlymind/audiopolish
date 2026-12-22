@@ -1,3 +1,4 @@
+import { tied } from "@/rack/numbers";
 import { pageMetadata } from "../product";
 import { Panel } from "./Panel";
 import "../reading.css";
@@ -52,7 +53,7 @@ export default function Page() {
           {steps.map(([name, text]) => (
             <li key={name}>
               <h3>{name}</h3>
-              <p>{text}</p>
+              <p>{tied(text)}</p>
             </li>
           ))}
         </ol>
@@ -66,7 +67,7 @@ export default function Page() {
           {modules.map(([name, text]) => (
             <section key={name}>
               <h3>{name}</h3>
-              <p>{text}</p>
+              <p>{tied(text)}</p>
             </section>
           ))}
         </div>

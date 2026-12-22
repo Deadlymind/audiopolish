@@ -37,6 +37,9 @@ export function parsed(text: string): number | null {
   return number ? Number(number[0]) : null;
 }
 
+/** Running text in which a number and its unit stay on one line. */
+export const tied = (text: string): string => text.replace(/(\d) (?=(?:LUFS|LU|dB|Hz|GB)\b)/g, "$1\u00a0");
+
 /** 0:08.60, or 1:02:03.40 for long recordings. */
 export function clock(seconds: number, fraction = 2): string {
   const scale = 10 ** fraction;

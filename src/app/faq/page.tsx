@@ -1,4 +1,5 @@
 import { Plus } from "lucide-react";
+import { tied } from "@/rack/numbers";
 import { pageMetadata } from "../product";
 import "../reading.css";
 
@@ -29,7 +30,7 @@ export default function Page() {
               {question}
               <Plus size={24} aria-hidden="true" />
             </summary>
-            <p>{answer}</p>
+            <p>{tied(answer)}</p>
           </details>
         ))}
       </div>

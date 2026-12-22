@@ -953,30 +953,42 @@ test.describe("holds its shape", () => {
   }
 
   // On a slow line a page arrives in pieces, and the browser shows what it has.
-  for (const [route, second] of [["/", '<div class="needles">'], ["/editor/", '<div class="advice">'], ["/batch/", '<section class="ship plate"']] as const) {
-    test(`while ${route} arrives in two pieces`, async ({ page, baseURL }) => {
+  const pieces = {
+    "/": ['<div class="needles">', '<div class="polish">', '<div class="unit-keys">', '<div class="lead">'],
+    "/editor/": ['<div class="deeds">', '<div class="advice">', '<section class="front"', '<div class="transport">', '<div class="rack">'],
+    "/batch/": ["<ul>", '<div class="adding">', '<section class="ship plate"', '<aside id="treatment"'],
+  };
+  for (const [route, starts] of Object.entries(pieces)) {
+    test(`while ${route} arrives in pieces`, async ({ page, baseURL }) => {
       const site = new URL(baseURL ?? "");
       if (site.hostname.endsWith(".localhost")) site.hostname = "127.0.0.1";
-      expect(await (await fetch(new URL(route, site))).text()).toContain(second);
+      const html = Buffer.from(await (await fetch(new URL(route, site))).arrayBuffer());
+      const cuts = starts.map((start) => html.indexOf(start));
+      expect(Math.min(...cuts)).toBeGreaterThan(0);
+      expect(cuts).toEqual([...cuts].sort((a, b) => a - b));
       const slow = createServer(async (request, response) => {
-        const found = await fetch(new URL(request.url ?? "/", site));
-        const body = Buffer.from(await found.arrayBuffer());
-        const cut = request.url === route ? body.indexOf(second) : 0;
-        response.writeHead(found.status, { "content-type": found.headers.get("content-type") ?? "application/octet-stream" });
-        if (cut > 0) {
-          response.write(body.subarray(0, cut));
-          await new Promise((done) => setTimeout(done, 1000));
+        if (request.url !== route) {
+          const found = await fetch(new URL(request.url ?? "/", site));
+          response.writeHead(found.status, { "content-type": found.headers.get("content-type") ?? "application/octet-stream" });
+          response.end(Buffer.from(await found.arrayBuffer()));
+          return;
         }
-        response.end(body.subarray(cut));
+        response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+        for (const [index, cut] of [...cuts, html.length].entries()) {
+          response.write(html.subarray(cuts[index - 1] ?? 0, cut));
+          // The first piece waits for the styles, the others only have to be drawn.
+          await new Promise((done) => setTimeout(done, index ? 300 : 1000));
+        }
+        response.end();
       });
       await new Promise<void>((done) => slow.listen(0, "127.0.0.1", done));
       await watchJumps(page);
-      for (const [width, height] of [[360, 740], [1280, 720]]) {
+      for (const [width, height] of [[360, 740], [820, 1180], [1280, 720]]) {
         await page.setViewportSize({ width, height });
         await page.goto(`http://127.0.0.1:${(slow.address() as AddressInfo).port}${route}`);
         await settle(page, 1000);
         const [shown, complete] = await page.evaluate(() => [performance.getEntriesByName("first-contentful-paint")[0]?.startTime, (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming).responseEnd]);
-        expect(shown, "the first piece was on the screen before the second came").toBeLessThan(complete);
+        expect(shown, "something was on the screen before the last piece came").toBeLessThan(complete - 300);
         expect.soft(await jumped(page), `at ${width}`).toEqual([]);
       }
       slow.closeAllConnections();

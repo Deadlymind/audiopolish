@@ -10,7 +10,7 @@ import { Choice, Control, Switch } from "@/rack/Controls";
 import { useSize } from "@/rack/frames";
 import { Graph, type Material } from "@/rack/Graph";
 import type { GraphKind } from "@/rack/graphs";
-import { clock, digits, inDecibels, inLufs } from "@/rack/numbers";
+import { clock, digits, inDecibels, inLufs, tied } from "@/rack/numbers";
 import { spectrumOf } from "@/rack/paint";
 import { useLocale } from "@/use-locale";
 import { useBench } from "./bench";
@@ -181,7 +181,7 @@ function Targets({ single }: { single: boolean }) {
           );
         })}
       </fieldset>
-      {single && <p className="hint">{t("One channel plays from both speakers, so it needs 3 LU less.")}</p>}
+      {single && <p className="hint">{tied(t("One channel plays from both speakers, so it needs 3 LU less."))}</p>}
     </>
   );
 }

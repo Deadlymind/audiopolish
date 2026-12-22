@@ -46,19 +46,20 @@ export function Hero({ pick }: { pick: () => void }) {
         <Ears />
         <h1 className="engraved">Turn it up, the noise goes down.</h1>
         <Scope />
-        <div className="unit-keys">
-          <PlaySample name={t("Play")} />
-          <Switch on={original} set={(on) => listen(on ? "original" : "result")} disabled={!opened}>
-            <span>{t("Bypass")}</span>
-          </Switch>
-          <OpenButton pick={pick} />
-        </div>
         <div className="needles">
           <Needle label={t("Loudness")} text={inLufs(loudness)} unit="LUFS" low={-42} high={-4} marks={[-40, -30, -20, -10]} goal={level.own ? level.target : targetOf("voice", true)} value={loudness} live={moving ? live : null} />
           <Needle label={t("Noise")} text={inLufs(noise, -100)} unit="LUFS" low={-82} high={-22} marks={[-80, -60, -40]} value={noise} />
         </div>
         <div className="polish">
           <Dial value={amount} set={turn} />
+        </div>
+        {/* Last, as on a phone: there the page grows downwards while it arrives, and nothing has to make room. */}
+        <div className="unit-keys">
+          <PlaySample name={t("Play")} />
+          <Switch on={original} set={(on) => listen(on ? "original" : "result")} disabled={!opened}>
+            <span>{t("Bypass")}</span>
+          </Switch>
+          <OpenButton pick={pick} />
         </div>
       </div>
       <div className="lead">

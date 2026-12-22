@@ -26,7 +26,7 @@ export function Targets() {
     <section className="targets inside" aria-labelledby="targets-title">
       <header>
         <h2 id="targets-title">Loud enough for where it is going</h2>
-        <p>Podcast apps, streaming services and broadcasters each ask for their own loudness. Choose one and the sample moves there. The number is measured, not guessed. This sample has one channel, which plays from both speakers, so it needs 3 LU less than a stereo file.</p>
+        <p>Podcast apps, streaming services and broadcasters each ask for their own loudness. Choose one and the sample moves there. The number is measured, not guessed. This sample has one channel, which plays from both speakers, so it needs 3&nbsp;LU less than a stereo file.</p>
       </header>
       <div className="ruler" data-ltr="">
         <div className="ticks" aria-hidden="true">

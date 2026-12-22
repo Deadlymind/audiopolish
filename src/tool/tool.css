@@ -18,16 +18,13 @@ body:has(.bench) {
 }
 .deck {
   display: grid;
+  /* The lowest row has its height before its keys arrive, so the window keeps its own. */
   grid-template:
     "file front" auto
     "window front" minmax(0, 1fr)
-    "transport front" auto / minmax(0, 1fr) var(--beside);
+    "transport front" minmax(6.8rem, auto) / minmax(0, 1fr) var(--beside);
   gap: 0.75rem 1.4rem;
   padding: 0.8rem 1.1rem 1rem;
-}
-/* A page arrives in pieces. The unit shows when all of it is here, so that none of its parts has to move. */
-.bench > .deck:last-child {
-  visibility: hidden;
 }
 .file {
   grid-area: file;
@@ -466,15 +463,12 @@ body:has(.bench) {
   box-shadow: 0 0 0 1px #5c6c7f;
 }
 @container window (max-width: 49.5rem) {
+  /* Both rows are there from the start, so nothing moves when their keys and words arrive a moment later. */
   .status {
-    flex-direction: column;
+    display: grid;
+    grid-template: minmax(2.25rem, auto) minmax(2.75rem, auto) / minmax(0, 1fr);
     align-items: stretch;
     padding-block-end: 0.15rem;
-  }
-  .advice,
-  .marked {
-    flex: none;
-    min-height: 2.75rem;
   }
   .advice {
     padding-inline: 0.5rem;
@@ -492,6 +486,10 @@ body:has(.bench) {
 }
 /* Four large keys with their names below the pictures */
 @container window (max-width: 36rem) {
+  .status {
+    grid-template-rows: minmax(3.8rem, auto) minmax(2.75rem, auto);
+    row-gap: 0.2rem;
+  }
   .deeds {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -502,16 +500,12 @@ body:has(.bench) {
     justify-content: center;
     gap: 0.15rem;
     min-height: 3.5rem;
-    padding: 0.25rem 0;
+    padding: 0.25rem 2px;
     background: #1c2733;
     font-size: 0.875rem;
     line-height: 1.15;
     text-align: center;
     hyphens: auto;
-  }
-  .advice,
-  .marked {
-    margin-block-start: 0.2rem;
   }
   .advice p {
     line-height: 1.25;

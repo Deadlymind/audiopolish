@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { polished } from "@/audio/settings";
 import { handlesOf, lineOf, placeOf, valueAt } from "./graphs";
-import { clock, digits, inDecibels, inHertz, inLufs, parsed } from "./numbers";
+import { clock, digits, inDecibels, inHertz, inLufs, parsed, tied } from "./numbers";
 
 describe("numbers", () => {
   it("are read the way people write them", () => {
@@ -24,6 +24,10 @@ describe("numbers", () => {
     expect(inHertz(12_500)).toBe("13 kHz");
     expect(inHertz(2500)).toBe("2.5 kHz");
     expect(inHertz(80)).toBe("80 Hz");
+  });
+  it("keep their unit beside them at the end of a line", () => {
+    expect(tied("It needs 3 LU less: −19 LUFS, 24 dB per octave.")).toBe("It needs 3\u00a0LU less: −19\u00a0LUFS, 24\u00a0dB per octave.");
+    expect(tied("In 4 steps, 60 to 90")).toBe("In 4 steps, 60 to 90");
   });
   it("show hours only for long recordings", () => {
     expect(clock(8.6)).toBe("0:08.60");

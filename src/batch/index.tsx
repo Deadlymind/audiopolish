@@ -13,7 +13,7 @@ import { Control, Switch } from "@/rack/Controls";
 import { Format } from "@/rack/Format";
 import { aboutKind, Kinds } from "@/rack/Kinds";
 import { Dial, LittleKnob } from "@/rack/Knob";
-import { clock, digits, inLufs } from "@/rack/numbers";
+import { clock, digits, inLufs, tied } from "@/rack/numbers";
 import { useLocale } from "@/use-locale";
 import { atStake, isFresh, isOpen, isSample, type Item, itemOf, markOf, nameOf } from "./items";
 import { useListening } from "./listening";
@@ -259,7 +259,7 @@ export default function Batch() {
           <Kinds value={program} set={(next) => setTreatment((now) => ofProgram(now, next))} />
           <p className="hint about">{exact ? t("These are the settings from the editor. Turning the knob replaces them.") : aboutKind(program)}</p>
           {goal && <Control label={t("Target loudness")} value={target} set={(next) => change({ target: next })} min={limits.target[0]} max={limits.target[1]} step={0.1} decimals={1} unit="LUFS" fader={false} />}
-          {lone && <p className="hint">{t("Recordings with one channel get 3 LU less. They play from both speakers, so all sound equally loud.")}</p>}
+          {lone && <p className="hint">{tied(t("Recordings with one channel get 3 LU less. They play from both speakers, so all sound equally loud."))}</p>}
           <Switch small on={mono} set={(next) => setTreatment((now) => mixedTo(now, next))}>
             <span>{t("Mix to mono")}</span>
           </Switch>
