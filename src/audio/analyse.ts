@@ -1,8 +1,7 @@
 // A first listen: how loud the recording is, where it pauses, where nothing but
 // noise is heard, and whether the mains hums along.
-import { type Click, findClicks, mend } from "./clicks";
+import { type Repair, repairClicks } from "./clicks";
 import { findPauses, type Levels, levelStep, pauseLevel } from "./edits";
-import type { Repair } from "./chain";
 import { cutsFor, FilterBank, type Hum, notchesFor, swingIn } from "./filters";
 import { frameSizeFor } from "./fft";
 import { type Grains, levelsOf, lineUp, read } from "./grains";
@@ -164,6 +163,6 @@ export function learnFrom(pcm: PCM, { from, to }: Stretch, { mono, side = null, 
 
 /** Finds the clicks that begin in a part of the recording and works out what belongs in their place. */
 export function repairsIn({ rate, channels }: PCM, sensitivity: number, start: number, stop: number): Repair[] {
-  return channels.flatMap((samples, channel) => findClicks(samples, rate, sensitivity, channel, start, stop).map((click: Click) => ({ ...click, patch: mend(samples, click) })));
+  return channels.flatMap((samples, channel) => repairClicks(samples, rate, sensitivity, channel, start, stop));
 }
 

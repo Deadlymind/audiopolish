@@ -1,7 +1,7 @@
 // The signal path. Everything that depends only on the recording comes first:
 // click repair, hum, noise reduction, cuts and gate give the treated recording.
 // The result is put together from it: kept parts, fades, gain and limiter.
-import type { Click } from "./clicks";
+import type { Repair } from "./clicks";
 import { lengthOfParts } from "./edits";
 import { cutsFor, FilterBank, HumTones, lap, notchesFor, swingIn } from "./filters";
 import { frameSizeFor } from "./fft";
@@ -11,9 +11,6 @@ import { Limiter } from "./limiter";
 import { Denoiser, type NoiseProfile } from "./noise";
 import { type PCM, type Samples, silence, type Stretch, toGain } from "./pcm";
 import type { Sound } from "./settings";
-
-/** A click and the samples that belong in its place. */
-export type Repair = Click & { patch: Samples };
 
 /** Samples per block. The noise reduction moves on by a quarter of its window. */
 export const blockFor = (rate: number): number => frameSizeFor(rate) / 4;

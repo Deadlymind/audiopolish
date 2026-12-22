@@ -1,26 +1,48 @@
 // Clicks: a few samples that have nothing to do with their neighbours. They are
 // found by how sharply the wave bends, and replaced by what the sound around
 // them would most likely have done.
+import { highestIn } from "./loudness";
 import type { Samples } from "./pcm";
 
 /** A run of samples to replace, `to` not included. */
 export type Click = { channel: number; from: number; to: number };
+/** A click and the samples that belong in its place. */
+export type Repair = Click & { patch: Samples };
 
 const windowSeconds = 0.006;
+/** The wave this far on both sides is what a repair is measured against. */
+const nearSeconds = 0.005;
 /** Anything longer is not a click but a consonant, a knock or a drum. */
 const longest = 0.003;
 /** Quieter bends than this are never worth a repair. */
 const smallest = 0.004;
 /** Windows beyond both ends that a part of a recording is searched with. */
 const surroundings = 8;
+/** Windows on each side of a find that are compared with it. */
+const neighbours = 3;
+/** How much of the factor below a find has to stand out from the sharpest sound next to it. */
+const standingOut = 0.4;
+/** A repair that changes a smaller part of the wave is hidden by it. */
+const smallestPart = 0.1;
 
 /** How many times sharper than its surroundings a bend has to be, for a sensitivity from 0 to 100. */
 const factorFor = (sensitivity: number) => 40 * 10 ** (-sensitivity / 130);
 
-/** Finds the clicks in one channel that begin between two samples. */
+const windowFor = (rate: number) => Math.max(16, Math.round(rate * windowSeconds));
+
+/** How sharply the wave bends at a sample. */
+const bendAt = (samples: Samples, at: number) => Math.abs(samples[at - 1] - 2 * samples[at] + samples[at + 1]);
+
+function sharpestIn(samples: Samples, from: number, to: number): number {
+  let sharpest = 0;
+  for (let at = Math.max(1, from); at < Math.min(samples.length - 1, to); at += 1) sharpest = Math.max(sharpest, bendAt(samples, at));
+  return sharpest;
+}
+
+/** Finds what may be a click in one channel and begins between two samples. */
 export function findClicks(samples: Samples, rate: number, sensitivity: number, channel = 0, start = 0, stop = samples.length): Click[] {
   if (sensitivity <= 0) return [];
-  const size = Math.max(16, Math.round(rate * windowSeconds));
+  const size = windowFor(rate);
   // The windows lie where they lie, whatever part is asked for, and a few more on both sides are looked at.
   // So a click on the border is seen the same way from here and from there, and belongs to one part only.
   const first = Math.max(0, Math.floor(start / size) - surroundings);
@@ -35,7 +57,7 @@ export function findClicks(samples: Samples, rate: number, sensitivity: number, 
     let sum = 0;
     let highest = 0;
     for (let at = from; at < to; at += 1) {
-      const bend = Math.abs(samples[at - 1] - 2 * samples[at] + samples[at + 1]);
+      const bend = bendAt(samples, at);
       sum += bend;
       if (bend > highest) highest = bend;
     }
@@ -54,20 +76,20 @@ export function findClicks(samples: Samples, rate: number, sensitivity: number, 
     if (sharpest[index] < factor * reference) continue;
     const [from, to] = edges(index);
     for (let at = from; at < to; at += 1) {
-      const bend = Math.abs(samples[at - 1] - 2 * samples[at] + samples[at + 1]);
+      const bend = bendAt(samples, at);
       if (bend < factor * reference) continue;
       // Grow in both directions until the wave is calm again for 8 samples.
       const calm = reference * Math.min(4, factor / 2);
       let left = at;
       let right = at + 1;
       for (let quiet = 0, look = at; quiet < 8 && look > 1; look -= 1) {
-        if (Math.abs(samples[look - 1] - 2 * samples[look] + samples[look + 1]) > calm) {
+        if (bendAt(samples, look) > calm) {
           left = look;
           quiet = 0;
         } else quiet += 1;
       }
       for (let quiet = 0, look = at; quiet < 8 && look < samples.length - 1; look += 1) {
-        if (Math.abs(samples[look - 1] - 2 * samples[look] + samples[look + 1]) > calm) {
+        if (bendAt(samples, look) > calm) {
           right = look + 1;
           quiet = 0;
         } else quiet += 1;
@@ -161,4 +183,35 @@ export function mend(samples: Samples, click: Click): Samples {
     work.set(right, reach);
   }
   return Float32Array.from(work.subarray(reach, reach + gap));
+}
+
+/**
+ * Repairs the clicks in one channel that begin between two samples. A find is a
+ * click only if it stands out from everything next to it: the pulses of a low
+ * voice, the start of a consonant and a plucked string have others like them
+ * around. The surroundings are taken with every find repaired, or the clicks of
+ * a crackle would hide each other.
+ */
+export function repairClicks(samples: Samples, rate: number, sensitivity: number, channel = 0, start = 0, stop = samples.length): Repair[] {
+  const reach = neighbours * windowFor(rate);
+  const near = Math.round(rate * nearSeconds);
+  // Finds beyond both ends are neighbours too: one at the border is judged the same way from here and from there.
+  const found = findClicks(samples, rate, sensitivity, channel, start - 2 * reach, stop + 2 * reach).map((click) => ({ ...click, patch: mend(samples, click) }));
+  if (found.length === 0) return found;
+  const first = Math.max(0, start - 4 * reach);
+  const calm = samples.slice(first, stop + 4 * reach);
+  for (const { from, patch } of found) calm.set(patch.subarray(0, calm.length - (from - first)), from - first);
+  const factor = factorFor(sensitivity);
+  return found.filter(({ from, to, patch }) => {
+    if (from < start || from >= stop) return false;
+    const before = from - first;
+    const after = to - first;
+    const around = Math.max(sharpestIn(calm, before - 4 - reach, before - 4), sharpestIn(calm, after + 4, after + 4 + reach));
+    const sharp = sharpestIn(samples, from - 1, to + 1);
+    if (sharp >= factor * around) return true;
+    if (sharp < standingOut * factor * around) return false;
+    // In between it has to change enough of the wave to be heard beside it.
+    const change = patch.reduce((most, value, at) => Math.max(most, Math.abs(value - samples[from + at])), 0);
+    return change >= smallestPart * highestIn(calm, Math.max(0, before - near), Math.min(calm.length, after + near));
+  });
 }

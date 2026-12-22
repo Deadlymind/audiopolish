@@ -1,7 +1,8 @@
 // Everything the worker can do with one recording, without knowing about
 // threads or messages. Long work comes as steps.
 import { learnFrom, listen, type Listened, repairsIn } from "@/audio/analyse";
-import { type Repair, Renderer, type Source, Treated } from "@/audio/chain";
+import { Renderer, type Source, Treated } from "@/audio/chain";
+import type { Repair } from "@/audio/clicks";
 import { crcZip } from "@/audio/bytes";
 import { keptParts, lengthOfParts } from "@/audio/edits";
 import { FlacWriter } from "@/audio/flac";
