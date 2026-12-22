@@ -16,6 +16,9 @@
         "noNoninteractiveTabindex": "warn",
         "useKeyWithClickEvents": "warn"
       }
+    },
+    "domains": {
+      "playwright": "none"
     }
   },
   "files": {

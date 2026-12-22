@@ -1,0 +1,78 @@
+# Checks every branch except main: code, unit tests, the built site in a real
+# browser, and pictures of every page. Publishing is a separate workflow.
+name: Check
+
+on:
+  push:
+    branches-ignore: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NEXT_TELEMETRY_DISABLED: 1
+
+jobs:
+  code:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 26.15.1
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm run typecheck
+        if: success() || failure()
+      - run: npm test --if-present
+        if: success() || failure()
+
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 26.15.1
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+        env:
+          NEXT_PUBLIC_SITE_URL: https://audiopolish.deadlymind.com
+          STATIC_EXPORT: 1
+      # Fonts for the languages whose letters the runner cannot draw.
+      - run: sudo apt-get install -y -qq --no-install-recommends fonts-noto-color-emoji fonts-noto-cjk > /dev/null
+      - run: npx playwright test shots social
+        continue-on-error: true
+      - run: npx playwright test --grep-invert "pictures of"
+      - name: Keep the built site
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: site
+          path: |
+            out
+            !out/_localized
+            !out/social
+          retention-days: 10
+          if-no-files-found: ignore
+      - name: Keep the pictures and results
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: evidence
+          path: |
+            e2e/.shots
+            e2e/.report
+          include-hidden-files: true
+          retention-days: 10
+          if-no-files-found: ignore

@@ -1,0 +1,56 @@
+// Runs after the build: writes out/sw.js with the list of files to keep on the
+// device. See scripts/sw.js for what the worker does with them.
+import { createHash } from "node:crypto";
+import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import path from "node:path";
+
+const out = "out";
+const files = [];
+const walk = (dir) => {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) walk(full);
+    else files.push(full);
+  }
+};
+try {
+  walk(out);
+} catch {
+  process.exit(0); // `next build` without a static export: nothing to do.
+}
+const address = (file) => `/${path.relative(out, file).split(path.sep).join("/")}`;
+const all = new Map(files.map((file) => [address(file), file]));
+
+// The start page of the tool, from the shared list of apps.
+const id = JSON.parse(readFileSync("package.json", "utf8")).name.replace("pdfkit-tools", "pdfkit");
+const list = readFileSync("src/kit/apps.ts", "utf8");
+const entry = list.match(new RegExp(`id: "${id}",.*? at: "([^"]+)"`))?.[1] ?? "/";
+
+// Pages, and exactly the code, styles and fonts that their markup asks for.
+const pages = [...all.keys()].filter((name) => name.endsWith(".html") && !/^\/(_|404)/.test(name) && !/^\/[^/]*_not-found/.test(name));
+const pageAddress = (name) => name.replace(/index\.html$/, "").replace(/\.html$/, "") || "/";
+const wanted = new Set();
+for (const name of pages) {
+  const html = readFileSync(all.get(name), "utf8");
+  for (const [, found] of html.matchAll(/(?:src|href)="(\/_next\/static\/[^"?]+)[^"]*"/g)) if (all.has(found)) wanted.add(found);
+}
+const isMap = (name) => name.endsWith(".map");
+const shell = [...pages.map(pageAddress), ...[...wanted].filter((name) => !isMap(name)), ...["/icon.svg", "/manifest.webmanifest"].filter((name) => all.has(name))];
+
+// Fonts come in one file per alphabet. The ones a page needs are in the shell;
+// the others are kept as soon as a text uses them.
+const whole = [...all.keys()].filter((name) => name.startsWith("/_next/static/") && !wanted.has(name) && !isMap(name) && !/\.(woff2?|ttf|otf)$/.test(name) && !/_(ssg|build)Manifest|_clientMiddlewareManifest/.test(name));
+// What the tool loads by itself while it runs, such as samples, word lists and workers.
+const own = [...all.keys()].filter((name) => /^\/(samples?|data|workers?|wasm|fonts|kit)\//.test(name) && !name.startsWith("/kit/locales/"));
+
+const release = createHash("sha256").update([...all.keys()].sort().join("\n")).update(readFileSync("out/index.html")).digest("hex").slice(0, 12);
+const lines = (names) => names.map((name) => JSON.stringify(name)).join(", ");
+const worker = readFileSync("scripts/sw.js", "utf8")
+  .replace("@@RELEASE@@", release)
+  .replace("@@ENTRY@@", entry)
+  .replace("/*@@SHELL@@*/", () => lines(shell))
+  .replace("/*@@WHOLE@@*/", () => lines([...whole, ...own]));
+writeFileSync(path.join(out, "sw.js"), worker);
+
+const size = (names) => (names.reduce((sum, name) => sum + (all.has(name) ? statSync(all.get(name)).size : 0), 0) / 1e6).toFixed(1);
+console.log(`offline: ${shell.length} files to open every page (${size([...wanted])} MB), ${whole.length + own.length} more for the whole app (${size([...whole, ...own])} MB)`);

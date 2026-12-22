@@ -5,11 +5,12 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "postbuild": "node scripts/fix-export.mjs && node scripts/social.mjs",
+    "postbuild": "node scripts/fix-export.mjs && node scripts/social.mjs && node scripts/offline.mjs",
     "typecheck": "next typegen && tsc --noEmit",
     "lint": "biome lint src --diagnostic-level=error",
-    "test": "vitest run",
-    "check": "npm run lint && npm run typecheck && npm test && npm run build"
+    "test": "vitest run src",
+    "check": "npm run lint && npm run typecheck && npm test && npm run build",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "next": "16.5.3",
@@ -21,13 +22,15 @@
     "@fontsource-variable/space-grotesk": "5.3.1"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@biomejs/biome": "2.6.11",
+    "@playwright/test": "1.66.1",
+    "@tailwindcss/turbopack": "4.3.5",
     "@types/node": "26.6.12",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
-    "@tailwindcss/turbopack": "4.3.5",
     "tailwindcss": "4.3.5",
     "typescript": "7.1.2",
-    "vitest": "5.1.2",
-    "@biomejs/biome": "2.6.11"
+    "vitest": "5.1.2"
   }
 }
