@@ -9,7 +9,8 @@ import { useBench } from "./bench";
 export function Notice() {
   useLocale();
   const { take, opening, trouble, dismiss, measuring } = useBench();
-  if (opening) {
+  // The sample is in sight already while the engine gets ready.
+  if (opening && (opening.name || take?.id !== 0)) {
     const part = opening.part === null ? null : Math.round(opening.part * 100);
     return (
       <div className="notice" data-over={take ? "" : undefined} role="status">

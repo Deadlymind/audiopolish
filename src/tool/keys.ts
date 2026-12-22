@@ -1,6 +1,6 @@
 "use client";
 import { t } from "@/i18n";
-import { useCommands } from "@/kit";
+import { toast, useCommands } from "@/kit";
 import { kindNames } from "@/rack/Format";
 import { useActions } from "./actions";
 import { useBench } from "./bench";
@@ -8,10 +8,13 @@ import type { Exporter } from "./exporter";
 
 /** Everything the editor can do, for the palette, the keyboard and the sheet with the shortcuts. */
 export function useKeys({ pick, exporter }: { pick: () => void; exporter: Exporter }): void {
-  const { take, open, undo, redo, canUndo, canRedo, player, playing, mark, setMark, mode, setMode, view, setView, zoom, edit, changeEdit, output } = useBench();
+  const { take, live, open, undo, redo, canUndo, canRedo, player, playing, mark, setMark, mode, setMode, setView, zoom, edit, changeEdit, output } = useBench();
   const actions = useActions();
-  const there = take !== null;
+  const there = live;
   const marked = there && mark !== null;
+  // These stay in the list of shortcuts, whether they have something to do at the moment or not.
+  const undoOne = canUndo ? undo : () => void toast(t("There is nothing to undo."), { id: "undo" });
+  const redoOne = canRedo ? redo : () => void toast(t("There is nothing to redo."), { id: "undo" });
   const { monitor, loop, matched } = playing;
   const duration = take?.opened.seconds ?? 1;
   const file = t("File");
@@ -31,10 +34,10 @@ export function useKeys({ pick, exporter }: { pick: () => void; exporter: Export
     { id: "hear-original", title: t("Listen to the original"), group: listen, run: () => player.listen({ monitor: "original" }), when: there && monitor !== "original" },
     { id: "hear-removed", title: t("Listen to what is removed"), group: listen, run: () => player.listen({ monitor: "removed" }), when: there && monitor !== "removed" },
     { id: "matched", title: matched ? t("Original as loud as it was recorded") : t("Original as loud as the result"), group: listen, run: () => player.listen({ matched: !matched }), when: there },
-    { id: "undo", title: t("Undo"), group: cut, keys: "mod+z", run: undo, when: canUndo },
-    { id: "redo", title: t("Redo"), group: cut, keys: ["mod+shift+z", "mod+y"], run: redo, when: canRedo },
+    { id: "undo", title: t("Undo"), group: cut, keys: "mod+z", run: undoOne, when: there },
+    { id: "redo", title: t("Redo"), group: cut, keys: ["mod+shift+z", "mod+y"], run: redoOne, when: there },
     { id: "all", title: t("Mark everything"), group: cut, keys: "mod+a", run: actions.markAll, when: there, whileWriting: false },
-    { id: "cut", title: t("Cut the marked part out"), group: cut, keys: ["delete", "backspace"], run: actions.cut, when: marked },
+    { id: "cut", title: t("Cut the marked part out"), group: cut, keys: ["delete", "backspace"], run: actions.marked(actions.cut), when: there },
     { id: "keep", title: t("Keep only the marked part"), group: cut, run: actions.keep, when: marked },
     { id: "back", title: t("Put the cut part back"), group: cut, run: actions.putBack, when: marked && actions.canPutBack },
     { id: "learn", title: t("Learn the noise from the marked part"), group: cut, run: actions.learn, when: marked },
@@ -42,8 +45,8 @@ export function useKeys({ pick, exporter }: { pick: () => void; exporter: Export
     { id: "trim", title: t("Trim silence"), group: cut, run: actions.trim, when: there },
     { id: "reverse", title: edit.reverse ? t("Play it forwards") : t("Reverse"), group: cut, run: () => changeEdit({ reverse: !edit.reverse }), when: there },
     { id: "in", title: t("Zoom in"), group: look, keys: ["plus", "="], run: () => zoom(2), when: there },
-    { id: "out", title: t("Zoom out"), group: look, keys: "-", run: () => zoom(0.5), when: there && view.to - view.from < duration },
-    { id: "whole", title: t("Show the whole recording"), group: look, keys: "0", run: () => setView({ from: 0, to: duration }), when: there && view.to - view.from < duration },
+    { id: "out", title: t("Zoom out"), group: look, keys: "-", run: () => zoom(0.5), when: there },
+    { id: "whole", title: t("Show the whole recording"), group: look, keys: "0", run: () => setView({ from: 0, to: duration }), when: there },
     { id: "look", title: mode === "wave" ? t("Show the spectrogram") : t("Show the waveform"), group: look, run: () => setMode(mode === "wave" ? "spectrum" : "wave"), when: there },
   ]);
 }

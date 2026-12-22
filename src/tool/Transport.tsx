@@ -11,10 +11,10 @@ import { useBench } from "./bench";
 
 export function PlayKey({ big }: { big?: boolean }) {
   useLocale();
-  const { take, player, playing } = useBench();
+  const { live, player, playing } = useBench();
   const on = playing.state !== "stopped";
   return (
-    <button type="button" className={big ? "key big play" : "key square play"} aria-label={on ? t("Pause") : t("Play")} disabled={!take} onClick={() => player.toggle()}>
+    <button type="button" className={big ? "key big play" : "key square play"} aria-label={on ? t("Pause") : t("Play")} disabled={!live} onClick={() => player.toggle()}>
       {on ? <Pause size={22} aria-hidden="true" /> : <Play size={22} aria-hidden="true" />}
     </button>
   );
@@ -39,7 +39,7 @@ function Clock() {
 
 /** The two ways of looking at the sound, and the zoom. */
 function Looks() {
-  const { take, view, zoom, mode, setMode } = useBench();
+  const { take, live, view, zoom, mode, setMode } = useBench();
   const whole = view.to - view.from >= (take?.opened.seconds ?? 1) - 0.001;
   return (
     <div className="looks">
@@ -55,7 +55,7 @@ function Looks() {
       <button type="button" className="key square" aria-label={t("Zoom out")} title={t("Zoom out")} disabled={whole} onClick={() => zoom(0.5)}>
         <ZoomOut size={20} aria-hidden="true" />
       </button>
-      <button type="button" className="key square" aria-label={t("Zoom in")} title={t("Zoom in")} disabled={!take} onClick={() => zoom(2)}>
+      <button type="button" className="key square" aria-label={t("Zoom in")} title={t("Zoom in")} disabled={!live} onClick={() => zoom(2)}>
         <ZoomIn size={20} aria-hidden="true" />
       </button>
     </div>
@@ -64,17 +64,17 @@ function Looks() {
 
 export function Transport() {
   useLocale();
-  const { take, player, playing, sound, weighed } = useBench();
+  const { live, player, playing, sound, weighed } = useBench();
   const { monitor, loop, matched } = playing;
   const nothing = !sound.noise.on && !(weighed?.clicks.length ?? 0);
   return (
     <div className="transport">
       <div className="keys">
         <PlayKey big />
-        <button type="button" className="key big stop" aria-label={t("Stop")} title={t("Stop")} disabled={!take} onClick={() => player.stop()}>
+        <button type="button" className="key big stop" aria-label={t("Stop")} title={t("Stop")} disabled={!live} onClick={() => player.stop()}>
           <Square size={19} aria-hidden="true" />
         </button>
-        <button type="button" className="key big stop" aria-label={t("Loop")} title={t("Loop")} aria-pressed={loop} disabled={!take} onClick={() => player.listen({ loop: !loop })}>
+        <button type="button" className="key big stop" aria-label={t("Loop")} title={t("Loop")} aria-pressed={loop} disabled={!live} onClick={() => player.listen({ loop: !loop })}>
           <Repeat size={20} aria-hidden="true" />
         </button>
         <Clock />

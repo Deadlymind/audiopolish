@@ -1,12 +1,13 @@
 "use client";
 // The state of the editor: the open recording, its settings with undo, what the
 // engine found out about them, and playback. All parts of the page share it.
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { keptParts, lengthOfParts, toRecording, toResult } from "@/audio/edits";
 import { clamp, type Stretch } from "@/audio/pcm";
 import { defaultOutput, type Edit, type FileKind, type Output, polished, type Sound, wholeOf } from "@/audio/settings";
 import { mostSamples, sourceOf } from "@/engine/decode";
 import { Engine } from "@/engine/engine";
+import { expectOwn, expectsOwn } from "@/engine/expects";
 import { collectForEditor } from "@/engine/incoming";
 import { mostKept, recordingKey, settingsKey } from "@/engine/kept";
 import { useNewest } from "@/engine/newest";
@@ -15,6 +16,7 @@ import { Player, type Playing } from "@/engine/player";
 import { t } from "@/i18n";
 import { type Draft, readKey, removeKey, toast, useDraft, useHistory, writeKey } from "@/kit";
 import type { Change } from "@/rack/Graph";
+import { type First, firstSound, previewOf } from "./preview";
 
 export type Source = { file: File; sample?: undefined } | { sample: SampleName; file?: undefined };
 export type Take = { id: number; source: Source; opened: Opened };
@@ -29,13 +31,14 @@ export const sampleNames: Record<SampleName, { title: string; stem: string }> = 
 export const nameOf = ({ file, sample }: Source): string => (file ? file.name : t(sampleNames[sample].title));
 export const stemOf = ({ file, sample }: Source): string => `${file ? file.name.replace(/\.[^.]+$/, "") : t(sampleNames[sample].stem)}-${t("polished")}`;
 
-/** How far the knob is turned when a recording is opened. A recording of one's own stays as it is at first. */
-const firstTurn: Record<SampleName, number> = { voice: 70, keys: 60 };
-const firstProject = ({ sample }: Source, { facts, seconds }: Opened): Project => ({ sound: polished(sample === "keys" ? "music" : "voice", sample ? firstTurn[sample] : 0, facts), edit: wholeOf(seconds) });
+const firstProject = (source: Source, { facts, seconds }: Opened): Project => ({ sound: firstSound(source, facts), edit: wholeOf(seconds) });
+const same = (a: Project, b: Project) => JSON.stringify(a) === JSON.stringify(b);
 
 export type Bench = {
   engine: Engine;
   take: Take | null;
+  /** True once the engine has the recording. Before that the sample can be seen, but not touched. */
+  live: boolean;
   opening: { name: string; part: number | null } | null;
   trouble: { reason: Trouble; name: string } | null;
   dismiss: () => void;
@@ -88,17 +91,18 @@ const long = 90;
 /** Shortest stretch that fills the window, in seconds. */
 const closest = 0.02;
 
-export function BenchProvider({ children }: { children: ReactNode }) {
+export function BenchProvider({ first, children }: { /** The sample as it was measured while the site was built. */ first: First; children: ReactNode }) {
   const [engine] = useState(() => new Engine());
   const [player] = useState(() => new Player(engine, 44_100));
   const playing = useSyncExternalStore(player.subscribe, player.snapshot, player.snapshot);
-  const [take, setTake] = useState<Take | null>(null);
+  const [preview] = useState(() => previewOf(first));
+  const [take, setTake] = useState<Take | null>(preview.take);
   const [opening, setOpening] = useState<Bench["opening"]>({ name: "", part: null });
   const [trouble, setTrouble] = useState<Bench["trouble"]>(null);
-  const history = useHistory<Project>(() => ({ sound: polished("voice", 0), edit: wholeOf(1) }));
+  const history = useHistory<Project>(first.project);
   const { value: project, set, reset, undo, redo, canUndo, canRedo } = history;
   const { sound, edit } = project;
-  const [view, setWholeView] = useState<Stretch>({ from: 0, to: 1 });
+  const [view, setWholeView] = useState<Stretch>({ from: 0, to: first.opened.seconds });
   const [mode, setMode] = useState<Mode>("wave");
   const [mark, setMark] = useState<Stretch | null>(null);
   const [output, setWholeOutput] = useState<Output>(defaultOutput);
@@ -109,6 +113,17 @@ export function BenchProvider({ children }: { children: ReactNode }) {
   const [growing, setGrowing] = useState<{ id: number; shape: Shape } | null>(null);
   const opened = take?.opened ?? null;
   const duration = opened?.seconds ?? 1;
+  const id = take?.id ?? 0;
+  const live = id > 0;
+
+  // Where something of one's own opens, the sample does not show first.
+  useLayoutEffect(() => {
+    delete document.documentElement.dataset.own;
+    if (!expectsOwn()) return;
+    setTake(null);
+    setWholeView({ from: 0, to: 1 });
+    reset({ sound: polished("voice", 0), edit: wholeOf(1) });
+  }, [reset]);
 
   /** Counts the openings, so that the last one wins, however long an earlier one takes. */
   const turn = useRef(0);
@@ -189,7 +204,7 @@ export function BenchProvider({ children }: { children: ReactNode }) {
   // last visit, or the sample.
   const [settled, setSettled] = useState(false);
   const restored = useRef<Kept | null>(null);
-  const settings = useMemo<Kept | null>(() => (settled && take && keeps === "yes" ? { id: take.id, project, output, title, mode } : null), [settled, take, keeps, project, output, title, mode]);
+  const settings = useMemo<Kept | null>(() => (settled && take && live && keeps === "yes" ? { id: take.id, project, output, title, mode } : null), [settled, take, live, keeps, project, output, title, mode]);
   const draft = useDraft<Kept>(settingsKey, settings, (value) => {
     restored.current = value;
   }, 2);
@@ -226,8 +241,13 @@ export function BenchProvider({ children }: { children: ReactNode }) {
   const changeSound = useCallback<Change>((next, label) => set((now) => ({ ...now, sound: typeof next === "function" ? next(now.sound) : next }), label), [set]);
   const changeEdit = useCallback<Bench["changeEdit"]>((next, label) => set((now) => ({ ...now, edit: { ...now.edit, ...(typeof next === "function" ? next(now.edit) : next) } }), label), [set]);
 
+  const untouched = useMemo(() => take?.source.sample === "voice" && same(project, first.project), [take, project, first]);
+  const own = settings !== null && !draft.refused && !(untouched && mode === "wave");
+  useEffect(() => {
+    if (live) expectOwn(own);
+  }, [live, own]);
+
   // What the settings make of the recording.
-  const id = take?.id ?? 0;
   const task = useMemo(() => (id ? { id, sound, edit } : null), [id, sound, edit]);
   const slow = duration > long;
   const weighing = useNewest(
@@ -262,7 +282,7 @@ export function BenchProvider({ children }: { children: ReactNode }) {
     },
     slow,
   );
-  const weighed = weighing?.input.id === id ? weighing.output : null;
+  const weighed = weighing?.input.id === id ? weighing.output : untouched ? preview.weighed : null;
   const shape = slow ? (growing?.id === id ? growing.shape : (weighed?.shape ?? null)) : (weighed?.shape ?? null);
 
   const parts = useMemo(() => keptParts(edit, opened?.pauses ?? []), [edit, opened]);
@@ -303,8 +323,8 @@ export function BenchProvider({ children }: { children: ReactNode }) {
   const dismiss = useCallback(() => setTrouble(null), []);
 
   const bench = useMemo<Bench>(
-    () => ({ engine, take, opening, trouble, dismiss, open, sound, edit, changeSound, changeEdit, undo, redo, canUndo, canRedo, weighed, measuring, shape, parts, seconds, player, playing, place, seek, view, setView, zoom, mode, setMode, mark, setMark, output, setOutput, kinds, title, setTitle, draft, keeps }),
-    [engine, take, opening, trouble, dismiss, open, sound, edit, changeSound, changeEdit, undo, redo, canUndo, canRedo, weighed, measuring, shape, parts, seconds, player, playing, place, seek, view, setView, zoom, mode, mark, output, setOutput, kinds, title, draft, keeps],
+    () => ({ engine, take, live, opening, trouble, dismiss, open, sound, edit, changeSound, changeEdit, undo, redo, canUndo, canRedo, weighed, measuring, shape, parts, seconds, player, playing, place, seek, view, setView, zoom, mode, setMode, mark, setMark, output, setOutput, kinds, title, setTitle, draft, keeps }),
+    [engine, take, live, opening, trouble, dismiss, open, sound, edit, changeSound, changeEdit, undo, redo, canUndo, canRedo, weighed, measuring, shape, parts, seconds, player, playing, place, seek, view, setView, zoom, mode, mark, output, setOutput, kinds, title, draft, keeps],
   );
   return <Shared.Provider value={bench}>{children}</Shared.Provider>;
 }

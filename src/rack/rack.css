@@ -188,7 +188,7 @@
 /* Where the name takes the whole row, the field goes below it. */
 .control .field {
   flex: none;
-  width: 6.4rem;
+  width: 6.75rem;
   margin-inline-start: auto;
 }
 .hint {
@@ -281,6 +281,10 @@
   color: var(--glass-ink);
   font-weight: 600;
   line-height: 1.15;
+}
+/* "50 Hz" keeps its order in languages that run the other way. */
+.choice button {
+  unicode-bidi: plaintext;
 }
 .choice button:hover {
   background: #ffffff1c;

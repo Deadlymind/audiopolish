@@ -16,7 +16,7 @@ import type { Exporter } from "./exporter";
 export function Export({ exporter, sheet }: { exporter: Exporter; sheet: RefObject<HTMLElement | null> }) {
   useLocale();
   const k = useKitText();
-  const { take, sound, changeSound, output, setOutput, kinds, title, setTitle } = useBench();
+  const { take, live, sound, changeSound, output, setOutput, kinds, title, setTitle } = useBench();
   const { part, last, size, like, make, download, cancel } = exporter;
   const stem = take ? stemOf(take.source) : "";
   const { kind } = output;
@@ -37,7 +37,7 @@ export function Export({ exporter, sheet }: { exporter: Exporter; sheet: RefObje
         </Switch>
       )}
       <div className="saving">
-        <button type="button" className="key main big" disabled={!take || busy} onClick={() => void download().then((done) => done && sheet.current?.matches(":popover-open") && sheet.current.hidePopover())}>
+        <button type="button" className="key main big" disabled={!live || busy} onClick={() => void download().then((done) => done && sheet.current?.matches(":popover-open") && sheet.current.hidePopover())}>
           <Download size={20} aria-hidden="true" />
           {busy ? t("Writing {value} %", { value: Math.round(part * 100) }) : t("Download {kind}", { kind: kindNames[kind] })}
         </button>
@@ -45,7 +45,7 @@ export function Export({ exporter, sheet }: { exporter: Exporter; sheet: RefObje
           <button type="button" className="key big stop" aria-label={t("Cancel")} title={t("Cancel")} onClick={cancel}>
             <X size={20} aria-hidden="true" />
           </button>
-        ) : !take ? (
+        ) : !live ? (
           // The menu knows which apps to offer only once the page runs, so it cannot be part of the first markup.
           <button type="button" className="key big" data-user-content="" disabled>
             <Send size={16} aria-hidden="true" />

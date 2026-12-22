@@ -11,12 +11,14 @@ import { useDemo } from "./demo";
 import { PlaySample } from "./PlaySample";
 
 const modules: readonly { kind: GraphKind; name: string; text: string; share: number }[] = [
-  { kind: "cuts", name: "Cuts", text: "Takes away the rumble below a voice and the hiss above it.", share: 1.35 },
+  { kind: "cuts", name: "Cuts", text: "Takes away the rumble below a voice and the hiss above it.", share: 1.25 },
   { kind: "gate", name: "Gate", text: "Turns the gaps between the words down a little further.", share: 1 },
-  { kind: "level", name: "Level", text: "Lifts the whole recording to one loudness.", share: 0.8 },
+  { kind: "level", name: "Level", text: "Lifts the whole recording to one loudness.", share: 0.95 },
   { kind: "limiter", name: "Limiter", text: "Catches the highest peaks, so that nothing distorts.", share: 1 },
 ];
 const gap = 44;
+/** How far the wire runs on at both ends: beyond the edge of any screen. */
+const beyond = 2000;
 
 function Fields({ kind }: { kind: GraphKind }) {
   const { sound, change } = useDemo();
@@ -35,7 +37,7 @@ function Fields({ kind }: { kind: GraphKind }) {
         <Control label={t("Reduction")} value={sound.gate.range} set={(range) => set("gate.range")((now) => ({ gate: { ...now.gate, on: true, range } }))} min={0} max={60} unit="dB" fader={false} />
       </>
     );
-  if (kind === "level") return <Control label={t("Target loudness")} value={sound.level.target} set={(target) => set("level.target")((now) => ({ level: { ...now.level, on: true, target } }))} min={limits.target[0]} max={limits.target[1]} step={0.1} decimals={1} unit="LUFS" fader={false} />;
+  if (kind === "level") return <Control label={t("Target")} value={sound.level.target} set={(target) => set("level.target")((now) => ({ level: { ...now.level, on: true, target } }))} min={limits.target[0]} max={limits.target[1]} step={0.1} decimals={1} unit="LUFS" fader={false} />;
   return <Control label={t("Ceiling")} value={sound.limiter.ceiling} set={(ceiling) => set("limiter.ceiling")(() => ({ limiter: { on: true, ceiling } }))} min={limits.ceiling[0]} max={0} step={0.1} decimals={1} unit="dBTP" fader={false} />;
 }
 
@@ -64,11 +66,11 @@ export function Chain() {
     boxes.forEach((box, index) => {
       const line = lineOf(box.kind, sound, gain);
       const before = boxes[index - 1];
-      if (!before) path = `M${-40} ${heightOf(0, height)}L${pathOf(box.kind, sound, gain, box, box.x)}`;
+      if (!before) path = `M${-beyond} ${heightOf(0, height)}H-40L${pathOf(box.kind, sound, gain, box, box.x)}`;
       else path += `${cable(before.x + before.width, heightOf(lineOf(before.kind, sound, gain)(1), height), box.x, heightOf(line(0), height))}L${pathOf(box.kind, sound, gain, box, box.x)}`;
     });
     const last = boxes[boxes.length - 1];
-    return `${path}${cable(last.x + last.width, heightOf(lineOf(last.kind, sound, gain)(1), height), width + 40, heightOf(0, height))}`;
+    return `${path}${cable(last.x + last.width, heightOf(lineOf(last.kind, sound, gain)(1), height), width + 40, heightOf(0, height))}H${width + beyond}`;
   }, [boxes, sound, gain, wide, width, height]);
   const zero = heightOf(0, height);
   const graph = (index: number): ReactNode => {

@@ -40,7 +40,7 @@ function useWheel(element: React.RefObject<HTMLElement | null>, turn: (event: Wh
 
 export function Screen() {
   useLocale();
-  const { engine, take, sound, edit, changeEdit, weighed, shape, parts, seconds, player, playing, place, seek, view, setView, zoom, mode, mark, setMark } = useBench();
+  const { engine, take, live, sound, edit, changeEdit, weighed, shape, parts, seconds, player, playing, place, seek, view, setView, zoom, mode, mark, setMark } = useBench();
   const [frame, { width, height }] = useSize<HTMLDivElement>();
   const canvas = useRef<HTMLCanvasElement>(null);
   const line = useRef<HTMLDivElement>(null);
@@ -196,7 +196,7 @@ export function Screen() {
     seek(clamp(moment, edit.start, edit.end));
   };
   useWheel(frame, (event) => {
-    if (!opened) return false;
+    if (!live) return false;
     if (event.ctrlKey || event.metaKey) {
       zoom(Math.exp(-event.deltaY * 0.01), momentAt(event.clientX));
       return true;
@@ -225,7 +225,7 @@ export function Screen() {
     return clamp(side === "in" ? at : seconds - at, 0, Math.min(10, seconds));
   };
   return (
-    <div className="screen" ref={frame} data-ltr="" data-mode={mode} onPointerDown={down} onPointerMove={moveTo} onPointerUp={up} onPointerCancel={up}>
+    <div className="screen" ref={frame} data-ltr="" data-mode={mode} inert={!live} onPointerDown={down} onPointerMove={moveTo} onPointerUp={up} onPointerCancel={up}>
       <canvas ref={canvas} style={{ width, height }} role="img" aria-label={mode === "wave" ? t("The recording and the result as waves") : t("The frequencies of the result over time")} />
       {mode === "spectrum" &&
         height > 0 &&

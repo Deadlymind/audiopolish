@@ -53,7 +53,7 @@ export function columnsOf({ low, high }: Shape, rate: number, from: number, to: 
   const out = new Float32Array(width * 2);
   for (let column = 0; column < width; column += 1) {
     const first = Math.max(0, Math.floor((from + ((to - from) * column) / width) * perSecond));
-    const last = Math.min(low.length, Math.max(first + 1, Math.floor((from + ((to - from) * (column + 1)) / width) * perSecond)));
+    const last = Math.min(low.length, Math.max(first + 1, Math.ceil((from + ((to - from) * (column + 1)) / width) * perSecond)));
     let least = 0;
     let most = 0;
     for (let index = first; index < last; index += 1) {

@@ -19,7 +19,7 @@ const Cell = ({ label, children }: { label: string; children: React.ReactNode })
 /** Everything about the length, in numbers. */
 export function Lengths() {
   useLocale();
-  const { take, edit, changeEdit, seconds } = useBench();
+  const { take, live, edit, changeEdit, seconds } = useBench();
   const { wholeLength } = useActions();
   const duration = take?.opened.seconds ?? 1;
   const time = (value: number) => clock(value, 3);
@@ -61,7 +61,7 @@ export function Lengths() {
         {cuts > 0 && <small>{plural(cuts, "{count} pause shortened", "{count} pauses shortened")}</small>}
       </div>
       <div className="length-keys">
-        <button type="button" className="key" aria-pressed={edit.reverse} onClick={() => changeEdit({ reverse: !edit.reverse })} disabled={!take}>
+        <button type="button" className="key" aria-pressed={edit.reverse} onClick={() => changeEdit({ reverse: !edit.reverse })} disabled={!live}>
           <ArrowLeftRight size={18} aria-hidden="true" />
           {t("Reverse")}
         </button>

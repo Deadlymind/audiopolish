@@ -141,15 +141,17 @@ export default function Batch() {
         </header>
 
         <div className="pile">
-          <div className="scale" data-ltr="" aria-hidden="true">
-            <span className="axis">
+          <div className="scale number" aria-hidden="true">
+            <span className="axis" data-ltr="">
               {[-40, -30, -20, -10].map((value) => (
                 <span key={value} style={{ left: place(value) }}>
                   {digits(value)}
                 </span>
               ))}
             </span>
-            <span className="unit">LUFS</span>
+            <span className="unit" data-ltr="" translate="no">
+              LUFS
+            </span>
           </div>
           <ul>
             {items.map((item) => (

@@ -148,6 +148,7 @@
   background: #6a7c91;
 }
 .change {
+  white-space: nowrap;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0.5rem;

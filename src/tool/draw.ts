@@ -44,7 +44,7 @@ export function columnsFrom({ low, high }: Shape, rate: number, { view }: Plot, 
   const width = (view.to - view.from) / count;
   return (column) => {
     const first = Math.max(0, Math.min(low.length - 1, Math.floor((view.from + column * width) * perSecond)));
-    const last = Math.min(low.length, Math.max(first + 1, Math.floor((view.from + (column + 1) * width) * perSecond)));
+    const last = Math.min(low.length, Math.max(first + 1, Math.ceil((view.from + (column + 1) * width) * perSecond)));
     let least = low[first];
     let most = high[first];
     for (let index = first + 1; index < last; index += 1) {

@@ -187,6 +187,17 @@ canvas {
 .number {
   font-variant-numeric: tabular-nums;
 }
+/* Numbers keep the typeface of the instruments, whatever script the words around them have. */
+.number,
+.number *,
+.field input,
+.field span,
+.clock,
+.clock *,
+.figures td,
+.meter p span:last-child {
+  font-family: var(--titillium), "Loadout Script", system-ui, sans-serif !important;
+}
 
 .skip {
   position: fixed;
@@ -421,6 +432,12 @@ canvas {
   .tools {
     gap: 0;
   }
+}
+
+/* The list of shortcuts holds two entries of the kit without a name. They follow once more, with one. */
+.k-shortcut-groups div:has(> dt:empty),
+.k-shortcut-groups section:not(:has(dt:not(:empty))) {
+  display: none;
 }
 
 .foot {

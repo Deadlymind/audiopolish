@@ -1,0 +1,183 @@
+<!--
+  The picture that chat apps show for a link, 1200 x 630. Drawn by e2e/social.spec.ts inside the built
+  front page, so the typefaces and colours come from the site. The wave is the app's own sample: as it
+  was recorded up to the white line, and as the engine returns it with the knob at 70 behind it.
+-->
+<style>
+  .card {
+    position: relative;
+    width: 1200px;
+    height: 630px;
+    overflow: hidden;
+    background: #18202b;
+    color: var(--ink);
+  }
+  .card-plate {
+    position: absolute;
+    inset: 16px 0 30px;
+    display: grid;
+    grid-template-columns: 564px 1fr;
+    column-gap: 26px;
+    padding: 32px 82px 34px 100px;
+    background: var(--panel);
+    box-shadow:
+      inset 0 2px 0 var(--edge),
+      0 12px 0 var(--lip);
+  }
+  [dir="rtl"] .card-plate {
+    padding-inline: 100px 82px;
+  }
+  .card-ear {
+    position: absolute;
+    inset-block: 0;
+    width: 68px;
+  }
+  .card-ear:first-child {
+    left: 0;
+    border-right: 2px solid var(--groove);
+    box-shadow: 2px 0 0 var(--edge);
+  }
+  .card-ear:nth-child(2) {
+    right: 0;
+    border-left: 2px solid var(--groove);
+    box-shadow: inset 2px 0 0 var(--edge);
+  }
+  .card-ear svg {
+    position: absolute;
+    left: 12px;
+    width: 44px;
+    height: 28px;
+  }
+  .card-ear .top {
+    top: 32px;
+  }
+  .card-ear .bottom {
+    bottom: 32px;
+  }
+  /* The window takes the room that the words leave. */
+  .card-left {
+    display: grid;
+    grid-template-rows: auto minmax(180px, 1fr);
+    gap: 26px;
+    min-width: 0;
+    height: 518px;
+  }
+  .card-text {
+    font: 400 42px/1.27 var(--engraved);
+    overflow-wrap: normal;
+    text-shadow: 0 2px 0 var(--edge);
+    text-wrap: balance;
+  }
+  .card-text:is(:lang(vi), :lang(ru), :lang(uk), :lang(ja), :lang(ko), :lang(zh), :lang(ar), :lang(ur), :lang(hi), :lang(bn)) {
+    font-size: 52px;
+    font-weight: 700;
+    line-height: 1.24;
+  }
+  .card-text:is(:lang(ja), :lang(ko), :lang(zh)) {
+    font-size: 58px;
+  }
+  .card-text:is(:lang(ar), :lang(ur), :lang(hi), :lang(bn)) {
+    line-height: 1.38;
+  }
+  .card-window {
+    position: relative;
+    direction: ltr;
+    border-radius: 8px;
+    background: var(--glass);
+    box-shadow:
+      0 0 0 2px var(--glass-rim),
+      0 2px 0 2px var(--edge);
+  }
+  .card-window svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .card-window i {
+    position: absolute;
+    inset-block: 0;
+    left: 34.57%;
+    width: 4px;
+    margin-left: -2px;
+    background: #ffffff;
+  }
+  .card-window i::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: -9px;
+    border: 11px solid transparent;
+    border-block: 17px solid #ffffff;
+    border-block-end-width: 0;
+  }
+  .card-right {
+    display: grid;
+    align-content: space-between;
+    justify-items: center;
+    height: 518px;
+  }
+  .card-knob {
+    width: 428px;
+    height: 372px;
+    margin-block-start: 6px;
+    direction: ltr;
+  }
+  .card-knob text {
+    fill: var(--ink);
+    font: 600 16px/1 var(--titillium), sans-serif;
+    text-anchor: middle;
+  }
+  .card-name {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    direction: ltr;
+  }
+  .card-name img {
+    width: 62px;
+    height: 62px;
+    border-radius: 14px;
+    box-shadow: 0 0 0 2px var(--lip);
+  }
+  .card-name p {
+    font: 400 37px/1.1 var(--michroma), sans-serif;
+    white-space: nowrap;
+  }
+</style>
+<div class="card">
+  <div class="card-plate">
+    <span class="card-ear"><svg class="top" viewBox="0 0 38 24"><rect x="1" y="1" width="36" height="22" rx="11" fill="var(--lip)" /><circle cx="19" cy="12" r="9.5" fill="var(--steel)" stroke="var(--ink)" stroke-width="1.25" /><path d="M13 12h12M19 6v12" stroke="var(--ink)" stroke-width="2.4" stroke-linecap="round" transform="rotate(24 19 12)" /></svg><svg class="bottom" viewBox="0 0 38 24"><rect x="1" y="1" width="36" height="22" rx="11" fill="var(--lip)" /><circle cx="19" cy="12" r="9.5" fill="var(--steel)" stroke="var(--ink)" stroke-width="1.25" /><path d="M13 12h12M19 6v12" stroke="var(--ink)" stroke-width="2.4" stroke-linecap="round" transform="rotate(67 19 12)" /></svg></span>
+    <span class="card-ear"><svg class="top" viewBox="0 0 38 24"><rect x="1" y="1" width="36" height="22" rx="11" fill="var(--lip)" /><circle cx="19" cy="12" r="9.5" fill="var(--steel)" stroke="var(--ink)" stroke-width="1.25" /><path d="M13 12h12M19 6v12" stroke="var(--ink)" stroke-width="2.4" stroke-linecap="round" transform="rotate(-12 19 12)" /></svg><svg class="bottom" viewBox="0 0 38 24"><rect x="1" y="1" width="36" height="22" rx="11" fill="var(--lip)" /><circle cx="19" cy="12" r="9.5" fill="var(--steel)" stroke="var(--ink)" stroke-width="1.25" /><path d="M13 12h12M19 6v12" stroke="var(--ink)" stroke-width="2.4" stroke-linecap="round" transform="rotate(41 19 12)" /></svg></span>
+    <div class="card-left" data-fit>
+      <p class="card-text">{{text}}</p>
+      <div class="card-window">
+        <svg viewBox="0 0 564 240" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 116.5H3V116.7H6V116.8H9V116.8H12V116.6H15V116.8H18V116.5H21V116.8H24V116.5H27V116.5H30V116.9H33V116.7H36V116.5H39V116.7H42V116.6H45V116.7H48V116.6H51V116.8H54V116.9H57V116.7H60V116.7H63V116.9H66V116.5H69V116.6H72V116.8H75V112H78V110.6H81V105.1H84V94.3H87V93.6H90V100.1H93V108.9H96V114.8H99V114.6H102V114.5H105V116.8H108V105.6H111V108.4H114V109.8H117V109.5H120V108.8H123V110.4H126V111.4H129V115.1H132V116.1H135V116.8H138V116.6H141V116.2H144V116.5H147V116.7H150V116.7H153V116.8H156V116.7H159V116.5H162V116.9H165V116.6H168V116.7H171V116.7H174V116.7H177V49.5H180V116.7H183V116.8H186V116.5H189V116.8H192V116.7H195V116.7H198V116.4H201V116.6H204V116.7H207V116.6H210V116.7H213V116.8H216V116.7H219V116.6H222V116.5H225V113H228V110.4H231V106.3H234V99.1H237V95.1H240V100.1H243V105.6H246V113.2H249V114.4H252V114.9H255V116.8H258V116.6H261V107.4H264V111.7H267V110H270V109.1H273V110.3H276V110.3H279V113.4H282V115.4H285V116.6H288V116.7H291V116.7H294V116.7H297V116.7H300V116.6H303V116.5H306V116.7H309V116.7H312V116.9H315V116.7H318V116.6H321V116.7H324V116.8H327V116.8H330V116.8H333V116.9H336V116.6H339V116.5H342V116.7H345V116.5H348V116.6H351V116.6H354V116.9H357V116.7H360V116.7H363V116.8H366V116.7H369V116.9H372V116.8H375V116.9H378V116.7H381V116.4H384V116.4H387V116.8H390V116.6H393V116.8H396V115.1H399V114.3H402V100.5H405V96H408V94.1H411V101.6H414V105.5H417V113.1H420V113.3H423V99.7H426V98.2H429V96.9H432V99.5H435V106.9H438V112.3H441V113H444V114.5H447V106.2H450V100.2H453V98H456V98.7H459V105H462V113.4H465V114.9H468V115.6H471V116.2H474V115.5H477V116.1H480V116.6H483V116.8H486V116.5H489V116.6H492V116.8H495V116.8H498V116.7H501V116.6H504V116.9H507V116.8H510V116.6H513V116.8H516V116.6H519V116.7H522V116.6H525V116.7H528V116.7H531V116.5H534V116.8H537V116.7H540V116.5H543V116.6H546V116.7H549V116.5H552V116.6H555V116.8H558V116.7H561V116.7H564L564 123.3H561V123.4H558V123.4H555V123.4H552V123.2H549V123.3H546V123.2H543V123.3H540V123.4H537V123.5H534V123.2H531V123.5H528V123.4H525V123.7H522V123.3H519V123.2H516V123.4H513V123.2H510V123.3H507V123.2H504V123.3H501V123.2H498V123.2H495V123.2H492V123.3H489V123.4H486V123.5H483V123.3H480V123.3H477V126H474V126.6H471V127.1H468V128H465V129.9H462V131.5H459V135H456V136.5H453V136.8H450V130.1H447V128.1H444V125.8H441V131.3H438V136.1H435V138.8H432V138.7H429V138.8H426V137.4H423V128.4H420V128.4H417V134.3H414V137.7H411V142.1H408V143H405V137H402V128H399V127.4H396V123.3H393V123.2H390V123.4H387V123.3H384V123.3H381V123.4H378V123.2H375V123.5H372V123.3H369V123.5H366V123.4H363V123.3H360V123.3H357V123.5H354V123.4H351V123.4H348V123.5H345V123.3H342V123.2H339V123.2H336V123.4H333V123.4H330V123.5H327V123.1H324V123.3H321V123.3H318V123.3H315V123.5H312V123.2H309V123.4H306V123.1H303V123.4H300V123.3H297V123.1H294V123.3H291V123.4H288V123.3H285V124.8H282V125.7H279V129.9H276V131.7H273V133.8H270V133.4H267V131H264V136.3H261V123.2H258V124.2H255V125.2H252V126.3H249V131.1H246V132.3H243V134.3H240V137.3H237V137.5H234V134.5H231V128.5H228V126.5H225V123.2H222V123.4H219V123.2H216V123.3H213V123.6H210V123.3H207V123.4H204V123.3H201V123.3H198V123.3H195V123.3H192V123.3H189V123.2H186V123.5H183V123.1H180V160.3H177V123.3H174V123.2H171V123.4H168V123.5H165V123.3H162V123.1H159V123.3H156V123.4H153V123.2H150V123.3H147V123.3H144V123.4H141V123.3H138V123.4H135V125H132V126.3H129V129.7H126V132H123V133.7H120V134.1H117V133.6H114V137.3H111V135.7H108V123.4H105V124.3H102V126.4H99V127.9H96V130.9H93V136H90V138.2H87V137.8H84V134.2H81V129.4H78V126.9H75V123.3H72V123.4H69V123.3H66V123.3H63V123.5H60V123.3H57V123.3H54V123.4H51V123.4H48V123.6H45V123.4H42V123.4H39V123.3H36V123.4H33V123.2H30V123.2H27V123.3H24V123.3H21V123.2H18V123.3H15V123.2H12V123.3H9V123.3H6V123.1H3V123.2H0Z" fill="#71869e" />
+          <path d="M195 0H564V240H195Z" fill="var(--glass)" />
+          <path d="M195 118.8H198V118.8H201V118.8H204V118.8H207V118.8H210V118.8H213V118.8H216V118.8H219V118.8H222V118.8H225V110.1H228V101.3H231V78.3H234V61H237V51.7H240V66.1H243V75.6H246V102H249V114.5H252V115.1H255V117.4H258V118.1H261V84.3H264V99H267V93.5H270V94.5H273V98.8H276V100.5H279V109.5H282V115.2H285V118.2H288V118.8H291V118.8H294V118.8H297V118.8H300V118.8H303V118.8H306V118.8H309V118.8H312V118.8H315V118.8H318V118.8H321V118.8H324V118.8H327V118.8H330V118.8H333V118.8H336V118.8H339V118.8H342V118.8H345V118.8H348V118.8H351V118.8H354V118.8H357V118.8H360V118.8H363V118.8H366V118.8H369V118.8H372V118.8H375V118.8H378V118.8H381V118.8H384V118.8H387V118.8H390V118.8H393V118.8H396V118.1H399V113.3H402V61.8H405V51H408V49.4H411V64.8H414V85.3H417V106.7H420V110.7H423V72.9H426V73H429V66.7H432V66.3H435V77.1H438V98.2H441V106.3H444V107.5H447V86.1H450V70.8H453V68.2H456V70.5H459V80.1H462V101.6H465V110.7H468V113.7H471V116.1H474V116.1H477V118.6H480V118.8H483V118.8H486V118.8H489V118.8H492V118.8H495V118.8H498V118.8H501V118.8H504V118.8H507V118.8H510V118.8H513V118.8H516V118.8H519V118.8H522V118.8H525V118.8H528V118.8H531V118.8H534V118.8H537V118.8H540V118.8H543V118.8H546V118.8H549V118.8H552V118.8H555V118.8H558V118.8H561V118.8H564L564 121.2H561V121.2H558V121.2H555V121.2H552V121.2H549V121.2H546V121.2H543V121.2H540V121.2H537V121.2H534V121.2H531V121.2H528V121.2H525V121.2H522V121.2H519V121.2H516V121.2H513V121.2H510V121.2H507V121.2H504V121.2H501V121.2H498V121.2H495V121.2H492V121.2H489V121.2H486V121.2H483V121.2H480V121.2H477V123.6H474V122.7H471V125.5H468V127.1H465V130.6H462V144.2H459V157.5H456V161.2H453V160.6H450V149.7H447V133.8H444V131.4H441V136.4H438V148.3H435V157.2H432V163.5H429V164.1H426V165.3H423V127.3H420V132H417V139.3H414V148.3H411V161.5H408V165H405V152.8H402V125.5H399V121.5H396V121.2H393V121.2H390V121.2H387V121.2H384V121.2H381V121.2H378V121.2H375V121.2H372V121.2H369V121.2H366V121.2H363V121.2H360V121.2H357V121.2H354V121.2H351V121.2H348V121.2H345V121.2H342V121.2H339V121.2H336V121.2H333V121.2H330V121.2H327V121.2H324V121.2H321V121.2H318V121.2H315V121.2H312V121.2H309V121.2H306V121.2H303V121.2H300V121.2H297V121.2H294V121.2H291V121.2H288V122H285V124.9H282V128.3H279V135.1H276V136.9H273V137.3H270V138.2H267V136.3H264V156.5H261V121.7H258V122.6H255V125.2H252V124.9H249V131.8H246V139.8H243V145.6H240V165.6H237V161.1H234V143.6H231V131.3H228V126.2H225V121.2H222V121.2H219V121.2H216V121.2H213V121.2H210V121.2H207V121.2H204V121.2H201V121.2H198V121.2H195Z" fill="var(--live)" />
+        </svg>
+        <i></i>
+      </div>
+    </div>
+    <div class="card-right">
+      <svg class="card-knob" viewBox="0 0 320 278" aria-hidden="true">
+        <path d="M54.3 224.8L50 227.4M42.1 198.3L33.5 201.1M36.4 169.7L31.4 170.1M45.4 112.5L40.8 110.6M59.7 87.1L52.4 81.8M79.5 65.7L76.2 61.9M131.1 39.4L129.9 34.6M160 36L160 27M188.9 39.4L190.1 34.6M240.5 65.7L243.8 61.9M260.3 87.1L267.6 81.8M274.6 112.5L279.2 110.6M283.6 169.7L288.6 170.1M277.9 198.3L286.5 201.1M265.7 224.8L270 227.4" stroke="var(--ink)" stroke-width="1.5" />
+        <path d="M72.3 247.7L63.1 256.9M37.5 140.6L24.7 138.6M103.7 49.5L97.8 37.9M216.3 49.5L222.2 37.9M282.5 140.6L295.3 138.6M247.7 247.7L256.9 256.9" stroke="var(--ink)" stroke-width="3" />
+        <text x="52.5" y="272.5">0</text><text x="9.9" y="141.2">20</text><text x="91" y="29.6">40</text><text x="229" y="29.6">60</text><text x="310.1" y="141.2">80</text><text x="267.5" y="272.5">100</text>
+        <path d="M78.7 241.3A115 115 0 1 1 241.3 241.3" fill="none" stroke="var(--groove)" stroke-width="6" />
+        <path d="M78.7 241.3A115 115 0 1 1 253 92.4" fill="none" stroke="var(--orange)" stroke-width="6" />
+        <circle cx="160" cy="160" r="106" fill="#18202b" />
+        <circle cx="160" cy="160" r="101" fill="none" stroke="#3a4859" stroke-width="7" pathLength="96" stroke-dasharray="1 1" />
+        <circle cx="160" cy="160" r="84" fill="#e25a14" />
+        <path d="M86.3 189.8A79.5 79.5 0 0 1 148.9 81.3" fill="none" stroke="#ff9d62" stroke-width="2.5" stroke-linecap="round" />
+        <path d="M235.6 135.4A79.5 79.5 0 0 1 171.1 238.7" fill="none" stroke="#a93a02" stroke-width="2.5" stroke-linecap="round" />
+        <path d="M177.8 147.1L219.9 116.5" stroke="#ffffff" stroke-width="7" stroke-linecap="round" />
+      </svg>
+      <div class="card-name">
+        <img src="/icon.svg" alt="" />
+        <p lang="en">{{name}}</p>
+      </div>
+    </div>
+  </div>
+</div>

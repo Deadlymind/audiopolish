@@ -18,9 +18,10 @@ const button = (page: Page, name: string) => page.getByRole("button", { name, ex
 /** The length of the result, as the editor shows it. */
 const length = (page: Page) => page.locator(".cell.sum strong");
 
-/** Opens the editor and waits until the recording is there. */
+/** Opens the editor and waits until its engine has the sample. It is in sight before that. */
 async function openEditor(page: Page): Promise<void> {
   await page.goto("/editor/");
+  await expect(button(page, "Stop")).toBeEnabled({ timeout: 15_000 });
   await expect(length(page)).toHaveText("0:08.600");
   await expect(meter(page, "Loudness")).toHaveAttribute("aria-valuetext", /^−\d+\.\d LUFS$/);
 }
@@ -176,6 +177,32 @@ test.describe("the unit on the home page", () => {
 });
 
 test.describe("the editor", () => {
+  test("shows the sample and its figures before the engine answers", async ({ page }) => {
+    const problems = watch(page);
+    // A worker that never says a word: whatever is in sight came with the page.
+    await page.addInitScript(() => {
+      window.Worker = class extends EventTarget {
+        postMessage() {}
+        terminate() {}
+      } as unknown as typeof Worker;
+    });
+    await page.goto("/editor/");
+    await settle(page, 700);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("One, two, with a bad microphone");
+    await expect(length(page)).toHaveText("0:08.600");
+    await expect(meter(page, "Loudness")).toHaveAttribute("aria-valuetext", "−20.6 LUFS");
+    const orange = await page.locator(".screen canvas").evaluate((canvas: HTMLCanvasElement) => {
+      const pixels = canvas.getContext("2d")?.getImageData(0, 0, canvas.width, canvas.height).data ?? [];
+      let count = 0;
+      for (let at = 0; at < pixels.length; at += 4) if (pixels[at] > 220 && pixels[at + 2] < 90) count += 1;
+      return count;
+    });
+    expect(orange).toBeGreaterThan(2000);
+    await expect(button(page, "Download WAV")).toBeDisabled();
+    await shoot(page, "audiopolish-before-the-engine");
+    expect(problems).toEqual([]);
+  });
+
   test("trims, undoes, exports and finds its work again", async ({ page }) => {
     const problems = watch(page);
     await openEditor(page);
@@ -349,8 +376,23 @@ test.describe("the editor", () => {
 
     await expect(page.getByText("Kept in this browser")).toBeVisible();
     await page.waitForTimeout(900);
+    // On the next visit the sample does not flash up first.
+    await page.addInitScript(() => {
+      const seen = new Set<string>();
+      Object.assign(window, { seen });
+      const look = () => {
+        const title = document.querySelector("h1");
+        if (title?.textContent && getComputedStyle(title).visibility === "visible") seen.add(title.textContent);
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
     await page.reload();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Rehearsal in the kitchen.wav");
+    await page.waitForTimeout(200);
+    const titles = await page.evaluate(() => [...(window as unknown as { seen: Set<string> }).seen]);
+    expect(titles).toContain("Rehearsal in the kitchen.wav");
+    expect(titles).not.toContain("One, two, with a bad microphone");
     await page.goto("/privacy/");
     await button(page, "Clear saved work").click();
     await expect(page.getByText("Your work is no longer kept here.")).toBeVisible();

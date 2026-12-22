@@ -34,6 +34,11 @@ export function useActions() {
     setMark(null);
   };
   return {
+    /** The same action, or a word about what it waits for. */
+    marked: (run: () => void) => () => {
+      if (mark) run();
+      else toast(t("Mark a part first."), { id: "mark", description: t("Drag across the sound. With the keyboard: go to the playback position, hold Shift and press the arrow keys.") });
+    },
     /** True when the marked part touches something that was cut out. */
     canPutBack: mark !== null && restored(edit.gone, mark).length < edit.gone.length,
     keep: () => {

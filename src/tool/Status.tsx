@@ -3,7 +3,6 @@
 import { Ear, FoldHorizontal, ScanSearch, Scissors, SquareDashedMousePointer, Undo, X } from "lucide-react";
 import { useId } from "react";
 import { t } from "@/i18n";
-import { toast } from "@/kit";
 import { NumberField } from "@/rack/Controls";
 import { clock } from "@/rack/numbers";
 import { useLocale } from "@/use-locale";
@@ -12,8 +11,8 @@ import { useBench } from "./bench";
 
 export function Status() {
   useLocale();
-  const { take, mark, setMark } = useBench();
-  const { keep, cut, putBack, canPutBack, learn, zoomToMark, trim } = useActions();
+  const { take, live, mark, setMark } = useBench();
+  const { marked, keep, cut, putBack, canPutBack, learn, zoomToMark, trim } = useActions();
   const advice = useId();
   const duration = take?.opened.seconds ?? 1;
   // These keys are always in sight. Without a marked part they say what they are waiting for.
@@ -21,15 +20,12 @@ export function Status() {
     className: "plain",
     "aria-disabled": mark ? undefined : true,
     "aria-describedby": mark ? undefined : advice,
-    onClick: () => {
-      if (mark) run();
-      else toast(t("Mark a part first."), { id: "mark", description: t("Drag across the sound. With the keyboard: go to the playback position, hold Shift and press the arrow keys.") });
-    },
+    onClick: marked(run),
   });
   return (
     <div className="status" data-marked={mark ? "" : undefined}>
       <div className="deeds">
-        <button type="button" className="plain trim" onClick={trim} disabled={!take}>
+        <button type="button" className="plain trim" onClick={trim} disabled={!live}>
           <FoldHorizontal size={18} aria-hidden="true" />
           {t("Trim silence")}
         </button>

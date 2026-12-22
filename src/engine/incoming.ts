@@ -2,6 +2,7 @@
 // the sample with the settings a visitor made.
 import type { Edit, Sound } from "@/audio/settings";
 import { readKey, removeKey, writeKey } from "@/kit";
+import { expectOwn } from "./expects";
 import type { SampleName } from "./orders";
 
 export type Incoming = { file?: File; sample?: SampleName; sound?: Sound; edit?: Edit };
@@ -28,7 +29,10 @@ const collect = async <T>(key: string): Promise<T | null> => {
   }
 };
 
-export const leaveForEditor = (what: Incoming): Promise<boolean> => leave(editor, what);
+export function leaveForEditor(what: Incoming): Promise<boolean> {
+  expectOwn(true);
+  return leave(editor, what);
+}
 export const collectForEditor = (): Promise<Incoming | null> => collect<Incoming>(editor);
 export const leaveForBatch = (files: File[]): Promise<boolean> => leave(batch, files);
 export const collectForBatch = (): Promise<File[] | null> => collect<File[]>(batch);

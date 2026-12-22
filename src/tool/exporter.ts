@@ -24,7 +24,7 @@ export type Exporter = {
 };
 
 export function useExporter(): Exporter {
-  const { engine, take, sound, edit, output, title, seconds, weighed } = useBench();
+  const { engine, take, live, sound, edit, output, title, seconds, weighed } = useBench();
   const [part, setPart] = useState<number | null>(null);
   const [last, setLast] = useState<Exporter["last"]>(null);
   const { kind, bits, bitrate } = output;
@@ -37,7 +37,7 @@ export function useExporter(): Exporter {
   const size = kind === "wav" ? readableSize(wavSize(frames, channels, bits)) : kind === "flac" ? t("less than {size}", { size: readableSize(wavSize(frames, channels, bits)) }) : t("about {size}", { size: readableSize((seconds * bitrate * 1000) / 8) });
 
   const make = useCallback(async (): Promise<File | null> => {
-    if (!take) return null;
+    if (!live) return null;
     setPart(0);
     try {
       const written = await engine.ask("write", { sound, edit, output }, { lane: "write", urgent: 2, progress: setPart });
@@ -51,7 +51,7 @@ export function useExporter(): Exporter {
     } finally {
       setPart(null);
     }
-  }, [engine, take, sound, edit, output, name, kind]);
+  }, [engine, live, sound, edit, output, name, kind]);
   const download = useCallback(async () => {
     const file = await make();
     if (!file) return false;
@@ -60,5 +60,5 @@ export function useExporter(): Exporter {
   }, [make]);
   // A cheap order in the same lane takes the place of the long one.
   const cancel = useCallback(() => void engine.ask("kinds", {}, { lane: "write" }), [engine]);
-  return { part, last: weighed ? last : null, name, like: { name, type }, size, make, download, cancel };
+  return { part, last: live && weighed ? last : null, name, like: { name, type }, size, make, download, cancel };
 }

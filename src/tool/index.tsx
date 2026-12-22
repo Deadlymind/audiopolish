@@ -15,6 +15,7 @@ import { Lengths } from "./Lengths";
 import { Master } from "./Master";
 import { Modules, type Panel } from "./Modules";
 import { Notice } from "./Notice";
+import type { First } from "./preview";
 import { Screen } from "./Screen";
 import { Status } from "./Status";
 import { Strip } from "./Strip";
@@ -30,7 +31,7 @@ function Title() {
   const kept = keeps === "large" ? t("Too large to be kept in this browser. Download the result before you leave.") : keeps === "refused" || draft.refused ? t("This browser keeps nothing. Download the result before you leave.") : draft.savedAt ? t("Kept in this browser") : "";
   return (
     <div className="title">
-      <h1 data-user-content="">{take ? nameOf(take.source) : t("Editor")}</h1>
+      <h1 data-user-content="" dir="auto">{take ? nameOf(take.source) : t("Editor")}</h1>
       <p>
         <span data-user-content="">{facts}</span> <span className="kept">{kept}</span>
       </p>
@@ -40,7 +41,7 @@ function Title() {
 
 function Workbench() {
   useLocale();
-  const { take, open, undo, redo, canUndo, canRedo, view, weighed } = useBench();
+  const { take, live, open, undo, redo, canUndo, canRedo, view, weighed } = useBench();
   const { toMany } = useActions();
   const exporter = useExporter();
   const sheet = useRef<HTMLElement>(null);
@@ -93,7 +94,7 @@ function Workbench() {
             </button>
           ))}
         </fieldset>
-        <div className="modules" data-shown={panel} inert={!take}>
+        <div className="modules" data-shown={panel} inert={!live}>
           <Modules lengths={<Lengths />} />
         </div>
       </div>
@@ -111,7 +112,7 @@ function Workbench() {
             {t("Open the sample with music")}
           </button>
         </p>
-        <button type="button" className="plain" disabled={!take} onClick={() => void toMany()}>
+        <button type="button" className="plain" disabled={!live} onClick={() => void toMany()}>
           {t("Use these settings for many files")}
         </button>
       </div>
@@ -120,7 +121,7 @@ function Workbench() {
         <p data-user-content="">
           <strong className="number">{weighed ? inLufs(weighed.after.loudness) : "– LUFS"}</strong>
         </p>
-        <button type="button" className="key main" disabled={!take} onClick={() => sheet.current?.showPopover()}>
+        <button type="button" className="key main" disabled={!live} onClick={() => sheet.current?.showPopover()}>
           <ArrowDownToLine size={20} aria-hidden="true" />
           {t("Export")}
         </button>
@@ -129,9 +130,9 @@ function Workbench() {
   );
 }
 
-export default function Editor() {
+export default function Editor({ first }: { first: First }) {
   return (
-    <BenchProvider>
+    <BenchProvider first={first}>
       <Workbench />
     </BenchProvider>
   );
