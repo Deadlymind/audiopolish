@@ -1,0 +1,74 @@
+"use client";
+import { useMemo } from "react";
+import { limits } from "@/audio/settings";
+import { sampleSeconds } from "@/audio/voice";
+import { keptParts, lengthOfParts, shortened } from "@/audio/edits";
+import { t } from "@/i18n";
+import { Control } from "@/rack/Controls";
+import { useSize } from "@/rack/frames";
+import { digits } from "@/rack/numbers";
+import { useLocale } from "@/use-locale";
+import { look, useDemo } from "./demo";
+
+const strip = 74;
+const between = 70;
+
+/** The recording above, the result below, and bands that show where every part of it went. */
+export function Pauses() {
+  useLocale();
+  const { edit, setEdit, opened, now } = useDemo();
+  const [frame, { width }] = useSize<HTMLDivElement>();
+  const pauses = opened?.pauses ?? [];
+  const parts = useMemo(() => keptParts(edit, opened?.pauses ?? []), [edit, opened]);
+  const cut = shortened(pauses, edit.pause).length;
+  const seconds = lengthOfParts(parts);
+  const scale = width / sampleSeconds;
+  const wave = now?.wave;
+  const bars = (from: number, to: number, shift: number, top: number) => {
+    if (!wave) return "";
+    const first = Math.ceil((from / sampleSeconds) * look.width);
+    const last = Math.floor((to / sampleSeconds) * look.width);
+    let path = "";
+    for (let column = first; column < last; column += 2) {
+      const x = (column / look.width) * width + shift;
+      const reach = Math.max(1, Math.min(1, Math.max(wave[column * 2 + 1], -wave[column * 2])) * strip * 0.92);
+      path += `M${x.toFixed(1)} ${(top + (strip - reach) / 2).toFixed(1)}v${reach.toFixed(1)}`;
+    }
+    return path;
+  };
+  let at = 0;
+  const bands = parts.map((part) => {
+    const shift = (at - part.from) * scale;
+    at += part.to - part.from;
+    return { ...part, shift };
+  });
+  const height = strip * 2 + between;
+  return (
+    <section className="pauses inside" aria-labelledby="pauses-title">
+      <header>
+        <h2 id="pauses-title">Shorter pauses, the same words</h2>
+        <p>A pause longer than you allow loses its middle. The words and the air around them stay.</p>
+        <Control label={t("Longest pause")} value={edit.pause || limits.pause[1]} set={(pause) => setEdit({ pause: pause >= limits.pause[1] ? 0 : pause })} min={limits.pause[0]} max={limits.pause[1]} step={0.05} decimals={2} unit="s" none={{ value: limits.pause[1], word: t("Any") }} />
+        <p className="hint" role="status">
+          {cut ? t("{before} s become {after} s.", { before: digits(sampleSeconds, 1), after: digits(seconds, 1) }) : t("All pauses stay as they are.")}
+        </p>
+      </header>
+      <div className="strips glass" ref={frame} data-ltr="">
+        {width > 0 && (
+          <svg width={width} height={height} aria-hidden="true">
+            {bands.map((band) => {
+              const x1 = band.from * scale;
+              const x2 = band.to * scale;
+              const middle = strip + between / 2;
+              return <path key={band.from} className="ribbon" d={`M${x1} 0V${strip}C${x1} ${middle} ${x1 + band.shift} ${middle} ${x1 + band.shift} ${strip + between}V${height}H${x2 + band.shift}V${strip + between}C${x2 + band.shift} ${middle} ${x2} ${middle} ${x2} ${strip}V0Z`} />;
+            })}
+            <path className="bars rest" d={bars(0, sampleSeconds, 0, 0)} />
+            {bands.map((band) => (
+              <path key={band.from} className="bars" d={bars(band.from, band.to, band.shift, strip + between)} />
+            ))}
+          </svg>
+        )}
+      </div>
+    </section>
+  );
+}

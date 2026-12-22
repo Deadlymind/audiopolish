@@ -1,7 +1,7 @@
 // Takes pictures of the pages for people to look at. Nothing here can fail a
 // release; it only fills e2e/.shots.
 import { mkdirSync } from "node:fs";
-import { type Browser, test } from "@playwright/test";
+import { type Browser, type Page, test } from "@playwright/test";
 import { nameOf, routes, settle, type Size, sizes, type Theme } from "./site";
 
 const folder = "e2e/.shots";
@@ -9,6 +9,18 @@ const wanted = process.env.SHOTS?.split(",").filter(Boolean);
 const pages = wanted ?? routes().slice(0, 8);
 
 type Picture = { data: string; width: number; height: number };
+
+/** Goes down the page and back up like a visitor, so that parts which start when they come into view have started. */
+async function walk(page: Page): Promise<void> {
+  const height = await page.evaluate(() => document.documentElement.scrollHeight);
+  const step = Math.round((page.viewportSize()?.height ?? 900) * 0.8);
+  for (let top = step; top < height && top < step * 12; top += step) {
+    await page.evaluate((to) => window.scrollTo({ top: to, behavior: "instant" }), top);
+    await page.waitForTimeout(280);
+  }
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  await page.waitForTimeout(300);
+}
 
 async function take(browser: Browser, route: string, size: Size, theme: Theme, name: string): Promise<Picture> {
   const context = await browser.newContext({
@@ -22,6 +34,7 @@ async function take(browser: Browser, route: string, size: Size, theme: Theme, n
   await page.goto(route);
   await settle(page, 1200);
   await page.screenshot({ path: `${folder}/${name}.${size}.${theme}.jpg`, type: "jpeg", quality: 82 });
+  if (size !== "tablet") await walk(page);
   const full = await page.screenshot({ type: "jpeg", quality: 80, fullPage: true });
   const height = await page.evaluate(() => document.documentElement.scrollHeight);
   await context.close();

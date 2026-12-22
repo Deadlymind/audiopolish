@@ -1,0 +1,129 @@
+.panel {
+  width: 100%;
+  height: auto;
+  margin-block: 0 2rem;
+}
+.panel .lines * {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.panel .lines > rect:not(.solid, .block) {
+  fill: var(--panel);
+}
+.panel .lines g > rect {
+  fill: var(--panel);
+}
+.panel .lines .solid {
+  fill: var(--glass);
+}
+.panel .lines .light {
+  stroke: var(--live);
+}
+.panel .lines .light.strong {
+  stroke-width: 2.5;
+}
+.panel .lines .block {
+  fill: var(--ink);
+}
+.panel .lines .light.block {
+  fill: var(--live);
+}
+.panel .lines .cut {
+  stroke: var(--panel);
+}
+.spot circle {
+  fill: var(--orange);
+  stroke: var(--ground);
+  stroke-width: 3;
+}
+.dark .spot circle {
+  fill: var(--live);
+}
+.spot text {
+  fill: #fff;
+  font: 700 19px/1 var(--text);
+  text-anchor: middle;
+}
+.dark .spot text {
+  fill: #1b0e04;
+}
+.legend {
+  columns: 2;
+  column-gap: 4rem;
+  margin-block-end: 4rem;
+}
+.legend div {
+  break-inside: avoid;
+  padding-block: 0.7rem;
+}
+.legend dt {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 1.1875rem;
+  font-weight: 700;
+}
+.legend dt span:first-child {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  background: var(--orange);
+  color: #fff;
+  font-size: 1rem;
+}
+.dark .legend dt span:first-child {
+  color: #1b0e04;
+}
+.legend dd {
+  padding-inline-start: 2.35rem;
+}
+.reading h2 {
+  margin-block-end: 1.5rem;
+  font-size: clamp(1.25rem, 2.6vw, 2.125rem);
+  line-height: 1.2;
+}
+.route {
+  margin-block-end: 4.5rem;
+}
+.route ol {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1.5rem 2rem;
+  counter-reset: step;
+  margin-block-end: 2rem;
+}
+.route li {
+  padding-block-start: 0.85rem;
+  border-block-start: 3px solid var(--ink);
+  counter-increment: step;
+}
+.route h3::before {
+  content: counter(step) ". ";
+}
+.route h3 {
+  margin-block-end: 0.4rem;
+}
+.route li p {
+  line-height: 1.45;
+}
+@media (max-width: 62rem) {
+  .route ol {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 48rem) {
+  .legend {
+    columns: 1;
+    margin-block-end: 3rem;
+  }
+  .spot {
+    scale: 2.1;
+  }
+  .route ol {
+    grid-template-columns: 1fr;
+  }
+}
