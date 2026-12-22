@@ -442,12 +442,6 @@ canvas {
   }
 }
 
-/* The list of shortcuts holds two entries of the kit without a name. They follow once more, with one. */
-.k-shortcut-groups div:has(> dt:empty),
-.k-shortcut-groups section:not(:has(dt:not(:empty))) {
-  display: none;
-}
-
 .foot {
   display: flex;
   flex-wrap: wrap;

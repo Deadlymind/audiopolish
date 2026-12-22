@@ -38,12 +38,16 @@ const signs: Record<string, [apple: string, other: string]> = {
   arrowright: ["→", "→"],
   arrowup: ["↑", "↑"],
   arrowdown: ["↓", "↓"],
+  pageup: ["Page Up", "Page Up"],
+  pagedown: ["Page Down", "Page Down"],
+  home: ["Home", "Home"],
+  end: ["End", "End"],
   plus: ["+", "+"],
 };
 
 /** The keys to print on screen, one entry per key. */
 export function printed(combination: string, apple = isApple()): string[] {
-  return combination.split("+").map((part) => signs[part.toLowerCase()]?.[apple ? 0 : 1] ?? (part.length === 1 ? part.toUpperCase() : part));
+  return combination.split("+").map((part) => signs[part.toLowerCase()]?.[apple ? 0 : 1] ?? (/^(.|f\d+)$/i.test(part) ? part.toUpperCase() : part));
 }
 
 /** True while someone is writing, when single letters are text and not shortcuts. */

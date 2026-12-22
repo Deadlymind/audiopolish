@@ -112,6 +112,8 @@ describe("keys", () => {
   it("prints them the way the device calls them", () => {
     expect(printed("mod+shift+z", false)).toEqual(["Ctrl", "Shift", "Z"]);
     expect(printed("mod+shift+z", true)).toEqual(["⌘", "⇧", "Z"]);
+    expect(printed("shift+pagedown", false)).toEqual(["Shift", "Page Down"]);
+    expect(printed("f2", false)).toEqual(["F2"]);
   });
 });
 

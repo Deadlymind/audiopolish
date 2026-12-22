@@ -12,7 +12,8 @@ function Contents() {
     { id: "k-palette", title: k("Search or run a command"), group: k("Everywhere"), keys: "mod+k", run: () => undefined },
     { id: "k-shortcuts", title: k("Show this list"), group: k("Everywhere"), keys: "?", run: () => undefined },
   ];
-  const list = useCommandList().filter((command) => keysOf(command).length);
+  // Commands without a title are the kit's own two, listed under "Everywhere".
+  const list = useCommandList().filter((command) => command.title && keysOf(command).length);
   const sections = new Map<string, Command[]>();
   for (const command of list) {
     const group = command.group ? t(command.group) : k("In this app");

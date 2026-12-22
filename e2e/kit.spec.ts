@@ -24,6 +24,7 @@ test("lists all apps and finds one by what it does", async ({ page }) => {
   await button.click();
   const sheet = page.getByRole("dialog", { name: "All Loadout apps" });
   await expect(sheet.getByRole("link").filter({ hasText: /\w/ })).toHaveCount(51);
+  await settle(page, 400);
   await shoot(page, "kit-apps");
   expect(await serious(new AxeBuilder({ page }).include(".k-sheet-apps"))).toEqual([]);
   await sheet.getByRole("searchbox").fill("invoice");
@@ -40,6 +41,7 @@ test("runs a command from the palette", async ({ page }) => {
   await page.keyboard.press("ControlOrMeta+Shift+P");
   const palette = page.getByRole("dialog", { name: "Commands" });
   await expect(palette.getByRole("combobox")).toBeFocused();
+  await settle(page, 400);
   await shoot(page, "kit-palette");
   expect(await serious(new AxeBuilder({ page }).include(".k-sheet-palette"))).toEqual([]);
   const wasDark = await page.evaluate(() => document.documentElement.classList.contains("dark"));
@@ -55,7 +57,11 @@ test("shows its keyboard shortcuts", async ({ page }) => {
   await page.locator("body").press("Shift+?");
   const sheet = page.getByRole("dialog", { name: "Keyboard shortcuts" });
   await expect(sheet).toBeVisible();
+  await settle(page, 400);
   await shoot(page, "kit-shortcuts");
+  // Every row says what its keys do.
+  await expect(sheet.locator("dt").filter({ hasNotText: /\S/ })).toHaveCount(0);
+  expect(await serious(new AxeBuilder({ page }).include(".k-sheet-keys"))).toEqual([]);
 });
 
 for (const kind of Object.keys(app.takes ?? {}) as Kind[]) {
