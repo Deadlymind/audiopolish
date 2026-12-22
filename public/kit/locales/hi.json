@@ -135,6 +135,8 @@
   "Goes well with {app}": "{app} के साथ उपयोगी",
   "Apps": "ऐप",
   "You also changed this in another tab. Here is the newer version.": "आपने इसे दूसरे टैब में भी बदला था। यह ज़्यादा नया संस्करण है।",
+  "Your saved work is open. What you changed before that was put aside.": "आपका सहेजा हुआ काम खुल गया है। उससे पहले आपने जो बदला था, उसे अलग रख दिया गया है।",
+  "This is what you changed before your saved work opened.": "यह वह है जो आपने अपना सहेजा हुआ काम खुलने से पहले बदला था।",
   "Show the other one": "दूसरा दिखाएँ",
   "This is the version from the other tab.": "यह दूसरे टैब वाला संस्करण है।",
   "Switch back": "वापस जाएँ",

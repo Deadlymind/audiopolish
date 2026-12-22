@@ -135,6 +135,8 @@
   "Goes well with {app}": "{app}-এর সঙ্গে মানানসই",
   "Apps": "অ্যাপ",
   "You also changed this in another tab. Here is the newer version.": "আপনি অন্য একটি ট্যাবেও এটি বদলেছেন। এটি বেশি নতুন সংস্করণ।",
+  "Your saved work is open. What you changed before that was put aside.": "আপনার সংরক্ষিত কাজ খোলা হয়েছে। তার আগে আপনি যা বদলেছিলেন, তা আলাদা করে রাখা হয়েছে।",
+  "This is what you changed before your saved work opened.": "আপনার সংরক্ষিত কাজ খোলার আগে আপনি এটি বদলেছিলেন।",
   "Show the other one": "অন্যটি দেখান",
   "This is the version from the other tab.": "এটি অন্য ট্যাবের সংস্করণ।",
   "Switch back": "ফিরে যান",

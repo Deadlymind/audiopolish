@@ -205,6 +205,8 @@ test("fields leave alone what is typed", async ({ page }) => {
   for (const route of pages) {
     await page.goto(route);
     await settle(page, 600);
+    // Some tools prepare their engine first, and nobody can type before that.
+    await page.waitForFunction(() => !document.querySelector("main [inert], main[inert]"), undefined, { timeout: 10_000 }).catch(() => undefined);
     const list = (await fields(page)).slice(0, 30);
     for (const field of list) {
       const input = page.locator("input").nth(field.at);

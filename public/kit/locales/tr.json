@@ -135,6 +135,8 @@
   "Goes well with {app}": "{app} ile iyi gider",
   "Apps": "Uygulamalar",
   "You also changed this in another tab. Here is the newer version.": "Bunu başka bir sekmede de değiştirdiniz. Bu, daha yeni sürüm.",
+  "Your saved work is open. What you changed before that was put aside.": "Kayıtlı çalışmanız açıldı. Ondan önce yaptığınız değişiklikler bir kenara alındı.",
+  "This is what you changed before your saved work opened.": "Bunlar, kayıtlı çalışmanız açılmadan önce yaptığınız değişiklikler.",
   "Show the other one": "Diğerini göster",
   "This is the version from the other tab.": "Bu, diğer sekmedeki sürüm.",
   "Switch back": "Geri dön",

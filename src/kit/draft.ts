@@ -4,7 +4,7 @@
 import { createElement, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { type k as say, useKitText } from "./i18n";
 import { type Kept, Keeper, type News, type Shelf } from "./keep";
-import { readKey, removeKeys, replaceKey, writeKeys } from "./store";
+import { pocket, readKey, removeKeys, replaceKey, writeKeys } from "./store";
 import { toast } from "./toast";
 
 export type Draft = {
@@ -33,11 +33,18 @@ const announce = (name: string): void => {
 };
 
 /** A text of the kit inside a message: it follows the language, also when its words arrive later. */
+/** What a person does. Before the stored draft has been read, only a change after one of these is theirs. */
+const acts = ["input", "change", "click", "drop", "paste"] as const;
+
 const Words = ({ of }: { of: (k: typeof say) => string }): ReactNode => of(useKitText());
 
 /** Offers the version of the other tab, and after that the way back. */
-function offer<T>(keeper: Keeper<T>, name: string, other: Kept<T>, give: (value: T) => void, back = false): void {
-  toast(createElement(Words, { of: (k) => (back ? k("This is the version from the other tab.") : k("You also changed this in another tab. Here is the newer version.")) }), {
+function offer<T>(keeper: Keeper<T>, name: string, other: Kept<T>, give: (value: T) => void, early = other.early, back = false): void {
+  const told = (k: typeof say) => {
+    if (early) return back ? k("This is what you changed before your saved work opened.") : k("Your saved work is open. What you changed before that was put aside.");
+    return back ? k("This is the version from the other tab.") : k("You also changed this in another tab. Here is the newer version.");
+  };
+  toast(createElement(Words, { of: told }), {
     id: `other-${name}`,
     duration: 20_000,
     action: {
@@ -45,7 +52,7 @@ function offer<T>(keeper: Keeper<T>, name: string, other: Kept<T>, give: (value:
       onClick: () => {
         void keeper.swap(other).then((current) => {
           give(other.value);
-          if (current) offer(keeper, name, current, give, !back);
+          if (current) offer(keeper, name, current, give, early, !back);
         });
       },
     },
@@ -74,8 +81,10 @@ export function useDraft<T>(name: string, value: T | null, restore: (value: T) =
     const tell = (news: News) => {
       if (active) setState((now) => ({ ...now, ...news }));
     };
-    const mine = new Keeper<T>({ name, version, wait, shelf, tell, announce });
+    const mine = new Keeper<T>({ name, version, wait, shelf, pocket, tell, announce });
     keeper.current = mine;
+    const touch = () => mine.touch();
+    for (const act of acts) window.addEventListener(act, touch, { capture: true, once: true });
     mine.open().then(
       ({ newest, other }) => {
         if (!active) return;
@@ -104,6 +113,7 @@ export function useDraft<T>(name: string, value: T | null, restore: (value: T) =
     window.addEventListener("storage", hear);
     return () => {
       active = false;
+      for (const act of acts) window.removeEventListener(act, touch, true);
       // Another page of the app opens, or another draft: what still waits is written now.
       mine.leave();
       document.removeEventListener("visibilitychange", hide);
@@ -113,7 +123,7 @@ export function useDraft<T>(name: string, value: T | null, restore: (value: T) =
   }, [name, version, wait, which]);
 
   useEffect(() => {
-    if (ready && !state.refused) keeper.current?.change(value);
+    if (!state.refused) keeper.current?.change(value, ready);
   }, [value, ready, state.refused]);
 
   const forget = useCallback(async () => {

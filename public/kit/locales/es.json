@@ -135,6 +135,8 @@
   "Goes well with {app}": "Combina bien con {app}",
   "Apps": "Aplicaciones",
   "You also changed this in another tab. Here is the newer version.": "También cambiaste esto en otra pestaña. Esta es la versión más reciente.",
+  "Your saved work is open. What you changed before that was put aside.": "Tu trabajo guardado está abierto. Lo que cambiaste antes se ha dejado aparte.",
+  "This is what you changed before your saved work opened.": "Esto es lo que cambiaste antes de que se abriera tu trabajo guardado.",
   "Show the other one": "Mostrar la otra",
   "This is the version from the other tab.": "Esta es la versión de la otra pestaña.",
   "Switch back": "Volver",

@@ -135,6 +135,8 @@
   "Goes well with {app}": "{app}와 함께 쓰기 좋은 앱",
   "Apps": "앱",
   "You also changed this in another tab. Here is the newer version.": "다른 탭에서도 이 내용을 바꾸셨어요. 이것이 더 최근 버전이에요.",
+  "Your saved work is open. What you changed before that was put aside.": "저장된 작업을 열었어요. 그 전에 바꾸신 내용은 따로 보관했어요.",
+  "This is what you changed before your saved work opened.": "저장된 작업이 열리기 전에 바꾸신 내용이에요.",
   "Show the other one": "다른 버전 보기",
   "This is the version from the other tab.": "다른 탭에 있던 버전이에요.",
   "Switch back": "되돌아가기",

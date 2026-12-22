@@ -135,6 +135,8 @@
   "Goes well with {app}": "Хорошо сочетается с {app}",
   "Apps": "Приложения",
   "You also changed this in another tab. Here is the newer version.": "Вы меняли это и в другой вкладке. Здесь более новая версия.",
+  "Your saved work is open. What you changed before that was put aside.": "Открыта ваша сохранённая работа. То, что вы изменили до этого, отложено.",
+  "This is what you changed before your saved work opened.": "Это вы изменили до того, как открылась сохранённая работа.",
   "Show the other one": "Показать другую",
   "This is the version from the other tab.": "Это версия из другой вкладки.",
   "Switch back": "Вернуться",

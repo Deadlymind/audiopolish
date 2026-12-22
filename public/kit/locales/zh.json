@@ -135,6 +135,8 @@
   "Goes well with {app}": "与 {app} 搭配使用",
   "Apps": "应用",
   "You also changed this in another tab. Here is the newer version.": "您在另一个标签页中也改过这份内容。这是较新的版本。",
+  "Your saved work is open. What you changed before that was put aside.": "已打开您保存的内容。您在此之前所做的更改已另行保留。",
+  "This is what you changed before your saved work opened.": "这是您在已保存的内容打开之前所做的更改。",
   "Show the other one": "显示另一个版本",
   "This is the version from the other tab.": "这是另一个标签页中的版本。",
   "Switch back": "切换回来",

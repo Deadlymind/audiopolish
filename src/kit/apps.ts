@@ -190,6 +190,12 @@ export function takersOf(file: { name: string; type: string }, except?: string):
   });
 }
 
+/** Online these still run their old version, which cannot take files. Each one leaves this list when its new version is there. */
+const notYet = new Set(
+  "bytekit cardcraft charttrace chatlink faviconforge gradientlab launchpage linkbio loanlens metacraft palettelab pdfkit regexlab resumeforge seedmill signaturestudio svgsmith tabsplit textkit".split(" "),
+);
+export const answers = (app: App, hostname: string): boolean => !notYet.has(app.id) || !hostname.endsWith(".deadlymind.com");
+
 /** Where an app lives. A local preview of one app talks to local previews of the others. */
 export function originOf(app: App, here: { protocol: string; hostname: string; port: string }): string {
   const name = app.host ?? app.id;

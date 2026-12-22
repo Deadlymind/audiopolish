@@ -36,7 +36,8 @@ export function Kit({ app, pages, paletteKey = "mod+k" }: { app: string; pages: 
   // Tests wait for this mark: from now on the page reacts.
   useEffect(() => {
     document.documentElement.dataset.loadout = "ready";
-    repeatEarly();
+    // After the other parts of the page have set themselves up, too.
+    queueMicrotask(repeatEarly);
   }, []);
 
   // "/" jumps to the search field of the page, when it has one.

@@ -135,6 +135,8 @@
   "Goes well with {app}": "{app}と相性の良いアプリ",
   "Apps": "アプリ",
   "You also changed this in another tab. Here is the newer version.": "別のタブでも変更されていました。こちらが新しいほうの版です。",
+  "Your saved work is open. What you changed before that was put aside.": "保存されていた内容を開きました。その前に変更した分は、別に取ってあります。",
+  "This is what you changed before your saved work opened.": "保存されていた内容が開く前に変更した版です。",
   "Show the other one": "もう一方を表示",
   "This is the version from the other tab.": "もう一方のタブの版です。",
   "Switch back": "元に戻す",

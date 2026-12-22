@@ -135,6 +135,8 @@
   "Goes well with {app}": "يتكامل مع {app}",
   "Apps": "التطبيقات",
   "You also changed this in another tab. Here is the newer version.": "لقد عدّلت هذا أيضًا في علامة تبويب أخرى. هذه هي النسخة الأحدث.",
+  "Your saved work is open. What you changed before that was put aside.": "عملك المحفوظ مفتوح الآن. ما غيّرته قبل ذلك وُضع جانبًا.",
+  "This is what you changed before your saved work opened.": "هذا ما غيّرته قبل أن يُفتح عملك المحفوظ.",
   "Show the other one": "إظهار النسخة الأخرى",
   "This is the version from the other tab.": "هذه هي النسخة من علامة التبويب الأخرى.",
   "Switch back": "العودة",

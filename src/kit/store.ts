@@ -1,9 +1,48 @@
 // A small key and value store on this device. It holds files and pictures as
 // well as text, which localStorage cannot.
-import { asideOf } from "./keep";
+import { asideOf, isPlain, type Pocket } from "./keep";
 
 const database = "loadout";
 const table = "drafts";
+
+const pocketOf = (name: string): string => `loadout.last.${name}`;
+/** Larger copies would fill localStorage, which all parts of an app share. */
+const pocketSize = 500_000;
+/** JSON, but only of what comes back from it as it was. Files, dates and pictures do not. */
+const plain = (one: unknown): string =>
+  JSON.stringify(one, function (this: Record<string, unknown>, key: string, value: unknown) {
+    const part = this[key];
+    if ((typeof part === "object" && part !== null && !isPlain(part)) || (typeof part === "number" && !Number.isFinite(part)) || (part === undefined && Array.isArray(this))) throw new Error("not plain");
+    return value;
+  });
+
+/** localStorage is written at once, even by a page that is closing. */
+export const pocket: Pocket = {
+  read: (name) => {
+    try {
+      return JSON.parse(localStorage.getItem(pocketOf(name)) ?? "null");
+    } catch {
+      return null;
+    }
+  },
+  write: (name, copy) => {
+    try {
+      const text = plain(copy);
+      if (text.length <= pocketSize) localStorage.setItem(pocketOf(name), text);
+      else localStorage.removeItem(pocketOf(name));
+    } catch {
+      // No plain text, or no room. The shelf is asked as well.
+      pocket.remove(name);
+    }
+  },
+  remove: (name, at) => {
+    try {
+      if (at === undefined || (pocket.read(name) as { at?: number } | null)?.at === at) localStorage.removeItem(pocketOf(name));
+    } catch {
+      // Nothing can be stored here, so nothing is.
+    }
+  },
+};
 let opening: Promise<IDBDatabase> | undefined;
 
 function open(): Promise<IDBDatabase> {
@@ -52,11 +91,13 @@ export const writeKeys = (entries: readonly (readonly [key: string, value: unkno
     commit();
   });
 export const writeKey = (key: string, value: unknown): Promise<void> => writeKeys([[key, value]]);
-export const removeKeys = (keys: readonly string[]): Promise<void> =>
-  change((store, commit) => {
+export const removeKeys = (keys: readonly string[]): Promise<void> => {
+  for (const key of keys) pocket.remove(key);
+  return change((store, commit) => {
     for (const key of keys) store.delete(key);
     commit();
   });
+};
 /** Removes what is stored under `key`, and with it the version of another tab, if there is one. */
 export const removeKey = (key: string): Promise<void> => removeKeys([key, asideOf(key)]);
 /** Moves what is stored under `key` to `aside`, then stores `value` under `key`. */
