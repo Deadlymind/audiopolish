@@ -35,7 +35,7 @@ export function useKeys({ pick, exporter }: { pick: () => void; exporter: Export
     { id: "matched", title: matched ? t("Original as loud as it was recorded") : t("Original as loud as the result"), group: listen, run: () => player.listen({ matched: !matched }), when: there },
     { id: "undo", title: t("Undo"), group: cut, keys: "mod+z", run: undo, when: there && canUndo },
     { id: "redo", title: t("Redo"), group: cut, keys: ["mod+shift+z", "mod+y"], run: redo, when: there && canRedo },
-    { id: "mark", title: t("Mark a part, from where it plays"), group: cut, keys: ["shift+left", "shift+right"], when: there },
+    { id: "mark", title: t("Mark a part"), group: cut, keys: ["shift+left", "shift+right"], when: there },
     { id: "all", title: t("Mark everything"), group: cut, keys: "mod+a", run: actions.markAll, when: there, whileWriting: false },
     { id: "cut", title: t("Cut the marked part out"), group: cut, keys: ["delete", "backspace"], run: actions.marked(actions.cut), when: there },
     { id: "keep", title: t("Keep only the marked part"), group: cut, run: actions.keep, when: marked },

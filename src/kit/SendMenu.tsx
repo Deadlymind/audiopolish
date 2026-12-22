@@ -34,6 +34,7 @@ export function SendMenu({ like, make, className = "", disabled = false, iconSiz
     const { offsetWidth: width, offsetHeight: height } = sheet;
     const below = box.bottom + 8 + height <= window.innerHeight;
     sheet.style.top = `${Math.max(8, below ? box.bottom + 8 : box.top - 8 - height)}px`;
+    sheet.style.visibility = "";
     sheet.style.left = `${Math.min(Math.max(8, box.right - width), window.innerWidth - width - 8)}px`;
   };
   return (
@@ -42,7 +43,10 @@ export function SendMenu({ like, make, className = "", disabled = false, iconSiz
         {iconSize ? <Send size={iconSize} aria-hidden="true" /> : null}
         {iconOnly ? null : k("Send to…")}
       </button>
-      <div ref={menu} id={id} popover="auto" data-kit="" data-user-content="" className="k-menu" onToggle={(event) => (event.newState === "open" ? place() : undefined)}>
+      <div ref={menu} id={id} popover="auto" data-kit="" data-user-content="" className="k-menu" onBeforeToggle={(event) => {
+          // Its size is only known once it is open: until it has its place, nobody sees it.
+          if (event.newState === "open") event.currentTarget.style.visibility = "hidden";
+        }} onToggle={(event) => (event.newState === "open" ? place() : undefined)}>
         <p>{k("Opens in a new tab with your file. Nothing is uploaded.")}</p>
         {takers.map(({ app, does }) => (
           <button

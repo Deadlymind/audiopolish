@@ -117,9 +117,9 @@ export function Row({ item, mark, mono, target, running, listening, download, re
             if (loudness === undefined) return <span key={side} />;
             const on = heard?.side === side && heard.on;
             return (
-              <button key={side} type="button" className="plain number" data-side={side} aria-pressed={heard?.side === side} onClick={() => listening.toggle(item, side)}>
+              <button key={side} type="button" className="plain number" data-side={side} aria-pressed={on} onClick={() => listening.toggle(item, side)}>
                 {on ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
-                <span className="unseen">{on ? t("Pause") : side === "original" ? t("Listen to the original of {name}", { name }) : t("Listen to the result of {name}", { name })}</span>
+                <span className="unseen">{side === "original" ? t("Listen to the original of {name}", { name }) : t("Listen to the result of {name}", { name })}</span>
                 <span className="version" aria-hidden="true">
                   {word}
                 </span>

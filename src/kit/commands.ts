@@ -102,6 +102,9 @@ export function runCommand(id: string): void {
     ?.run?.();
 }
 
+/** Fields that people move with the arrow keys. */
+const moved = "input:is([type=range], [type=radio])";
+const moving = /^(shift\+)?(left|right|up|down|home|end|pageup|pagedown)$/;
 const pressed = "button, a, summary, input:is([type=checkbox], [type=radio], [type=color], [type=file]), [role=button], [role=checkbox], [role=radio], [role=switch], [role=tab], [role=option], [role^=menuitem]";
 
 /** Listens for the keys. Mounted once, by <Kit>. */
@@ -119,7 +122,7 @@ export function useCommandKeys(): void {
         if (writing && !(command.whileWriting ?? hit.includes("mod"))) continue;
         if (dialog && !(event.target instanceof Node && dialog.contains(event.target) && dialog.hasAttribute("data-commands"))) continue;
         // Space and Enter belong to the button, switch or tab that has the focus. A slider leaves them free: playing goes on after a drag.
-        if ((hit === "space" || hit === "enter") && event.target instanceof HTMLElement && event.target.closest(pressed)) continue;
+        if (event.target instanceof HTMLElement && event.target.closest(hit === "space" || hit === "enter" ? pressed : moving.test(hit) ? moved : "none")) continue;
         event.preventDefault();
         // Held down, Space would play and pause in turn. Arrows, undo and zoom may repeat.
         if (!(event.repeat && (hit === "space" || hit === "enter"))) command.run();

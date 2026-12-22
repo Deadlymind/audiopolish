@@ -15,7 +15,7 @@ A rack unit for recordings that were made in a kitchen. Turn one knob: hum, hiss
 - **Editing.** Trim, fade, reverse, cut a part out and put it back, keep only one part, and shorten every long pause without touching the words. All of it by hand on the wave or as exact numbers, with undo and redo.
 - **Waveform and spectrogram**, from the whole recording down to single samples.
 - **Compare** while it plays: the result, the original at the same place and the same loudness, or what was removed.
-- **Many files.** One treatment for a whole pile. Noise, hum and loudness are measured in each recording by itself. The original and the result of each can be heard at the same place before they are saved, one by one or as a ZIP file.
+- **Many files.** One treatment for a whole pile, or for a folder that you drop on the page. Noise, hum and loudness are measured in each recording by itself. The original and the result of each can be heard at the same place before they are saved, one by one or as a ZIP file.
 - **Files.** Opens WAV with 8 to 32 bits and whatever the browser can play, usually MP3, M4A, AAC, FLAC, Ogg and Opus. Saves WAV and FLAC with 16 or 24 bits, and Opus or M4A where the browser can encode them. Browsers cannot write MP3, so AudioPolish cannot either.
 
 It works with mouse, touch and keyboard (press `?` for the shortcuts, Ctrl K for all commands), in light and dark, in 20 languages, and without a connection once it has been opened. The recording you were working on is still there on your next visit.

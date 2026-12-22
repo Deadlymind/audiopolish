@@ -802,6 +802,7 @@ test.describe("many files", () => {
     await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(400);
     await expect(knob(page)).toBeInViewport({ ratio: 0.95 });
     await expect(button(page, "24 bits")).toBeInViewport({ ratio: 0.95 });
+    await expect(page.locator(".scale")).toBeInViewport({ ratio: 0.95 });
     await expect(button(page, "Polish 16 recordings")).toBeInViewport({ ratio: 0.95 });
     await shoot(page, "audiopolish-batch-long-list");
   });

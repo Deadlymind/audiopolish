@@ -38,9 +38,16 @@
   grid-template-columns: minmax(9.75rem, 1.1fr) minmax(7rem, 1.25fr) 11.75rem 5.25rem;
   gap: 0.25rem 1.1rem;
 }
+/* The numbers stay above the rows, however far down the list goes. */
 .scale {
+  position: sticky;
+  z-index: 2;
+  top: 0;
   align-items: end;
-  height: 1.6rem;
+  height: 2rem;
+  margin-block-start: -0.4rem;
+  background: var(--panel);
+  box-shadow: 0 1px 0 var(--groove);
   color: var(--soft);
   font-size: 0.9375rem;
   line-height: 1.5;
@@ -152,7 +159,7 @@
 .pile li .versions {
   min-height: 2.5rem;
 }
-/* Both versions can be heard. The one that plays is held down. */
+/* Both versions can be heard. The one that sounds right now is held down. */
 .versions button {
   justify-content: space-between;
   min-height: 2.5rem;

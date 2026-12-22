@@ -34,7 +34,7 @@ function Title() {
   const unsaid = lost || draft.savedAt || draft.pending ? undefined : ({ visibility: "hidden" } as const);
   return (
     <div className="title">
-      <h1 data-user-content="" dir="auto">
+      <h1 data-user-content="" dir="auto" title={take ? nameOf(take.source) : undefined}>
         {take ? nameOf(take.source) : t("Editor")}
       </h1>
       <p>

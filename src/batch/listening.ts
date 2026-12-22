@@ -71,7 +71,7 @@ export function useListening(items: readonly Item[]): Listening {
     const { current: former } = playing;
     if (former?.id === item.id && former.side === side) {
       const { sound } = former;
-      if (sound.paused) void sound.play();
+      if (sound.paused) sound.play().catch(() => undefined);
       else sound.pause();
       return;
     }

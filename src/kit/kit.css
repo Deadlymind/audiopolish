@@ -1,3 +1,9 @@
+/* Known as a length, so that a plain 0 works in min() and calc() too. */
+@property --k-radius {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 12px;
+}
 /*
   The parts every app shares wear the colours and type of the app they are in.
   An app sets these on :root (and again for dark):
@@ -465,7 +471,8 @@ html[data-k-scrolls]:has(.k-sheet[open]) {
   bottom: max(var(--k-toast-bottom, 16px), env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
-  align-items: center;
+  /* --k-toast-align: end puts them at the side, where a wide workspace has room. */
+  align-items: var(--k-toast-align, center);
   gap: 8px;
   padding-inline: 12px;
   pointer-events: none;
