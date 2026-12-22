@@ -448,6 +448,7 @@ body:has(.bench) {
   .advice,
   .marked {
     min-height: 3rem;
+    margin-block-start: 0.35rem;
   }
   .marked .field {
     width: 6rem;
@@ -585,7 +586,7 @@ body:has(.bench) {
 .master .needles {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 0.8rem;
+  gap: 1.1rem;
 }
 .master .meter p {
   font-size: 0.9375rem;

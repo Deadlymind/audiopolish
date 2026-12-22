@@ -258,7 +258,7 @@ canvas {
   box-shadow: 0 4px 0 var(--main-lip);
 }
 .key.main:hover:not(:disabled, [aria-disabled="true"]) {
-  background: color-mix(in srgb, var(--main) 84%, var(--main-ink));
+  background: color-mix(in srgb, var(--main) 80%, #6f94c4);
 }
 .key.main:active:not(:disabled) {
   box-shadow: 0 1px 0 var(--main-lip);

@@ -517,6 +517,7 @@ test.describe("many files", () => {
       requestAnimationFrame(look);
     });
     await page.goto("/");
+    await expect(knob(page)).toHaveValue("70", { timeout: 20_000 });
     await pickFile(page, [{ ...wav(1), name: "monday.wav" }, { ...wav(1, 2), name: "tuesday.wav" }]);
     await page.waitForURL("**/batch/");
     await expect(page.locator(".pile li[data-state=ready]")).toHaveCount(2, { timeout: 30_000 });

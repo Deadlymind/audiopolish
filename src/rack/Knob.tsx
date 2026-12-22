@@ -63,7 +63,8 @@ export function Knob({ value, set, label, text, step = 1 }: Props) {
             <g key={mark}>
               <line className="tick" x1={x1} y1={y1} x2={x2} y2={y2} strokeWidth={strong ? 2.5 : 1.25} />
               {strong && (
-                <text x={x} y={y + 4}>
+                // The longest number moves aside, or its first digit would touch the tick.
+                <text x={mark === 100 ? x + 8 : x} y={y + 4}>
                   {mark}
                 </text>
               )}

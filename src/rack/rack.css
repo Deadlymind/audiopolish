@@ -419,7 +419,7 @@
 }
 .meter text {
   fill: var(--face-ink);
-  font: 600 10px/1 var(--figures);
+  font: 600 13px/1 var(--figures);
   text-anchor: middle;
   font-variant-numeric: tabular-nums;
 }
@@ -449,16 +449,16 @@
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 0 0.5rem;
-  font-weight: 600;
   line-height: 1.25;
 }
 .meter p span:last-child {
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 /* Small ones have larger figures, and the name above the value. */
-@container (max-width: 10.5rem) {
+@container (max-width: 10.9rem) {
   .meter text {
-    font-size: 14px;
+    font-size: 14.5px;
   }
   .meter p {
     display: grid;
