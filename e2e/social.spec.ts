@@ -51,7 +51,8 @@ test("pictures of the social cards", async ({ page }) => {
       const frame = document.createElement("div");
       frame.setAttribute("data-user-content", "");
       frame.setAttribute("translate", "no");
-      frame.innerHTML = html;
+      // Korean lines end between words, never inside one, whatever the card says about its other languages.
+      frame.innerHTML = `${html}<style>html[lang="ko"] [data-user-content] * { word-break: keep-all !important; }</style>`;
       Object.assign(frame.style, { position: "fixed", inset: "0", width: "1200px", height: "630px", zIndex: "2147483647", overflow: "hidden", background: "white" });
       document.body.append(frame);
       document.documentElement.style.overflow = "hidden";

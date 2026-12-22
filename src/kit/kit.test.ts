@@ -432,7 +432,7 @@ describe("notes of a page that closes", () => {
     const value = { text: "ü 漢 \n", list: [1, null, { deep: true }], none: undefined };
     expect(notes.write({ id: "a", at: 5, entries: [["work", value]] })).toBe(true);
     expect(notes.read("work")).toEqual({ id: "a", at: 5, value });
-    for (const strange of [new Date(0), new Blob(["x"]), new Map([[1, 2]]), new Uint8Array(3), [undefined], Number.NaN, 3n, "x".repeat(500_001), Array.from({ length: 3 }, () => "x".repeat(200_000))])
+    for (const strange of [new Date(0), new Blob(["x"]), new Map([[1, 2]]), new Uint8Array(3), [undefined], Number.NaN, BigInt(3), "x".repeat(500_001), Array.from({ length: 3 }, () => "x".repeat(200_000))])
       expect([notes.write({ id: "b", at: 6, entries: [["other", { strange }]] }), kept.size]).toEqual([false, 1]);
   });
   it("are made for all that belongs together, or for nothing", () => {

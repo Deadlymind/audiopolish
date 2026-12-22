@@ -14,8 +14,9 @@ const later = () => null;
  * A "Send to…" button with the apps that can take the next step with this file.
  * `like` says what will be sent; `make` makes it once an app has been chosen.
  * `iconSize` fits the icon to the app's own ones; 0 leaves it out. `iconOnly` leaves out the words where there is no room.
+ * `idle` says why there is nothing to send now, in the app's own words; the button rests as long as it is given.
  */
-export function SendMenu({ like, make, className = "", disabled = false, iconSize = 16, iconOnly = false }: { like: { name: string; type: string }; make: () => File[] | Promise<File[]>; className?: string; disabled?: boolean; iconSize?: number; iconOnly?: boolean }) {
+export function SendMenu({ like, make, className = "", disabled = false, idle, iconSize = 16, iconOnly = false }: { like: { name: string; type: string }; make: () => File[] | Promise<File[]>; className?: string; disabled?: boolean; idle?: string; iconSize?: number; iconOnly?: boolean }) {
   const k = useKitText();
   const id = useId();
   const menu = useRef<HTMLDivElement>(null);
@@ -39,7 +40,7 @@ export function SendMenu({ like, make, className = "", disabled = false, iconSiz
   };
   return (
     <>
-      <button ref={button} type="button" data-kit="" data-user-content="" className={className} popoverTarget={id} disabled={disabled} {...(iconOnly ? { "aria-label": k("Send to…"), title: k("Send to…") } : {})}>
+      <button ref={button} type="button" data-kit="" data-user-content="" className={className} popoverTarget={id} disabled={disabled || idle !== undefined} title={idle ?? (iconOnly ? k("Send to…") : undefined)} aria-label={iconOnly ? k("Send to…") : undefined}>
         {iconSize ? <Send size={iconSize} aria-hidden="true" /> : null}
         {iconOnly ? null : k("Send to…")}
       </button>

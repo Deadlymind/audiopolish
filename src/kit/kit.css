@@ -16,6 +16,7 @@
     --k-on-accent text on the accent
     --k-radius   corner of a sheet
     --k-font     running text      --k-display  headings
+    --k-heading  size of headings: 1.2 for a narrow typeface, 0.9 for a wide one
 */
 :where(:root) {
   --k-paper: var(--panel, var(--card, Canvas));
@@ -27,6 +28,14 @@
   --k-radius: 14px;
   --k-font: inherit;
   --k-display: inherit;
+  --k-heading: 1;
+}
+/* Korean has spaces between its words, and a line should end at one of them. Japanese has none: the browser knows its phrases. */
+:where(html[lang="ko"]) {
+  word-break: keep-all;
+}
+:where(html[lang="ja"]) :where(h1, h2, h3, h4) {
+  word-break: auto-phrase;
 }
 
 /* Sheets */
@@ -223,7 +232,7 @@ html[data-k-scrolls]:has(.k-sheet[open]) {
   padding-bottom: 20px;
 }
 .k-shelves h2 {
-  font-size: 15px;
+  font-size: calc(15px * var(--k-heading));
   font-weight: 650;
   line-height: 1.3;
   padding: 6px 10px;
@@ -374,7 +383,7 @@ html[data-k-scrolls]:has(.k-sheet[open]) {
   border-bottom: 1px solid var(--k-line);
 }
 .k-shortcuts h2 {
-  font-size: 20px;
+  font-size: calc(20px * var(--k-heading));
   font-weight: 650;
 }
 .k-shortcut-groups {
@@ -388,7 +397,7 @@ html[data-k-scrolls]:has(.k-sheet[open]) {
   padding-bottom: 18px;
 }
 .k-shortcut-groups h3 {
-  font-size: 15px;
+  font-size: calc(15px * var(--k-heading));
   font-weight: 650;
   padding-block: 6px;
 }
@@ -609,7 +618,7 @@ html[data-k-scrolls]:has(.k-sheet[open]) {
   max-width: 20ch;
   text-align: center;
   font-family: var(--k-display);
-  font-size: clamp(26px, 4vw, 46px);
+  font-size: calc(clamp(26px, 4vw, 46px) * var(--k-heading));
   font-weight: 650;
   line-height: 1.15;
 }
