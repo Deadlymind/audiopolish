@@ -11,7 +11,7 @@ const names = { broadcast: "Broadcast", podcast: "Podcast", streaming: "Music st
 const low = -36;
 const high = -8;
 const place = (value: number) => `${((Math.min(high, Math.max(low, value)) - low) / (high - low)) * 100}%`;
-/** Puts a word under its place on the scale. Near the ends it shifts, so that it never leaves the scale. */
+/** Tells the style sheet the place of a word on the scale. */
 const standing = (value: number) => ({ "--at": place(value) }) as React.CSSProperties;
 
 /** The scale of loudness. The sample stands where it was recorded and moves to where it is sent. */
@@ -35,7 +35,7 @@ export function Targets() {
           ))}
         </div>
         {targets.map(({ id, value }) => (
-          <button key={id} type="button" className="flag" data-id={id} style={{ left: place(value) }} aria-pressed={Math.abs(sound.level.target - value) < 0.05} onClick={() => aim(value)}>
+          <button key={id} type="button" className="flag" data-id={id} style={standing(value)} aria-pressed={Math.abs(sound.level.target - value) < 0.05} onClick={() => aim(value)}>
             <strong>{t(names[id])}</strong>
             <span data-user-content="">{digits(value)} LUFS</span>
           </button>

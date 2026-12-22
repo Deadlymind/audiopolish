@@ -10,21 +10,23 @@ import { reasonFor } from "@/engine/troubles";
 import { plural, t } from "@/i18n";
 import { fileName, readableSize, save, toast, useCommands, useDraft, useIntake } from "@/kit";
 import { Choice, Control, Switch } from "@/rack/Controls";
+import { Facts } from "@/rack/Facts";
 import { Format } from "@/rack/Format";
 import { Knob } from "@/rack/Knob";
 import { clock, digits, inLufs } from "@/rack/numbers";
 import { useLocale } from "@/use-locale";
-import { type Item, itemOf, usePile } from "./pile";
+import { type Item, itemOf, nameOf, usePile } from "./pile";
 import { firstTreatment, setsLoudness, type Treatment, withSound } from "./treatment";
 import "@/rack/rack.css";
 import "./batch.css";
 
 /** The same sentence, recorded three times by someone who never found the right distance. */
 const samples = () => [
-  itemOf(t("Take 1, far away"), t("take-1"), { sample: "voice", gain: -9 }),
-  itemOf(t("Take 2, about right"), t("take-2"), { sample: "voice", gain: 6 }),
-  itemOf(t("Take 3, far too close"), t("take-3"), { sample: "voice", gain: 19 }),
+  itemOf({ sample: "voice", gain: -9 }, "Take 1, far away", "take-1"),
+  itemOf({ sample: "voice", gain: 6 }, "Take 2, about right", "take-2"),
+  itemOf({ sample: "voice", gain: 19 }, "Take 3, far too close", "take-3"),
 ];
+const itemsOf = (files: readonly File[]) => files.map((file) => itemOf({ file }, file.name));
 const isSample = ({ source }: Item) => "sample" in source;
 
 const low = -48;
@@ -44,11 +46,12 @@ function Track({ item, target }: { item: Item; target: number | null }) {
   );
 }
 
-function stateOf({ state, part, trouble, name }: Item): string {
+function stateOf(item: Item): string {
+  const { state, part, trouble } = item;
   if (state === "waiting") return t("Waiting");
   if (state === "reading") return t("Measuring {value} %", { value: Math.round(part * 100) });
   if (state === "working") return t("Polishing {value} %", { value: Math.round(part * 100) });
-  if (state === "failed") return reasonFor(trouble ?? "internal", name).join(" ");
+  if (state === "failed") return reasonFor(trouble ?? "internal", nameOf(item)).join(" ");
   return state === "done" ? t("Done") : t("Ready");
 }
 
@@ -56,7 +59,7 @@ function stateOf({ state, part, trouble, name }: Item): string {
 function summary(done: readonly Item[]): string {
   const values = done.map(({ after }) => after?.loudness ?? 0);
   const [least, most] = [Math.min(...values), Math.max(...values)];
-  const loudness = most - least < 0.1 ? inLufs(most) : t("{from} to {to}", { from: digits(least, 1), to: inLufs(most) });
+  const loudness = digits(least, 1) === digits(most, 1) ? inLufs(most) : t("{from} to {to}", { from: digits(least, 1), to: inLufs(most) });
   return plural(done.length, "{count} recording done, {loudness}", "{count} recordings done, {loudness}", { loudness });
 }
 
@@ -80,7 +83,7 @@ export default function Batch() {
   const kept = useMemo(() => (treatment === firstTreatment ? null : treatment), [treatment]);
   const { ready } = useDraft<Treatment>(batchKey, kept, setTreatment, 1);
 
-  const take = useCallback((files: File[]) => add(files.map((file) => itemOf(file.name, `${file.name.replace(/\.[^.]+$/, "")}-${t("polished")}`, { file })), items.some(isSample)), [add, items]);
+  const take = useCallback((files: File[]) => add(itemsOf(files), items.some(isSample)), [add, items]);
   const { pick, field } = useIntake({ accept: soundFiles, multiple: true, onFiles: take, dropText: t("Drop to add the recordings") });
 
   const begun = useRef(false);
@@ -90,7 +93,7 @@ export default function Batch() {
     const start = async () => {
       const [files, sound] = await Promise.all([collectForBatch(), collectTreatment()]);
       if (sound) setTreatment((now) => withSound(now, sound));
-      add(files?.length ? files.map((file) => itemOf(file.name, `${file.name.replace(/\.[^.]+$/, "")}-${t("polished")}`, { file })) : samples());
+      add(files?.length ? itemsOf(files) : samples());
     };
     void start();
   }, [ready, add]);
@@ -141,24 +144,28 @@ export default function Batch() {
         </header>
 
         <div className="pile">
-          <div className="scale number" aria-hidden="true">
-            <span className="axis" data-ltr="">
-              {[-40, -30, -20, -10].map((value) => (
-                <span key={value} style={{ left: place(value) }}>
-                  {digits(value)}
-                </span>
-              ))}
-            </span>
-            <span className="unit" data-ltr="" translate="no">
-              LUFS
-            </span>
-          </div>
+          {items.length > 0 && (
+            <div className="scale number" aria-hidden="true">
+              <span className="axis" data-ltr="">
+                {[-40, -30, -20, -10].map((value) => (
+                  <span key={value} style={{ left: place(value) }}>
+                    {digits(value)}
+                  </span>
+                ))}
+              </span>
+              <span className="unit" data-ltr="" translate="no">
+                LUFS
+              </span>
+            </div>
+          )}
           <ul>
             {items.map((item) => (
               <li key={item.id} data-state={item.state}>
                 <div className="who">
-                  <strong data-user-content="">{item.name}</strong>
-                  <small data-user-content="">{item.state === "failed" ? stateOf(item) : [item.after ? clock(item.after.seconds, 1) : item.seconds ? clock(item.seconds, 1) : "", item.after ? readableSize(item.after.file.size) : "", stateOf(item)].filter(Boolean).join(", ")}</small>
+                  <strong data-user-content="">{nameOf(item)}</strong>
+                  <small data-user-content="">
+                    <Facts of={item.state === "failed" ? [stateOf(item)] : [item.after ? clock(item.after.seconds, 1) : item.seconds ? clock(item.seconds, 1) : "", item.after ? readableSize(item.after.file.size) : "", stateOf(item)].filter(Boolean)} />
+                  </small>
                 </div>
                 {item.state !== "failed" && (
                   <>
@@ -174,7 +181,7 @@ export default function Batch() {
                       <Download size={20} aria-hidden="true" />
                     </button>
                   )}
-                  <button type="button" className="plain square" aria-label={t("Remove {name}", { name: item.name })} title={t("Remove {name}", { name: item.name })} disabled={running} onClick={() => remove(item.id)}>
+                  <button type="button" className="plain square" aria-label={t("Remove {name}", { name: nameOf(item) })} title={t("Remove {name}", { name: nameOf(item) })} disabled={running} onClick={() => remove(item.id)}>
                     <X size={20} aria-hidden="true" />
                   </button>
                 </div>

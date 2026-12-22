@@ -119,10 +119,6 @@ export class Treated {
     if (removed && !this.denoiser) this.reader = new Reader({ rate: pcm.rate, channels: silence(pcm.channels.length, 1) }, [], sound.mono);
   }
 
-  has(index: number): boolean {
-    return this.kept.has(index);
-  }
-
   private run(at: number): void {
     const { work } = this;
     this.reader.read(at, work);

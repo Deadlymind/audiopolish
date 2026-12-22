@@ -65,6 +65,8 @@ class Shelf<T> {
 }
 
 type Recording = { pcm: PCM; raw: Grains; heard: Listened; seconds: number };
+/** What is known about a treated version of it. `seen` says how often each level arrived at the gate, and is empty without one. */
+type Measured = { grains: Grains; seen: Float32Array };
 type Tell = (shape: Shape & { from: number }) => void;
 
 export class Studio {
@@ -72,7 +74,7 @@ export class Studio {
   private repairs = new Shelf<Repair[]>(() => 3);
   private profiles = new Shelf<NoiseProfile>(() => 6);
   private treated = new Shelf<Treated>(() => this.versions);
-  private measured = new Shelf<Grains>(() => (this.big ? 3 : 40));
+  private measured = new Shelf<Measured>(() => (this.big ? 3 : 40));
   private stream: { turn: number; renderer: Renderer; length: number; at: number; back: number; loop: boolean } | null = null;
 
   /** More than about two minutes: then every pass counts. */
@@ -180,7 +182,7 @@ export class Studio {
     return this.repairs.put(name, found);
   }
 
-  private *measure(key: string, treated: Treated, tell?: Tell): Steps<Grains> {
+  private *measure(key: string, treated: Treated, tell?: Tell): Steps<Measured> {
     const known = this.measured.get(key);
     if (known) return known;
     const meter = new GrainMeter(treated.rate, treated.channels, treated.length);
@@ -198,7 +200,8 @@ export class Studio {
       }
       yield (index + 1) / treated.chunks;
     }
-    return this.measured.put(key, meter.grains);
+    // A copy: the gate goes on counting when parts of the recording are computed again.
+    return this.measured.put(key, { grains: meter.grains, seen: treated.seen.slice() });
   }
 
   private line(grains: Grains, edit: Edit, faded = true) {
@@ -209,7 +212,7 @@ export class Studio {
   *weigh({ sound, edit }: Orders["weigh"]["order"], tell?: Tell): Steps<Weighed> {
     const { raw, heard, pcm } = this.now;
     const { key, treated, clicks } = yield* this.treat(sound);
-    const grains = yield* this.measure(key, treated, tell);
+    const { grains, seen } = yield* this.measure(key, treated, tell);
     const parts = keptParts(edit, heard.pauses);
     const line = this.line(grains, edit);
     const after = solve(line, sound);
@@ -217,7 +220,7 @@ export class Studio {
     const plain = this.line(raw, edit, false);
     const quiet = sound.noise.quiet ?? heard.facts.quiet;
     const levels = new Float32Array(histogramSize);
-    if (treated.seen.length) levels.set(treated.seen);
+    if (seen.length) levels.set(seen);
     else for (const peak of grains.peak) levels[histogramBin(toDecibels(peak))] += 1;
     return {
       after,
@@ -236,7 +239,8 @@ export class Studio {
   private *gainFor(sound: Sound, edit: Edit): Steps<Solved> {
     const { key, treated } = yield* this.treat(sound);
     if (this.now.seconds > patience && !this.measured.get(key)) return solve(this.line(this.now.raw, edit), sound);
-    return solve(this.line(yield* this.measure(key, treated), edit), sound);
+    const { grains } = yield* this.measure(key, treated);
+    return solve(this.line(grains, edit), sound);
   }
 
   *play({ turn, sound, edit, monitor, from, to, back, loop, matched }: Orders["play"]["order"]): Steps<Chunk> {
@@ -320,7 +324,7 @@ export class Studio {
   *write({ sound, edit, output, summed }: Orders["write"]["order"]): Steps<Written> {
     const { key, treated } = yield* this.treat(sound);
     const known = this.measured.get(key) !== undefined;
-    const grains = yield* within(this.measure(key, treated), 0, known ? 0 : 0.5);
+    const { grains } = yield* within(this.measure(key, treated), 0, known ? 0 : 0.5);
     const { gain } = solve(this.line(grains, edit), sound);
     const parts = keptParts(edit, this.now.heard.pauses);
     const renderer = new Renderer(treated, { parts, fadeIn: edit.fadeIn, fadeOut: edit.fadeOut, reverse: edit.reverse, gain, ceiling: sound.limiter.on ? sound.limiter.ceiling : null });

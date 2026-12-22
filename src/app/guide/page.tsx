@@ -7,7 +7,7 @@ export const metadata = pageMetadata("/guide/", "How it works", "The parts of th
 
 const parts = [
   ["A", "Window", "The recording in grey, the result in front of it in orange. Drag across it to mark a part and choose below it what to do with that. Pull the orange handles to trim, and the white dots for a fade."],
-  ["B", "Playback", "Plays the result, the original at the same place, or only what was removed. A marked part plays by itself, in a loop if you like. The keys on the right zoom, and show all the frequencies instead of the wave."],
+  ["B", "Playback", "Plays the result, the original at the same place, or only what was removed. A marked part plays by itself, in a loop if you like. The keys on the right zoom, and show all the frequencies instead of the wave. The space bar starts and stops, and the question mark lists all other keys."],
   ["C", "Meters", "Loudness and true peak: of this moment while something plays, of the whole recording when it stops."],
   ["D", "Export", "Name, kind of file and the button that writes it. The original file is never changed."],
   ["E", "Polish", "One knob that turns all modules together, for a voice, for music, or softly. This is where to begin."],

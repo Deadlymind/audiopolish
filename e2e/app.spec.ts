@@ -80,10 +80,13 @@ async function drag(page: Page, from: number, to: number, height = 0.62): Promis
 test.describe("the unit on the home page", () => {
   test("is turned with the keyboard and hands its settings to the editor", async ({ page }) => {
     const problems = watch(page);
+    await page.setViewportSize(sizes.desktop);
     await page.goto("/");
     // It turns by itself once, then it is the visitor's.
     await expect(knob(page)).toHaveValue("70", { timeout: 20_000 });
     await expect(page.getByText("Hum gone")).toBeVisible();
+    // The picture at the top of the README.
+    await shoot(page, "audiopolish-front");
     await knob(page).focus();
     await page.keyboard.press("End");
     await expect(knob(page)).toHaveValue("100");
@@ -597,6 +600,16 @@ function longWords(): Record<string, string> {
   return words;
 }
 
+/** Words on the scale of loudness that lie on top of each other. */
+const crowded = (page: Page) =>
+  page.locator(".flag :is(strong, span)").evaluateAll((words) => {
+    const boxes = words.map((word) => {
+      const { left, right, top, bottom } = word.getBoundingClientRect();
+      return { text: word.textContent, left, right, top, bottom };
+    });
+    return boxes.flatMap((a, index) => boxes.slice(index + 1).filter((b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1).map((b) => `${a.text} and ${b.text}`));
+  });
+
 test.describe("holds its shape", () => {
   const widths = { wide: [1920, 1080], laptop: [1280, 720], small: [1024, 768], upright: [768, 1024], narrow: [360, 740] } as const;
   for (const [name, [width, height]] of Object.entries(widths)) {
@@ -607,6 +620,7 @@ test.describe("holds its shape", () => {
         await settle(page, 2500);
         await shoot(page, `audiopolish-${called}-${name}`, true);
         expect.soft(await overflow(page), `${route} at ${width}`).toEqual([]);
+        expect.soft(await crowded(page), `${route} at ${width}`).toEqual([]);
       }
     });
   }
@@ -614,7 +628,8 @@ test.describe("holds its shape", () => {
   for (const lang of ["de", "ar"]) {
     test(`with long words, ${lang === "ar" ? "from right to left" : "from left to right"}`, async ({ page }) => {
       test.setTimeout(120_000);
-      await page.route(`**/locales/${lang}.json*`, (route) => route.fulfill({ json: longWords() }));
+      const words = longWords();
+      await page.route(`**/locales/${lang}.json*`, (route) => route.fulfill({ json: words }));
       await page.addInitScript((code) => localStorage.setItem("loadout.language", code), lang);
       for (const [size, width, height] of [["desktop", 1440, 900], ["small", 1024, 768], ["phone", 390, 844]] as const) {
         await page.setViewportSize({ width, height });
@@ -624,6 +639,9 @@ test.describe("holds its shape", () => {
           await settle(page, 1800);
           await shoot(page, `audiopolish-${called}-long-${lang}-${size}`, true);
           expect.soft(await overflow(page), `${route} at ${width}`).toEqual([]);
+          expect.soft(await crowded(page), `${route} at ${width}`).toEqual([]);
+          // The samples were there before the words of the language.
+          if (called === "batch") await expect(page.locator(".who strong").first()).toHaveText(words["Take 1, far away"]);
         }
       }
     });

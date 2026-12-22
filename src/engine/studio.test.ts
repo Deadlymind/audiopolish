@@ -192,6 +192,13 @@ describe("levels", () => {
     expect(after.clips).toBeGreaterThan(0);
     expect(clipped).toBeGreaterThan(0);
   });
+  it("still knows the levels at the gate when the knob comes back to an earlier place", () => {
+    const levels = () => [...finish(studio.weigh({ sound, edit: whole })).levels];
+    const first = levels();
+    expect(first.some((count) => count > 0)).toBe(true);
+    for (const amount of [10, 20, 30, 40, 50, 60, 70, 80]) finish(studio.weigh({ sound: polished("voice", amount, facts), edit: whole }));
+    expect(levels()).toEqual(first);
+  });
   it("says when the target is out of reach", () => {
     const { after } = finish(studio.weigh({ sound: { ...quietly, limiter: { on: true, ceiling: -12 }, level: { ...quietly.level, mode: "loudness", target: -8 } }, edit: whole }));
     expect(after.reached).toBe(false);

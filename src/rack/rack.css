@@ -281,9 +281,7 @@
   color: var(--glass-ink);
   font-weight: 600;
   line-height: 1.15;
-}
-/* "50 Hz" keeps its order in languages that run the other way. */
-.choice button {
+  /* "50 Hz" keeps its order in languages that run the other way. */
   unicode-bidi: plaintext;
 }
 .choice button:hover {

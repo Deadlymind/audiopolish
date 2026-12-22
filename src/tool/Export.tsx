@@ -6,6 +6,7 @@ import { plural, t } from "@/i18n";
 import { SendMenu } from "@/kit";
 import { useKitText } from "@/kit/i18n";
 import { Switch } from "@/rack/Controls";
+import { Facts } from "@/rack/Facts";
 import { Format, kindNames } from "@/rack/Format";
 import { digits, inLufs } from "@/rack/numbers";
 import { useLocale } from "@/use-locale";
@@ -64,7 +65,7 @@ export function Export({ exporter, sheet }: { exporter: Exporter; sheet: RefObje
         )}
       </div>
       <p className="hint" data-user-content="">
-        {[size, t("{value} kHz", { value: digits(rate / 1000, rate % 1000 ? 1 : 0) }), channels > 1 ? t("Stereo") : t("Mono")].join(", ")}
+        <Facts of={[size, t("{value} kHz", { value: digits(rate / 1000, rate % 1000 ? 1 : 0) }), channels > 1 ? t("Stereo") : t("Mono")]} />
       </p>
       <p className="hint proof" role="status">
         {last && (

@@ -10,6 +10,9 @@ describe("numbers", () => {
     expect(parsed("2:05.5")).toBe(125.5);
     expect(parsed(".5")).toBe(0.5);
     expect(parsed("12 000")).toBe(12_000);
+    expect(parsed("\u200e−١٦٫٥ LUFS")).toBe(-16.5);
+    expect(parsed("۱:۰۵")).toBe(65);
+    expect(parsed("-१६")).toBe(-16);
     expect(parsed("loud")).toBeNull();
     expect(parsed("")).toBeNull();
   });

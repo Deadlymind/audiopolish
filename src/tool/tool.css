@@ -533,9 +533,17 @@ body:has(.bench) {
   flex: 1 0 100%;
   gap: 0.5rem 1.1rem;
 }
+/* In one row the keys take the room between them. Below them the looks take the whole row. */
+.transport .keys {
+  flex: 1000 1 auto;
+}
 .looks {
+  flex: 1 1 auto;
   flex-wrap: nowrap;
   gap: 0.45rem;
+}
+.looks .choice {
+  flex: 1 1 auto;
 }
 .looks .key {
   flex: none;
@@ -763,6 +771,7 @@ body:has(.bench) {
   margin-inline-end: 1.25rem;
   padding-inline: 0;
   color: var(--ink);
+  text-align: start;
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.2em;

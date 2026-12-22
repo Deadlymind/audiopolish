@@ -319,6 +319,7 @@
   position: absolute;
   z-index: 1;
   inset-block-start: 0;
+  left: calc(var(--at) - 1.5px);
   display: grid;
   align-content: start;
   height: var(--line);
@@ -327,6 +328,9 @@
   border-inline-start: 3px solid var(--ink);
   background: none;
   text-align: start;
+}
+/* Here and not in the key itself: some languages give all keys taller lines. */
+.flag :is(strong, span) {
   line-height: 1.25;
 }
 .flag strong {
@@ -336,8 +340,10 @@
   color: var(--soft);
   font-variant-numeric: tabular-nums;
 }
+/* Its name stands before it. */
 .flag[data-id="podcast"] {
-  translate: calc(-100% + 3px) 0;
+  left: auto;
+  right: calc(100% - var(--at) - 1.5px);
   border-inline-start: 0;
   border-inline-end: 3px solid var(--ink);
   text-align: end;
@@ -517,6 +523,27 @@
     column-gap: 1.75rem;
   }
 }
+/* One flag above the other, all names on the left: so there is room for long words. */
+@media (max-width: 78rem) {
+  .ruler {
+    --line: 12rem;
+  }
+  .ruler .flag {
+    left: auto;
+    right: calc(100% - var(--at) - 1.5px);
+    border-inline: 0;
+    border-inline-end: 3px solid var(--ink);
+    text-align: end;
+  }
+  .ruler .flag[data-id="podcast"] {
+    top: 3.1rem;
+    height: calc(var(--line) - 3.1rem);
+  }
+  .ruler .flag[data-id="broadcast"] {
+    top: 6.2rem;
+    height: calc(var(--line) - 6.2rem);
+  }
+}
 @media (max-width: 64rem) {
   .hero {
     --rim: 1.5rem;
@@ -576,24 +603,6 @@
   }
   .targets {
     padding-block-start: 3.5rem;
-  }
-  /* One flag above the other, all names on the left: so there is room for long words. */
-  .ruler {
-    --line: 12rem;
-  }
-  .ruler .flag {
-    translate: calc(-100% + 3px) 0;
-    border-inline: 0;
-    border-inline-end: 3px solid var(--ink);
-    text-align: end;
-  }
-  .ruler .flag[data-id="podcast"] {
-    top: 3.1rem;
-    height: calc(var(--line) - 3.1rem);
-  }
-  .ruler .flag[data-id="broadcast"] {
-    top: 6.2rem;
-    height: calc(var(--line) - 6.2rem);
   }
   .sockets {
     grid-template-columns: 1fr 1fr;

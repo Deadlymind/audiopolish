@@ -4,16 +4,18 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { mostSamples, sourceOf } from "@/engine/decode";
 import { Engine } from "@/engine/engine";
 import { type Opened, Problem, type SampleName, type Trouble } from "@/engine/orders";
+import { t } from "@/i18n";
 import { fileName } from "@/kit";
 import { editFor, soundFor, type Treatment } from "./treatment";
 
 export type Reading = { loudness: number; peak: number };
 export type Item = {
   id: number;
-  name: string;
-  /** Name of the result without its ending. */
-  stem: string;
   source: { file: File } | { sample: SampleName; gain: number };
+  /** As the file is called. The English name of a sample. */
+  name: string;
+  /** What the result of a sample is called, in English and without an ending. */
+  stem?: string;
   state: "waiting" | "reading" | "ready" | "working" | "done" | "failed";
   part: number;
   seconds: number;
@@ -23,10 +25,13 @@ export type Item = {
 };
 
 let count = 0;
-export const itemOf = (name: string, stem: string, source: Item["source"]): Item => {
+export const itemOf = (source: Item["source"], name: string, stem?: string): Item => {
   count += 1;
-  return { id: count, name, stem, source, state: "waiting", part: 0, seconds: 0, before: null, after: null, trouble: null };
+  return { id: count, source, name, stem, state: "waiting", part: 0, seconds: 0, before: null, after: null, trouble: null };
 };
+/** The words for a sample are ours, so they follow the language of the page. */
+export const nameOf = ({ source, name }: Item): string => ("file" in source ? name : t(name));
+const resultOf = ({ name, stem }: Item): string => (stem ? t(stem) : `${name.replace(/\.[^.]+$/, "")}-${t("polished")}`);
 
 export type Pile = {
   items: readonly Item[];
@@ -109,7 +114,7 @@ export function usePile(): Pile {
           const written = await engine.ask("write", order, { lane: "write", progress: (part) => change(id, { part: 0.3 + 0.7 * part }) });
           if (mine !== turn.current) return;
           if (!written) throw new Problem("internal");
-          const file = new File(written.parts, fileName(item.stem, written.ending), { type: written.type });
+          const file = new File(written.parts, fileName(resultOf(item), written.ending), { type: written.type });
           change(id, { state: "done", part: 1, after: { file, sum: written.sum, loudness: written.loudness, peak: written.peak, seconds: written.seconds } });
         } catch (error) {
           if (mine !== turn.current) return;

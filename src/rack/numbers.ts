@@ -15,9 +15,22 @@ export function digits(value: number, count = 0, grouped = false): string {
   return text.replace("-", "−");
 }
 
-/** Reads what someone typed: "−16,5" as well as "-16.5" or "2:05.5" for minutes. */
+/** Where the digits begin that other keyboards write: Arabic, Persian and Urdu, Hindi, Bengali, and wide ones. */
+const zeros = [0x0660, 0x06f0, 0x0966, 0x09e6, 0xff10];
+function latin(digit: string): string {
+  const code = digit.codePointAt(0) ?? 0;
+  const zero = zeros.find((first) => code >= first && code < first + 10);
+  return zero === undefined ? digit : String(code - zero);
+}
+
+/** Reads what someone typed: "−16,5" as well as "-16.5", "١٦٫٥" or "2:05.5" for minutes. */
 export function parsed(text: string): number | null {
-  const clean = text.trim().replace(/[−–]/g, "-").replace(",", ".").replace(/\s/g, "");
+  // Without the invisible marks that hold a minus sign on its side in Arabic.
+  const clean = text
+    .replace(/[\p{Cf}\s]/gu, "")
+    .replace(/\p{Nd}/gu, latin)
+    .replace(/[−–－]/g, "-")
+    .replace(/[,٫，]/, ".");
   const minutes = /^(\d+):(\d{1,2}(?:\.\d*)?)$/.exec(clean);
   if (minutes) return Number(minutes[1]) * 60 + Number(minutes[2]);
   const number = /^[-+]?\d*\.?\d+/.exec(clean) ?? /^[-+]?\d+/.exec(clean);
