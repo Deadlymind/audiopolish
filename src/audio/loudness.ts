@@ -27,6 +27,8 @@ export function kWeighting(rate: number): Biquad[] {
 }
 
 /** Mean square of weighted sound to LUFS, and back. */
+/** The mean energy that belongs to a loudness, and the way back. */
+export const fromLufs = (loudness: number): number => 10 ** ((loudness + 0.691) / 10);
 export const toLufs = (power: number): number => (power > 0 ? -0.691 + 10 * Math.log10(power) : Number.NEGATIVE_INFINITY);
 const toPower = (lufs: number): number => 10 ** ((lufs + 0.691) / 10);
 

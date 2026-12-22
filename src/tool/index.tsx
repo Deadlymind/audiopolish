@@ -11,16 +11,16 @@ import { useActions } from "./actions";
 import { BenchProvider, nameOf, useBench } from "./bench";
 import { Export } from "./Export";
 import { useExporter } from "./exporter";
+import { Front } from "./Front";
 import { useKeys } from "./keys";
 import { Lengths } from "./Lengths";
-import { Master } from "./Master";
 import { Modules, type Panel } from "./Modules";
 import { Notice } from "./Notice";
 import type { First } from "./preview";
 import { Screen } from "./Screen";
 import { Status } from "./Status";
 import { Strip } from "./Strip";
-import { PlayKey, Transport } from "./Transport";
+import { Clock, PlayKey, Transport } from "./Transport";
 import "@/rack/rack.css";
 import "./tool.css";
 
@@ -31,17 +31,17 @@ function Title() {
   const facts = opened ? [opened.had > 2 ? t("{count} channels, mixed to stereo", { count: opened.had }) : opened.channels > 1 ? t("Stereo") : t("Mono"), t("{value} kHz", { value: digits(opened.rate / 1000, opened.rate % 1000 ? 1 : 0) })] : [];
   const lost = keeps === "large" ? t("Too large to be kept in this browser. Download the result before you leave.") : keeps === "refused" || draft.refused ? t("This browser keeps nothing. Download the result before you leave.") : null;
   // These words hold their place from the start: the window below must not move when they appear.
-  const unsaid = lost || draft.savedAt ? undefined : ({ visibility: "hidden" } as const);
+  const unsaid = lost || draft.savedAt || draft.pending ? undefined : ({ visibility: "hidden" } as const);
   return (
     <div className="title">
       <h1 data-user-content="" dir="auto">
         {take ? nameOf(take.source) : t("Editor")}
       </h1>
       <p>
-        <span data-user-content="">
+        <span className="format" data-user-content="">
           <Facts of={facts} />
         </span>{" "}
-        <span style={unsaid}>{lost ?? t("Kept in this browser")}</span>
+        <span style={unsaid}>{lost ?? (draft.pending ? t("Saving") : t("Kept in this browser"))}</span>
       </p>
     </div>
   );
@@ -53,13 +53,12 @@ function Workbench() {
   const { toMany } = useActions();
   const exporter = useExporter();
   const sheet = useRef<HTMLElement>(null);
-  const [panel, setPanel] = useState<Panel>("polish");
+  const [panel, setPanel] = useState<Panel>("noise");
   const onFiles = useCallback((files: File[]) => (files.length > 1 ? void toMany(files) : open({ file: files[0] })), [open, toMany]);
   const { pick, field } = useIntake({ accept: soundFiles, multiple: true, onFiles, dropText: t("Drop to open the recording") });
   useKeys({ pick, exporter });
   const zoomed = take !== null && view.to - view.from < take.opened.seconds - 0.001;
   const tabs: [Panel, string][] = [
-    ["polish", t("Polish")],
     ["noise", t("Noise")],
     ["cuts", t("Cuts")],
     ["gate", t("Gate")],
@@ -92,8 +91,10 @@ function Workbench() {
           <Status />
           <Notice />
         </div>
+        <Front />
         <Transport />
       </div>
+      <Export exporter={exporter} sheet={sheet} />
       <div className="rack">
         <fieldset className="tabs" aria-label={t("Modules")}>
           {tabs.map(([id, name]) => (
@@ -106,10 +107,6 @@ function Workbench() {
           <Modules lengths={<Lengths />} />
         </div>
       </div>
-      <aside className="side" aria-label={t("Meters and export")}>
-        <Master />
-        <Export exporter={exporter} sheet={sheet} />
-      </aside>
       <div className="more">
         <p>
           {t("Nothing at hand?")}{" "}
@@ -124,10 +121,12 @@ function Workbench() {
           {t("Use these settings for many files")}
         </button>
       </div>
+      {/* On small screens: what has to be at hand wherever the page is scrolled to. */}
       <div className="dock">
         <PlayKey />
-        <p data-user-content="">
-          <strong className="number">{weighed ? inLufs(weighed.after.loudness) : "– LUFS"}</strong>
+        <p className="number" data-user-content="" data-ltr="">
+          <Clock />
+          <strong>{weighed ? inLufs(weighed.after.loudness) : "– LUFS"}</strong>
         </p>
         <button type="button" className="key main" disabled={!live} onClick={() => sheet.current?.showPopover()}>
           <ArrowDownToLine size={20} aria-hidden="true" />

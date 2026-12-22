@@ -127,11 +127,15 @@
   "Split a group’s expenses and see who owes whom.": "Общие расходы группы: кто кому сколько должен.",
   "Discover the patterns in a WhatsApp chat export.": "Закономерности в экспорте чата WhatsApp.",
   "Look back at the chat": "Оглянуться на переписку",
-  "See where your time goes with a calendar breakdown.": "Разбор календаря: на что уходит ваше время.",
+  "See how much time meetings take and what they leave in one piece.": "Узнайте, сколько времени занимают встречи и сколько остаётся без перерывов.",
   "See where the time went": "Посмотреть, куда ушло время",
   "Copied": "Скопировано",
   "The browser did not allow copying.": "Браузер не разрешил копирование.",
   "Click the page once and try again.": "Щёлкните один раз по странице и попробуйте снова.",
   "Goes well with {app}": "Хорошо сочетается с {app}",
-  "Apps": "Приложения"
+  "Apps": "Приложения",
+  "You also changed this in another tab. Here is the newer version.": "Вы меняли это и в другой вкладке. Здесь более новая версия.",
+  "Show the other one": "Показать другую",
+  "This is the version from the other tab.": "Это версия из другой вкладки.",
+  "Switch back": "Вернуться"
 }

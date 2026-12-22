@@ -3,12 +3,13 @@
 import { type Click, findClicks, mend } from "./clicks";
 import { findPauses, type Levels, levelStep, pauseLevel } from "./edits";
 import type { Repair } from "./chain";
+import { cutsFor, FilterBank, type Hum, notchesFor, swingIn } from "./filters";
 import { frameSizeFor } from "./fft";
 import { type Grains, levelsOf, lineUp, read } from "./grains";
 import { highestIn } from "./loudness";
 import { learnNoise, type NoiseProfile } from "./noise";
 import { type PCM, type Samples, type Stretch, toDecibels } from "./pcm";
-import type { Facts, Hum } from "./settings";
+import type { Facts } from "./settings";
 
 /** Below this there is no noise, only the zeros of a digital silence. */
 const nothing = -100;
@@ -89,21 +90,49 @@ export function findHum(samples: Samples, rate: number): Hum {
   return best.score > 0 ? best.hum : 0;
 }
 
-/** One channel holding the mean of a stretch of all channels. */
-export function excerpt({ rate, channels }: PCM, { from, to }: Stretch): Samples {
+/** The side that stands for a recording whose channels cancel each other out in one, null for their mean. */
+type Side = Facts["side"];
+
+/** One channel holding a stretch of all channels. */
+export function excerpt({ rate, channels }: PCM, { from, to }: Stretch, side: Side = null): Samples {
   const start = Math.max(0, Math.round(from * rate));
   const part = channels.map((samples) => samples.subarray(start, Math.round(to * rate)));
+  if (side !== null || part.length === 1) return part[side ?? 0].slice();
   return part[0].map((_, at) => part.reduce((sum, samples) => sum + samples[at], 0) / part.length);
+}
+
+/** Seconds before a stretch in which filters can swing in. */
+const lead = 0.5;
+/** Corner of the low cut, in Hz, that the noise is heard through: about where the knob has it when the gate begins to matter. */
+const rumble = 48;
+
+/** Notches the hum out of a piece of sound, in place. */
+function withoutHum(sound: readonly Samples[], rate: number, hum: Hum): void {
+  const notches = new FilterBank(notchesFor(hum, rate), sound.length);
+  swingIn(notches, rate, sound);
+  notches.process(sound);
+}
+
+/** The highest level of a quiet stretch behind the filters for hum and rumble, in dBFS. The gate comes after them. */
+function restIn(pcm: PCM, { from, to }: Stretch, side: Side, hum: Hum): number {
+  const { rate } = pcm;
+  const before = Math.min(from, lead);
+  const sound = [excerpt(pcm, { from: from - before, to }, side)];
+  withoutHum(sound, rate, hum);
+  new FilterBank(cutsFor({ low: rumble, high: 0 }, rate), 1).process(sound);
+  const start = Math.min(sound[0].length / 2, Math.round(Math.max(before, 0.1) * rate));
+  return toDecibels(highestIn(sound[0], Math.floor(start), sound[0].length));
 }
 
 export type Listened = { facts: Facts; pauses: Stretch[]; levels: Levels };
 
 /** Everything known about a recording after its grains were measured. */
-export function listen(pcm: PCM, grains: Grains): Listened {
+export function listen(pcm: PCM, grains: Grains, side: Side = null): Listened {
   const levels = levelsOf(grains, grains.band);
   const reading = read(lineUp(grains, [{ from: 0, to: grains.length / pcm.rate }]), 0, null);
   const quiet = quietest(levels);
-  const noise = quiet ? excerpt(pcm, quiet) : null;
+  const noise = quiet ? excerpt(pcm, quiet, side) : null;
+  const hum = findHum(noise ?? excerpt(pcm, { from: 0, to: 1.2 }, side), pcm.rate);
   return {
     levels,
     pauses: findPauses(levels),
@@ -113,21 +142,27 @@ export function listen(pcm: PCM, grains: Grains): Listened {
       quiet,
       noise: noise ? 10 * Math.log10(noise.reduce((sum, value) => sum + value * value, 0) / noise.length + 1e-13) : -100,
       noisePeak: noise ? toDecibels(highestIn(noise, 0, noise.length)) : -100,
-      hum: findHum(noise ?? excerpt(pcm, { from: 0, to: 1.2 }), pcm.rate),
+      restPeak: quiet ? restIn(pcm, quiet, side, hum) : -100,
+      hum,
+      channels: pcm.channels.length,
+      side,
     },
   };
 }
 
-/** Learns the noise of a stretch, for one mixed channel or for all channels together. */
-export function learnFrom(pcm: PCM, { from, to }: Stretch, mono: boolean): NoiseProfile {
-  const size = frameSizeFor(pcm.rate);
-  const start = Math.round(from * pcm.rate);
-  const end = Math.max(Math.round(to * pcm.rate), start + size);
-  const sound = mono ? [excerpt(pcm, { from: start / pcm.rate, to: end / pcm.rate })] : pcm.channels.map((samples) => samples.slice(start, end));
-  return learnNoise(sound, size);
+/** Learns the noise of a stretch, for one channel or for all channels together, and behind the notches if the hum is taken out. */
+export function learnFrom(pcm: PCM, { from, to }: Stretch, { mono, side = null, hum = 0 }: { mono: boolean; side?: Side; hum?: Hum }): NoiseProfile {
+  const { rate } = pcm;
+  const size = frameSizeFor(rate);
+  const start = Math.round(from * rate);
+  const end = Math.max(Math.round(to * rate), start + size);
+  const before = hum ? Math.min(start, Math.round(lead * rate)) : 0;
+  const sound = mono ? [excerpt(pcm, { from: (start - before) / rate, to: end / rate }, side)] : pcm.channels.map((samples) => samples.slice(start - before, end));
+  if (hum) withoutHum(sound, rate, hum);
+  return learnNoise(sound.map((samples) => samples.subarray(before)), size);
 }
 
-/** Finds clicks in a part of the recording and works out what belongs in their place. */
+/** Finds the clicks that begin in a part of the recording and works out what belongs in their place. */
 export function repairsIn({ rate, channels }: PCM, sensitivity: number, start: number, stop: number): Repair[] {
   return channels.flatMap((samples, channel) => findClicks(samples, rate, sensitivity, channel, start, stop).map((click: Click) => ({ ...click, patch: mend(samples, click) })));
 }

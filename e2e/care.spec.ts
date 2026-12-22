@@ -1,0 +1,211 @@
+// What a careful visitor would notice. These tests do not fail: they write lists,
+// which are printed after every run. Look at each entry and fix what is real.
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { gzipSync } from "node:zlib";
+import { type Page, test } from "@playwright/test";
+import { covered, nameOf, report, routes, settle, sizes, watch } from "./site";
+import { resolveFile } from "./serve.mjs";
+
+const pages = routes().slice(0, 8);
+/** A few words that say which element is meant. */
+const naming = `window.nameIt = (element) => {
+  if (!element || element.nodeType === 3) element = element?.parentElement;
+  if (!element?.tagName) return "something";
+  const words = (element.getAttribute("aria-label") || element.innerText || element.getAttribute("placeholder") || "").replace(/\\s+/g, " ").trim().slice(0, 40);
+  const mark = typeof element.className === "string" && element.className.trim() ? "." + element.className.trim().split(/\\s+/)[0] : element.id ? "#" + element.id : "";
+  return element.tagName.toLowerCase() + mark + (words ? " “" + words + "”" : "");
+};`;
+
+// 0.1 and more counts as bad. Slower than the test machine, about like an ordinary phone.
+test("stands still while it loads", async ({ page, context }) => {
+  test.setTimeout(240_000);
+  await page.addInitScript(naming);
+  await page.addInitScript(() => {
+    const seen: { value: number; who: string[] }[] = [];
+    Object.assign(window, { jumps: seen });
+    type Shift = PerformanceEntry & { value: number; hadRecentInput: boolean; sources?: { node: Node | null; previousRect: DOMRect; currentRect: DOMRect }[] };
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries() as Shift[]) {
+        if (entry.hadRecentInput) continue;
+        const box = (one: DOMRect) => `${Math.round(one.x)},${Math.round(one.y)} ${Math.round(one.width)}×${Math.round(one.height)}`;
+        const name = (window as unknown as { nameIt: (node: Node | null) => string }).nameIt;
+        seen.push({ value: entry.value, who: (entry.sources ?? []).slice(0, 2).map((one) => `${name(one.node)} from ${box(one.previousRect)} to ${box(one.currentRect)}`) });
+      }
+    }).observe({ type: "layout-shift", buffered: true });
+  });
+  const line = await context.newCDPSession(page);
+  await line.send("Network.enable");
+  await line.send("Network.emulateNetworkConditions", { offline: false, latency: 60, downloadThroughput: 1_100_000, uploadThroughput: 400_000 });
+  await line.send("Emulation.setCPUThrottlingRate", { rate: 3 });
+  const found: string[] = [];
+  for (const size of ["phone", "desktop"] as const) {
+    await page.setViewportSize(sizes[size]);
+    for (const route of pages) {
+      await page.goto(route);
+      await settle(page, 1200);
+      const jumps = await page.evaluate(() => (window as unknown as { jumps: { value: number; who: string[] }[] }).jumps);
+      const sum = jumps.reduce((all, one) => all + one.value, 0);
+      const worst = [...jumps].sort((a, b) => b.value - a.value)[0];
+      if (sum >= 0.05) found.push(`${sum.toFixed(2)} ${size} ${route}: ${worst?.who.join("; ") || "unknown"}`);
+    }
+  }
+  report("care-jumps", found.sort((a, b) => Number.parseFloat(b) - Number.parseFloat(a)));
+});
+
+// German is the longest language, so what fits there fits everywhere.
+test("shows its own words in full", async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.addInitScript(naming);
+  const found = new Map<string, string>();
+  for (const lang of ["en", "de"]) {
+    for (const size of ["phone", "desktop"] as const) {
+      await page.setViewportSize(sizes[size]);
+      for (const route of pages) {
+        await page.goto(`${route}?lang=${lang}`);
+        await page.waitForFunction((wanted) => document.documentElement.lang === wanted, lang);
+        await settle(page, 200);
+        const cut = await page.evaluate(() => {
+          const name = (window as unknown as { nameIt: (node: Node) => string }).nameIt;
+          const list: string[] = [];
+          for (const element of document.querySelectorAll<HTMLElement>("body *")) {
+            if (element.closest("[data-kit], [data-user-content], [translate=no], [aria-hidden=true], svg, canvas, textarea, select, code, pre")) continue;
+            const text = [...element.childNodes].filter((node) => node.nodeType === 3 && (node.nodeValue ?? "").trim().length > 1);
+            if (!text.length || !element.checkVisibility({ opacityProperty: true, visibilityProperty: true } as CheckVisibilityOptions)) continue;
+            const box = element.getBoundingClientRect();
+            if (box.width <= 2 || box.height <= 2) continue;
+            const style = getComputedStyle(element);
+            const hides = /hidden|clip/.test(style.overflowX);
+            if (hides && element.scrollWidth > element.clientWidth + 1 && element.clientWidth) {
+              list.push(`cut: ${name(element)} needs ${element.scrollWidth} px, has ${element.clientWidth}`);
+              continue;
+            }
+            if (/hidden|clip/.test(style.overflowY) && style.webkitLineClamp !== "none" && element.scrollHeight > element.clientHeight + 2) {
+              list.push(`lines missing: ${name(element)}`);
+              continue;
+            }
+            const button = element.closest<HTMLElement>("button, a, summary, [role=tab], [role=button], label");
+            if (!button) continue;
+            const range = document.createRange();
+            range.selectNodeContents(text[0] as Node);
+            const words = range.getBoundingClientRect();
+            const frame = button.getBoundingClientRect();
+            const look = getComputedStyle(button);
+            const framed = look.borderTopWidth !== "0px" || !/^rgba\(0, 0, 0, 0\)$|^transparent$/.test(look.backgroundColor);
+            if (framed && look.display !== "inline" && (words.right > frame.right + 1 || words.left < frame.left - 1)) list.push(`runs out of its frame: ${name(button)} by ${Math.round(Math.max(words.right - frame.right, frame.left - words.left))} px`);
+          }
+          return list;
+        });
+        for (const one of cut) if (!found.has(one)) found.set(one, `${lang} ${size} ${route}`);
+      }
+    }
+  }
+  report("care-words", [...found].map(([what, where]) => `${where}: ${what}`));
+});
+
+test("lets everything be pressed", async ({ page }) => {
+  test.setTimeout(240_000);
+  const found = new Map<string, string>();
+  for (const size of ["phone", "desktop"] as const) {
+    await page.setViewportSize(sizes[size]);
+    for (const route of pages) {
+      await page.goto(route);
+      await settle(page, 800);
+      for (const one of await covered(page)) if (!found.has(one)) found.set(one, `${size} ${route}`);
+    }
+  }
+  report("care-covered", [...found].map(([what, where]) => `${where}: ${what}`));
+});
+
+// The pages are built without knowing the device. What it changes, such as ⌘ instead of Ctrl, has to come later.
+test("opens on a Mac without an error", async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "platform", { get: () => "MacIntel" }));
+  const problems = watch(page);
+  const found = new Set<string>();
+  for (const route of pages) {
+    await page.goto(route);
+    await settle(page, 300);
+    for (const problem of problems.splice(0)) found.add(`${route}: ${problem}`);
+  }
+  report("care-mac", [...found]);
+});
+
+type Field = { at: number; label: string; kind: "colour" | "number"; type: string; shown: string };
+/** Fields for colours and numbers that can be used right now, each with something sensible to type. */
+const fields = (page: Page): Promise<Field[]> =>
+  page.evaluate(() => {
+    const name = (window as unknown as { nameIt: (node: Node) => string }).nameIt;
+    const all = [...document.querySelectorAll<HTMLInputElement>("input")];
+    return all.flatMap((input, at): { at: number; label: string; kind: "colour" | "number"; type: string; shown: string }[] => {
+      if (input.disabled || input.readOnly || input.closest("[data-kit], dialog:not([open]), [inert]") || !input.checkVisibility({ visibilityProperty: true } as CheckVisibilityOptions) || input.getBoundingClientRect().width < 12) return [];
+      const label = (input.getAttribute("aria-label") || input.labels?.[0]?.innerText || input.closest("label")?.innerText || name(input)).replace(/\s+/g, " ").trim().slice(0, 50);
+      const shown = input.value;
+      if ((input.type === "text" || input.type === "") && /^#?[0-9a-f]{6}$/i.test(shown)) {
+        const wanted = "0b7a4b";
+        return [{ at, label, kind: "colour", type: shown.startsWith("#") ? `#${wanted}` : wanted, shown }];
+      }
+      const numeric = input.type === "number" || /^(numeric|decimal)$/.test(input.inputMode);
+      if (!numeric || !/^[\s\u00a0\u202f]*[-−]?\d/.test(shown)) return [];
+      const limit = (key: "min" | "max") => Number.parseFloat(input.getAttribute(key) ?? input.getAttribute(`aria-value${key}`) ?? "");
+      const min = limit("min");
+      const max = limit("max");
+      const now = Number.parseFloat(shown.replace(",", ".").replace("−", "-"));
+      const room = input.maxLength > 0 ? input.maxLength : 12;
+      const fits = (one: number) => !(one < min) && !(one > max) && one !== now && String(one).length <= room;
+      // With known limits two digits, whose first one alone is too small for many fields. Otherwise something near what stands there.
+      const near = Math.abs(now) >= 10 ? [Math.round(now * 1.1), Math.round(now * 0.9)] : [Math.round(now) + 1];
+      const target = (Number.isNaN(min) || Number.isNaN(max) ? near : [24, 36, 18, 12, 48, 60, 90, 120, 240, 1200, ...near]).find(fits);
+      return target === undefined ? [] : [{ at, label, kind: "number", type: String(target), shown }];
+    });
+  });
+
+test("fields leave alone what is typed", async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.addInitScript(naming);
+  await page.setViewportSize(sizes.desktop);
+  const found: string[] = [];
+  const read = (text: string) => Number.parseFloat(text.replace(/[\s\u00a0\u202f]/g, "").replace(",", ".").replace("−", "-"));
+  for (const route of pages) {
+    await page.goto(route);
+    await settle(page, 600);
+    const list = (await fields(page)).slice(0, 30);
+    for (const field of list) {
+      const input = page.locator("input").nth(field.at);
+      try {
+        await input.focus({ timeout: 1500 });
+        await page.keyboard.press("ControlOrMeta+a");
+        await page.keyboard.type(field.type, { delay: 25 });
+        await page.waitForTimeout(60);
+        const same = (text: string) => (field.kind === "colour" ? text.trim().toLowerCase() === field.type : read(text) === Number(field.type));
+        const typed = await input.inputValue({ timeout: 1500 });
+        await input.blur({ timeout: 1500 });
+        await page.waitForTimeout(60);
+        const left = await input.inputValue({ timeout: 1500 });
+        if (!same(typed)) found.push(`${nameOf(route)}: “${field.label}” (${field.shown}): typed ${field.type}, shows ${typed || "nothing"}`);
+        else if (!same(left)) found.push(`${nameOf(route)}: “${field.label}” (${field.shown}): typed ${field.type}, shows ${left || "nothing"} after leaving it`);
+      } catch {
+        // The field went away because of an earlier one. The next page starts fresh.
+      }
+    }
+  }
+  report("care-fields", found);
+});
+
+// What a first visit costs, compressed as the real server does it.
+test("weighs little", () => {
+  const sizeOf = (address: string): number => {
+    const file = resolveFile("out", address);
+    return file ? gzipSync(readFileSync(file)).length : 0;
+  };
+  const kb = (bytes: number) => Math.round(bytes / 1024);
+  const all = pages.map((route) => {
+    // Browsers of today skip the scripts marked "nomodule".
+    const html = readFileSync(path.join("out", route, "index.html"), "utf8").replace(/<script[^>]*\snomodule\b[^>]*>/gi, "");
+    const of = (pattern: RegExp) => new Set([...html.matchAll(pattern)].map(([, address]) => (address as string).split("?")[0] as string));
+    const scripts = kb([...of(/<script[^>]+src="(\/[^"]+\.js[^"]*)"/g)].reduce((sum, one) => sum + sizeOf(one), 0));
+    const styles = kb([...of(/<link[^>]+href="(\/[^"]+\.css[^"]*)"/g)].reduce((sum, one) => sum + sizeOf(one), 0));
+    const fonts = kb([...of(/<link[^>]+href="(\/[^"]+\.woff2[^"]*)"/g)].reduce((sum, one) => sum + sizeOf(one), 0));
+    return { route, page: kb(gzipSync(html).length), scripts, styles, fonts, all: kb(gzipSync(html).length) + scripts + styles + fonts };
+  });
+  report("care-weight", all.sort((a, b) => b.all - a.all));
+});

@@ -44,5 +44,7 @@ export const collectForBatch = (): Promise<File[] | null> => collect<File[]>(bat
 export const soundFiles = ".wav,.mp3,.m4a,.aac,.ogg,.oga,.opus,.flac,.webm,.mp4,audio/*";
 
 const treatment = "incoming-treatment";
-export const leaveTreatment = (sound: Sound): Promise<boolean> => leave(treatment, sound);
-export const collectTreatment = (): Promise<Sound | null> => collect<Sound>(treatment);
+/** Settings from the editor, and how many channels the recording has that they were made for. */
+export type Handed = { sound: Sound; channels: number };
+export const leaveTreatment = (handed: Handed): Promise<boolean> => leave(treatment, handed);
+export const collectTreatment = (): Promise<Handed | null> => collect<Handed>(treatment);

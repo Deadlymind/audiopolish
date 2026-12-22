@@ -1,8 +1,10 @@
 "use client";
 // Short messages at the bottom of the screen, for every app the same.
 import { X } from "lucide-react";
-import { type ReactNode, useSyncExternalStore } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { t } from "../i18n";
+import { onEdit } from "./edits";
 import { useKitText } from "./i18n";
 
 export type ToastOptions = {
@@ -16,10 +18,14 @@ export type ToastOptions = {
   more?: ReactNode;
 };
 type Tone = "plain" | "good" | "bad";
-type Item = ToastOptions & { id: string; text: ReactNode; tone: Tone };
+/** `about` is true once it is clear that the message is about a change of the work. */
+type Item = ToastOptions & { id: string; text: ReactNode; tone: Tone; at: number; about: boolean };
 
 let items: readonly Item[] = [];
 let count = 0;
+/** When the visitor last did something, and when the work last changed. */
+let touched = 0;
+let changed = -1;
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
 const listeners = new Set<() => void>();
 const publish = (next: readonly Item[]) => {
@@ -46,11 +52,27 @@ function plan(item: Item): void {
 
 function show(tone: Tone, text: ReactNode, options: ToastOptions = {}): string {
   count += 1;
-  const item: Item = { ...options, id: options.id ?? `toast-${count}`, text, tone };
+  const item: Item = { ...options, id: options.id ?? `toast-${count}`, text, tone, at: performance.now(), about: changed >= touched };
   const at = items.findIndex((one) => one.id === item.id);
   publish(at < 0 ? [...items, item].slice(-3) : items.map((one, index) => (index === at ? item : one)));
   plan(item);
   return item.id;
+}
+
+const undoes = ({ action }: Item): boolean => action?.label === "Undo" || action?.label === t("Undo");
+
+/**
+ * "Undo" in a message means the change the message is about. After the next change it would take
+ * back something else, so the message goes. Undo for things outside the work, such as a deleted
+ * preset, stays: no change of the work came with its message.
+ */
+function workChanged(): void {
+  changed = performance.now();
+  for (const item of items) {
+    if (!undoes(item)) continue;
+    if (touched <= item.at) item.about = true;
+    else if (item.about) dismiss(item.id);
+  }
 }
 
 /** Show a message. `toast.success` and `toast.error` say how it went. */
@@ -73,6 +95,15 @@ const none: readonly Item[] = [];
 /** Fixed texts of the app may come in English: they are looked up here. */
 const said = (text: ReactNode): ReactNode => (typeof text === "string" ? t(text) : text);
 
+/** On a phone a longer button goes below the text, so that the text keeps its room. */
+const isWide = ({ action }: Item): boolean => {
+  const label = action && said(action.label);
+  return Boolean(action) && (typeof label !== "string" || label.length > 9);
+};
+
+/** The window in front, if one is open. What lies outside it is covered and cannot be clicked. */
+const inFront = (): HTMLElement | null => document.activeElement?.closest<HTMLElement>("dialog:modal") ?? [...document.querySelectorAll<HTMLElement>("dialog:modal")].at(-1) ?? null;
+
 export function Toasts() {
   const k = useKitText();
   const list = useSyncExternalStore(
@@ -80,13 +111,46 @@ export function Toasts() {
     () => items,
     () => none,
   );
-  return (
-    <section data-kit="" data-user-content="" className="k-toasts" aria-label={k("Messages")}>
+  const [front, setFront] = useState<HTMLElement | null>(null);
+  const box = useRef<HTMLElement>(null);
+  const shown = list.length > 0;
+
+  useEffect(() => {
+    const touch = () => {
+      touched = performance.now();
+    };
+    const kinds = ["pointerdown", "keydown", "drop", "paste"] as const;
+    for (const kind of kinds) window.addEventListener(kind, touch, { capture: true, passive: true });
+    const off = onEdit(workChanged);
+    return () => {
+      for (const kind of kinds) window.removeEventListener(kind, touch, { capture: true });
+      off();
+    };
+  }, []);
+
+  // Messages move into the window that is open, also when it opens or closes meanwhile.
+  useLayoutEffect(() => {
+    if (!shown) return;
+    const look = () => setFront(inFront());
+    look();
+    const observer = new MutationObserver(look);
+    observer.observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ["open"] });
+    return () => observer.disconnect();
+  }, [shown]);
+  // As a popover they stand above everything, whatever the window clips or moves.
+  useLayoutEffect(() => {
+    const element = box.current;
+    if (front && element && "showPopover" in element && !element.matches(":popover-open")) element.showPopover();
+  }, [front]);
+
+  const messages = (
+    <section ref={box} data-kit="" data-user-content="" className="k-toasts" aria-label={k("Messages")} popover={front ? "manual" : undefined}>
       {list.map((item) => (
         <div
           key={item.id}
           className="k-toast"
           data-tone={item.tone}
+          data-wide={isWide(item) || undefined}
           role={item.tone === "bad" ? "alert" : "status"}
           onPointerEnter={() => clearTimeout(timers.get(item.id))}
           onPointerLeave={() => plan(item)}
@@ -102,7 +166,8 @@ export function Toasts() {
               className="k-toast-action"
               onClick={() => {
                 item.action?.onClick();
-                dismiss(item.id);
+                // The action may have put a new message in this place.
+                if (items.includes(item)) dismiss(item.id);
               }}
             >
               {said(item.action.label)}
@@ -115,4 +180,5 @@ export function Toasts() {
       ))}
     </section>
   );
+  return front ? createPortal(messages, front) : messages;
 }

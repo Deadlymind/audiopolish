@@ -2,10 +2,11 @@
 // The same engine computes it, once, while the site is built.
 import { deflateSync } from "node:zlib";
 import { crcZip } from "@/audio/bytes";
+import { clamp } from "@/audio/pcm";
 import { polished, wholeOf } from "@/audio/settings";
 import { finish } from "@/engine/steps";
 import { Studio } from "@/engine/studio";
-import { palette } from "@/rack/paint";
+import { liftFor, palette } from "@/rack/paint";
 import { columnsOf, look, type View, viewOf } from "./views";
 
 export type First = Pick<View, "loudness" | "noise"> & { /** Outline of the wave, 360 wide and 100 high. */ wave: string };
@@ -19,7 +20,8 @@ function recorded(): { view: View; wave: string } {
   const weighed = finish(studio.weigh({ sound, edit: wholeOf(opened.seconds) }));
   const view = viewOf(0, sound, weighed, finish(studio.picture({ sound, look })), opened.rate, look);
   const columns = columnsOf(opened, opened.rate, look.from, look.to, 360);
-  const edge = (side: 0 | 1) => Array.from({ length: 360 }, (_, column) => `${column + 0.5} ${(50 - columns[column * 2 + side] * 50).toFixed(1)}`);
+  const height = 50 * liftFor(view.peak);
+  const edge = (side: 0 | 1) => Array.from({ length: 360 }, (_, column) => `${column + 0.5} ${clamp(50 - columns[column * 2 + side] * height, 0, 100).toFixed(1)}`);
   known = { view, wave: `M${edge(1).join("L")}L${edge(0).reverse().join("L")}Z` };
   return known;
 }

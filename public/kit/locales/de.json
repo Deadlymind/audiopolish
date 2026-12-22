@@ -127,11 +127,15 @@
   "Split a group’s expenses and see who owes whom.": "Gruppenausgaben aufteilen und sehen, wer wem etwas schuldet.",
   "Discover the patterns in a WhatsApp chat export.": "Muster in einem exportierten WhatsApp-Chat entdecken.",
   "Look back at the chat": "Auf den Chat zurückblicken",
-  "See where your time goes with a calendar breakdown.": "Mit einer Kalenderauswertung sehen, wohin deine Zeit geht.",
+  "See how much time meetings take and what they leave in one piece.": "Sieh, wie viel Zeit Besprechungen brauchen und wie viel am Stück übrig bleibt.",
   "See where the time went": "Sehen, wohin die Zeit ging",
   "Copied": "Kopiert",
   "The browser did not allow copying.": "Der Browser hat das Kopieren nicht erlaubt.",
   "Click the page once and try again.": "Klicke einmal auf die Seite und versuche es noch einmal.",
   "Goes well with {app}": "Passt gut zu {app}",
-  "Apps": "Apps"
+  "Apps": "Apps",
+  "You also changed this in another tab. Here is the newer version.": "Du hast das auch in einem anderen Tab geändert. Das hier ist die neuere Fassung.",
+  "Show the other one": "Die andere zeigen",
+  "This is the version from the other tab.": "Das ist die Fassung aus dem anderen Tab.",
+  "Switch back": "Zurückwechseln"
 }

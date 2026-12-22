@@ -9,12 +9,13 @@ import { type Look, rowOf } from "@/audio/picture";
 import { useNewest } from "@/engine/newest";
 import { t } from "@/i18n";
 import { useFrames, useSize } from "@/rack/frames";
-import { clock, inHertz, inSeconds } from "@/rack/numbers";
-import { paintSpectrum, palette, ready } from "@/rack/paint";
+import { clock, inDecibels, inHertz, inSeconds } from "@/rack/numbers";
+import { liftFor, paintSpectrum, palette, ready } from "@/rack/paint";
 import { useLocale } from "@/use-locale";
 import { useBench } from "./bench";
-import { type Columns, columnsFrom, columnsOfPairs, drawClicks, drawRuler, drawWave, gainsFor, gapsBetween, type Plot, rulerHeight } from "./draw";
+import { type Columns, columnsFrom, columnsOfPairs, drawClicks, drawLevels, drawRuler, drawWave, gainsFor, gapsBetween, levelLines, type Plot, rulerHeight } from "./draw";
 import { Handle } from "./Handle";
+import { nothingRemoved, removes } from "./Transport";
 
 const lowest = 40;
 const highest = 16_000;
@@ -81,6 +82,11 @@ export function Screen() {
     return { image, look };
   }, [painted, id, mode, weighed]);
 
+  // The louder of the two fills the window. Lines and numbers at the edge say how loud that is.
+  const lift = liftFor(opened?.facts.peak, weighed?.after.peak);
+  const ceiling = sound.limiter.on ? sound.limiter.ceiling : null;
+  const lines = useMemo(() => (height > 0 && mode === "wave" ? levelLines(height, lift, ceiling) : []), [height, mode, lift, ceiling]);
+
   // One drawing for everything that is not moved by hand.
   // biome-ignore lint/correctness/useExhaustiveDependencies: `fits` only compares what is listed
   useEffect(() => {
@@ -100,20 +106,21 @@ export function Screen() {
       }
       draw();
     } else {
+      drawLevels(context, plot, lines);
       draw();
       const sharp = exact && fits(exact.input) ? exact.output : null;
       const before: Columns = sharp ? columnsOfPairs(sharp.before) : columnsFrom(opened, opened.rate, plot, count);
-      if (plain) drawWave(context, plot, count, before, "#9fb0c3");
+      if (plain) drawWave(context, plot, count, before, "#9fb0c3", lift);
       else {
-        drawWave(context, plot, count, before, "#4c6078");
+        drawWave(context, plot, count, before, "#4c6078", lift);
         if (shape && weighed) {
           const after: Columns = sharp ? columnsOfPairs(sharp.after) : columnsFrom(shape, opened.rate, plot, count);
-          drawWave(context, plot, count, after, "#ff8a3d", gainsFor(plot, count, parts, seconds, edit, weighed.after.gain), sound.limiter.on ? toGain(sound.limiter.ceiling) : 1);
+          drawWave(context, plot, count, after, "#ff8a3d", lift, gainsFor(plot, count, parts, seconds, edit, weighed.after.gain), sound.limiter.on ? toGain(sound.limiter.ceiling) : 1);
         }
       }
     }
     if (weighed && !plain) drawClicks(context, plot, weighed.clicks);
-  }, [width, height, count, view, x, opened, mode, picture, exact, plain, shape, weighed, parts, seconds, edit, sound.limiter]);
+  }, [width, height, count, view, x, opened, mode, picture, exact, plain, shape, weighed, parts, seconds, edit, sound.limiter, lift, lines]);
 
   // The needle runs without React. While something plays, the view turns the page.
   const [heard, setHeard] = useState(0);
@@ -234,6 +241,12 @@ export function Screen() {
             {inHertz(frequency)}
           </span>
         ))}
+      {lines.map((line) => (
+        <span key={line.ceiling ? "ceiling" : line.level} className={line.ceiling ? "pitch ceiling" : "pitch"} data-user-content="" style={{ top: line.y }}>
+          {line.ceiling ? t("Ceiling") : inDecibels(line.level)}
+        </span>
+      ))}
+      {mode === "spectrum" && monitor === "removed" && !removes(sound) && <p className="empty">{nothingRemoved()}</p>}
       {opened && width > 0 && (
         <>
           <div className="veil" style={stretch(0, start)} />

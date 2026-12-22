@@ -2,12 +2,13 @@
 import { FolderOpen } from "lucide-react";
 import { useCallback } from "react";
 import { meterStep } from "@/audio/grains";
+import { targetOf } from "@/audio/settings";
 import { leaveForEditor } from "@/engine/incoming";
 import { t } from "@/i18n";
 import { toast, useCommands } from "@/kit";
 import { Switch } from "@/rack/Controls";
 import { Ears } from "@/rack/Ears";
-import { Knob } from "@/rack/Knob";
+import { Dial } from "@/rack/Knob";
 import { Needle } from "@/rack/Needle";
 import { inLufs } from "@/rack/numbers";
 import { useLocale } from "@/use-locale";
@@ -38,7 +39,7 @@ export function Hero({ pick }: { pick: () => void }) {
     { id: "play", title: playing.state === "stopped" ? t("Play the sample") : t("Pause"), group: t("Listen"), keys: "space", run: () => player.toggle(), when: Boolean(opened) },
     { id: "bypass", title: t("Bypass effects"), group: t("Listen"), run: () => listen(original ? "result" : "original"), when: Boolean(opened) },
   ]);
-  const amount = sound.amount;
+  const { amount, level } = sound;
   return (
     <section className="hero">
       <div className="plate eared unit">
@@ -53,14 +54,11 @@ export function Hero({ pick }: { pick: () => void }) {
           <OpenButton pick={pick} />
         </div>
         <div className="needles">
-          <Needle label={t("Loudness")} text={inLufs(loudness)} unit="LUFS" low={-42} high={-4} marks={[-40, -30, -20, -10]} goal={-16} value={loudness} live={moving ? live : null} />
+          <Needle label={t("Loudness")} text={inLufs(loudness)} unit="LUFS" low={-42} high={-4} marks={[-40, -30, -20, -10]} goal={level.own ? level.target : targetOf("voice", true)} value={loudness} live={moving ? live : null} />
           <Needle label={t("Noise")} text={inLufs(noise)} unit="LUFS" low={-82} high={-22} marks={[-80, -60, -40]} value={noise} />
         </div>
         <div className="polish">
-          <Knob value={amount} set={turn} label={t("Polish")} text={t("{value} percent", { value: amount })} />
-          <p className="engraved" aria-hidden="true">
-            {t("Polish")}
-          </p>
+          <Dial value={amount} set={turn} />
         </div>
       </div>
       <div className="lead">

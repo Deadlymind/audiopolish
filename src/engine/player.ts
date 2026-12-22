@@ -6,6 +6,7 @@ import type { Stretch } from "@/audio/pcm";
 import type { Edit, Sound } from "@/audio/settings";
 import type { Engine } from "./engine";
 import type { Chunk, Monitor } from "./orders";
+import { passageFrom } from "./passage";
 
 /** What is played: the settings, and what follows from the edit. */
 export type Programme = { sound: Sound; edit: Edit; parts: readonly Stretch[]; seconds: number };
@@ -25,7 +26,17 @@ const piece = 0.25;
 const overlap = 0.03;
 
 type Piece = { time: number; at: number; length: number };
-type Run = { volume: GainNode; nodes: Set<AudioBufferSourceNode>; pieces: Piece[]; next: number; first: number; ended: boolean };
+type Run = {
+  /** What it plays, and the marked part if it keeps to that. */
+  programme: Programme;
+  range: Stretch | null;
+  volume: GainNode;
+  nodes: Set<AudioBufferSourceNode>;
+  pieces: Piece[];
+  next: number;
+  first: number;
+  ended: boolean;
+};
 
 export class Player {
   private readonly engine: Engine;
@@ -67,7 +78,7 @@ export class Player {
     let current = run.pieces[0];
     for (const one of run.pieces) if (one.time <= now) current = one;
     if (!current) return this.playing.position;
-    return Math.min(current.at + Math.max(0, Math.min(current.length, now - current.time)), this.programme?.seconds ?? 0);
+    return Math.min(current.at + Math.max(0, Math.min(current.length, now - current.time)), run.programme.seconds);
   }
 
   /** A new recording: stops, and forgets the old one. */
@@ -87,12 +98,9 @@ export class Player {
     const old = this.programme;
     this.programme = programme;
     if (!old) return;
-    const moved = old.parts !== programme.parts || old.edit.reverse !== programme.edit.reverse;
-    if (this.playing.state === "stopped") {
-      if (moved) this.set({ position: Math.min(this.move(old, this.playing.position), programme.seconds) });
-      return;
-    }
-    this.restart(moved ? old : programme);
+    if (this.playing.state !== "stopped") return this.restart();
+    const position = Math.min(this.move(old, this.playing.position), programme.seconds);
+    if (position !== this.playing.position) this.set({ position });
   }
 
   /** From the next start on only this part is played. null plays to the end. */
@@ -100,9 +108,10 @@ export class Player {
     this.range = range;
   }
 
+  /** The same place of the recording, as a second of the result as it is now. */
   private move(old: Programme, position: number): number {
     const { programme } = this;
-    if (!programme) return position;
+    if (!programme || (old.parts === programme.parts && old.edit.reverse === programme.edit.reverse)) return position;
     return toResult(programme.parts, toRecording(old.parts, position, old.edit.reverse), programme.edit.reverse);
   }
 
@@ -153,7 +162,7 @@ export class Player {
   /** What is heard. The place in the recording stays the same. */
   listen(change: Partial<Pick<Playing, "monitor" | "loop" | "matched">>): void {
     this.set(change);
-    if (this.playing.state !== "stopped" && this.programme) this.restart(this.programme);
+    if (this.playing.state !== "stopped") this.restart();
   }
 
   close(): void {
@@ -164,21 +173,21 @@ export class Player {
   }
 
   /** Starts a new run at the place that will be heard in a moment. Many changes in a row become one. */
-  private restart(old: Programme): void {
+  private restart(): void {
     if (this.pending) {
       this.again = true;
       return;
     }
-    const lead = this.playing.state === "playing" ? 0.1 : 0;
-    const position = this.position() + lead;
-    const { loop } = this.playing;
-    const length = old.seconds;
-    const wrapped = position < length ? position : loop ? (this.range?.from ?? 0) : length;
-    this.begin(old === this.programme ? wrapped : this.move(old, wrapped), lead);
+    const { run } = this;
+    if (!run) return this.begin(this.playing.position, 0);
+    const lead = 0.1;
+    // Where the old run would be by then: a loop may have started over in the meantime.
+    const { from } = passageFrom(this.position() + lead, run.programme.seconds, run.range, this.playing.loop, true);
+    this.begin(this.move(run.programme, from), lead, run.range !== null);
   }
 
-  /** Asks for a run from a position, to be heard after a lead time. */
-  private begin(from: number, lead: number): void {
+  /** Asks for a run from a position, to be heard after a lead time. `inside` when it goes on with the marked part. */
+  private begin(position: number, lead: number, inside = false): void {
     const { programme, context } = this;
     if (!programme || !context) return;
     this.turn += 1;
@@ -186,17 +195,17 @@ export class Player {
     const { monitor, loop, matched } = this.playing;
     const { sound, edit } = programme;
     const start = context.currentTime + lead;
-    // A part that lies behind the needle has no end to stop at.
-    const range = this.range && from < this.range.to - 0.01 ? this.range : null;
+    const { from, to, back } = passageFrom(position, programme.seconds, this.range, loop, inside);
+    const range = to === null ? null : this.range;
     this.pending = true;
-    this.engine.ask("play", { turn, sound, edit, monitor, from, to: range?.to ?? null, back: range?.from ?? 0, loop, matched }, { lane: "play", urgent: 10 }).then(
+    this.engine.ask("play", { turn, sound, edit, monitor, from, to, back, loop, matched }, { lane: "play", urgent: 10 }).then(
       (chunk) => {
         if (turn !== this.turn || !chunk || this.playing.state === "stopped") return;
         this.pending = false;
         const volume = context.createGain();
         volume.connect(context.destination);
         const old = this.run;
-        const run: Run = { volume, nodes: new Set(), pieces: [], next: lead > 0 ? start : context.currentTime + 0.02, first: 0, ended: false };
+        const run: Run = { programme, range, volume, nodes: new Set(), pieces: [], next: lead > 0 ? start : context.currentTime + 0.02, first: 0, ended: false };
         this.run = run;
         this.place(run, chunk);
         if (old) this.fade(old, run.first || context.currentTime);
@@ -206,7 +215,7 @@ export class Player {
         this.feed();
         if (this.again) {
           this.again = false;
-          if (this.programme) this.restart(this.programme);
+          this.restart();
         }
       },
       () => {

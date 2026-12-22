@@ -127,11 +127,15 @@
   "Split a group’s expenses and see who owes whom.": "ग्रुप का खर्च बाँटें और देखें किसे किसको देना है।",
   "Discover the patterns in a WhatsApp chat export.": "WhatsApp चैट एक्सपोर्ट में छिपे पैटर्न खोजें।",
   "Look back at the chat": "चैट पर एक नज़र डालें",
-  "See where your time goes with a calendar breakdown.": "कैलेंडर के ब्योरे से देखें कि आपका समय कहाँ जाता है।",
+  "See how much time meetings take and what they leave in one piece.": "देखें कि मीटिंग कितना समय लेती हैं और कितना लगातार समय बचता है।",
   "See where the time went": "देखें समय कहाँ गया",
   "Copied": "कॉपी हो गया",
   "The browser did not allow copying.": "ब्राउज़र ने कॉपी करने की अनुमति नहीं दी।",
   "Click the page once and try again.": "पेज पर एक बार क्लिक करें और फिर कोशिश करें।",
   "Goes well with {app}": "{app} के साथ उपयोगी",
-  "Apps": "ऐप"
+  "Apps": "ऐप",
+  "You also changed this in another tab. Here is the newer version.": "आपने इसे दूसरे टैब में भी बदला था। यह ज़्यादा नया संस्करण है।",
+  "Show the other one": "दूसरा दिखाएँ",
+  "This is the version from the other tab.": "यह दूसरे टैब वाला संस्करण है।",
+  "Switch back": "वापस जाएँ"
 }

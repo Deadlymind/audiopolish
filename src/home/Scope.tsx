@@ -8,7 +8,7 @@ import { sampleSeconds, sampleWords } from "@/audio/voice";
 import { t } from "@/i18n";
 import { useFrames, useSize } from "@/rack/frames";
 import { clock, inDecibels, inHertz } from "@/rack/numbers";
-import { drawWave, paintSpectrum, palette, ready } from "@/rack/paint";
+import { drawWave, liftFor, paintSpectrum, palette, ready } from "@/rack/paint";
 import { useLocale } from "@/use-locale";
 import { useDemo } from "./demo";
 import { faults, levelOf, look, waveShare } from "./views";
@@ -57,7 +57,7 @@ export function Scope() {
       const at = Math.min(look.width - 1, Math.floor((column / width) * look.width));
       return [values[at * 2], values[at * 2 + 1]] as const;
     };
-    const where = { top: wordsHeight, height: wave - wordsHeight - 6 };
+    const where = { top: wordsHeight, height: wave - wordsHeight - 6, lift: liftFor(before?.peak, view.peak) };
     if (before && !original) drawWave(context, width, columns(before.wave), { ...where, colour: "#4c6078" });
     drawWave(context, width, columns(view.wave), { ...where, colour: original ? "#9fb0c3" : "#ff8a3d" });
     const picture = document.createElement("canvas");

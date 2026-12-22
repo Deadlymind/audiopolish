@@ -31,7 +31,11 @@ export function Sheet({ panel, label, className, children }: { panel: Panel; lab
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const element = dialog.current;
-    if (shown && !element?.open) element?.showModal();
+    if (shown && !element?.open) {
+      const page = document.documentElement;
+      page.toggleAttribute("data-k-scrolls", window.innerWidth > page.clientWidth);
+      element?.showModal();
+    }
     if (!shown && element?.open) element.close();
   }, [shown]);
   return (

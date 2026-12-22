@@ -46,6 +46,21 @@ describe("clicks", () => {
     for (let at = 20_000; at < 20_900; at += 1) sound[at] += 0.4 * random();
     expect(findClicks(sound, rate, 50)).toEqual([]);
   });
+  it("finds a click on the border between two parts once, whichever part is searched first", () => {
+    // Three samples, as in a recording where one of them sat exactly at 0:08.
+    const border = 20_000;
+    for (const shift of [-3, -2, -1, 0, 1, 2]) {
+      const sound = voice();
+      [0.35, -0.28, 0.12].forEach((value, at) => {
+        sound[border + shift + at] += value;
+      });
+      const whole = findClicks(sound, rate, 60);
+      const parts = [findClicks(sound, rate, 60, 0, 0, border), findClicks(sound, rate, 60, 0, border, sound.length)];
+      expect(whole).toHaveLength(1);
+      expect(parts.flat()).toEqual(whole);
+      expect(parts[whole[0].from < border ? 0 : 1]).toHaveLength(1);
+    }
+  });
   it("can be switched off, and copes with very short sound", () => {
     const sound = voice();
     sound[500] = 1;

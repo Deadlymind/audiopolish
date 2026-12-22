@@ -3,7 +3,7 @@
 // to draw it, to find pauses, and to say within a moment how loud the result of
 // any gain, limiter, fade and cut will be, without rendering it.
 import { FilterBank, highPass, lowPass } from "./filters";
-import { highestIn, integrated, kWeighting, loudnessRange, overshoot, peakAround, taps, toLufs } from "./loudness";
+import { fromLufs, highestIn, integrated, kWeighting, loudnessRange, overshoot, peakAround, taps, toLufs } from "./loudness";
 import { type Levels, lengthOfParts, levelStep } from "./edits";
 import { clamp, percentile, type Samples, type Stretch, toDecibels, toGain } from "./pcm";
 import type { Sound } from "./settings";
@@ -36,6 +36,8 @@ export class GrainMeter {
   private scratch: Samples[] = [];
   private at = 0;
   private loudest = 0;
+  /** Energy of the voices in the left channel, in the right one, and in their mean. */
+  private readonly sides = [0, 0, 0];
 
   constructor(rate: number, channels: number, length: number, withBand = false) {
     const count = Math.ceil(length / grain);
@@ -86,9 +88,25 @@ export class GrainMeter {
       this.history[channel].set(scratch.subarray(count, total));
     });
     this.energy(block, count, this.weighting, power);
-    if (this.voices) this.energy(block, count, this.voices, band);
+    if (this.voices) {
+      this.energy(block, count, this.voices, band);
+      const [left, right] = this.scratch;
+      const { sides } = this;
+      for (let index = 0; right && index < count; index += 1) {
+        sides[0] += left[index] ** 2;
+        sides[1] += right[index] ** 2;
+        sides[2] += ((left[index] + right[index]) / 2) ** 2;
+      }
+    }
     this.at += count;
     this.grains.length = Math.min(this.at, last);
+  }
+
+  /** The louder of two channels that nearly cancel each other out in one, or null when they go well together. */
+  get lone(): 0 | 1 | null {
+    const [left, right, mean] = this.sides;
+    const louder = Math.max(left, right);
+    return louder > 0 && mean < louder / 10 ? (left >= right ? 0 : 1) : null;
   }
 
   /** Filters a copy of the block and adds its energy to a list. */
@@ -183,8 +201,9 @@ function limiting({ rate, peak }: Line, factor: number, ceiling: number | null):
     ahead = Math.min(value > top ? top / value : 1, ahead + slope);
     turned[index] = ahead;
   }
-  // A peak sits somewhere in its grain, so on average half of the grain is already on the way back.
-  const half = Math.exp(-grain / 2 / (rate * 0.09));
+  // A peak sits somewhere in its grain, so on average half of the grain is already on the way back. That way is a
+  // little quicker here than in the limiter, because a whole grain is turned down where a few samples would do.
+  const half = Math.exp(-grain / 2 / (rate * 0.085));
   let level = 1;
   for (let index = 0; index < count; index += 1) {
     const back = 1 - (1 - level) * half;
@@ -277,6 +296,26 @@ export function noiseIn({ rate, power, length }: Grains, { from, to }: Stretch):
     means.push(sum / ((end - start) * grain));
   }
   return means.length ? Math.max(-120, toLufs(percentile(means, 0.5))) : -120;
+}
+
+/**
+ * What the recording may be like without its noise: what its quiet stretch holds is taken off everywhere.
+ * Good enough for a first guess at the loudness, until the treated recording is measured.
+ */
+export function withoutNoise(grains: Grains, quiet: Stretch | null, share: number, scale: number): Grains {
+  const { rate } = grains;
+  const highest = quiet ? share * percentile(grains.peak.subarray(Math.floor((quiet.from * rate) / grain), Math.ceil((quiet.to * rate) / grain)), 0.95) : 0;
+  const noise = quiet ? fromLufs(noiseIn(grains, quiet)) * grain * share : 0;
+  const power = grains.power.map((value) => value * scale);
+  // Two swings of the mains at a time: a single grain is shorter than one.
+  const size = Math.max(1, Math.round((0.04 * rate) / grain));
+  for (let start = 0; noise > 0 && start < power.length; start += size) {
+    const some = power.subarray(start, start + size);
+    const sum = some.reduce((all, value) => all + value, 0);
+    const left = sum > 0 ? Math.max(0, 1 - (noise * scale * some.length) / sum) : 0;
+    for (let index = 0; index < some.length; index += 1) some[index] *= left;
+  }
+  return { ...grains, power, peak: grains.peak.map((value) => Math.max(0, value - highest)) };
 }
 
 export type Solved = Reading & {

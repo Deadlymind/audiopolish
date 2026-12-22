@@ -19,16 +19,17 @@ const descriptor = (tag: number, ...fields: readonly Field[]): Bytes => {
 };
 
 /** AAC frames always hold 1024 samples. */
-const perFrame = 1024;
+export const perFrame = 1024;
 
 /**
  * @param frames one AAC frame each, without ADTS headers
  * @param config the AudioSpecificConfig that the encoder reported
  * @param length samples of the sound; what the encoder added at the end is hidden
+ * @param skip samples before the sound that players leave out
  */
-export function mp4Aac(frames: readonly Uint8Array[], config: Uint8Array, rate: number, channels: number, length: number, bitrate: number): Bytes[] {
+export function mp4Aac(frames: readonly Uint8Array[], config: Uint8Array, rate: number, channels: number, length: number, bitrate: number, skip = 0): Bytes[] {
   const total = frames.length * perFrame;
-  const shown = Math.min(total, length);
+  const shown = Math.min(total - skip, length);
   const size = frames.reduce((sum, frame) => sum + frame.length, 0);
   const type = box("ftyp", ascii("M4A "), [0x200, 4], ascii("M4A mp42isom"));
   const entry = box(
@@ -50,7 +51,8 @@ export function mp4Aac(frames: readonly Uint8Array[], config: Uint8Array, rate: 
       box(
         "trak",
         full("tkhd", 7, [0, 4], [0, 4], [1, 4], [0, 4], [shown, 4], zeros(8), [0, 2], [1, 2], [0x100, 2], [0, 2], matrix, [0, 4], [0, 4]),
-        box("edts", full("elst", 0, [1, 4], [shown, 4], [0, 4], [0x10000, 4])),
+        // Which part of the track is played: how long it is, and where it begins.
+        box("edts", full("elst", 0, [1, 4], [shown, 4], [skip, 4], [0x10000, 4])),
         box(
           "mdia",
           full("mdhd", 0, [0, 4], [0, 4], [rate, 4], [total, 4], [0x55c4, 2], [0, 2]),

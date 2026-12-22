@@ -127,11 +127,15 @@
   "Split a group’s expenses and see who owes whom.": "Grup harcamalarını bölüşün, kimin kime borçlu olduğunu görün.",
   "Discover the patterns in a WhatsApp chat export.": "Dışa aktardığınız WhatsApp sohbetindeki mesajlaşma alışkanlıklarını keşfedin.",
   "Look back at the chat": "Sohbete geri dönüp bak",
-  "See where your time goes with a calendar breakdown.": "Takviminizi inceleyin, zamanınızı nereye ayırdığınızı görün.",
+  "See how much time meetings take and what they leave in one piece.": "Toplantıların ne kadar zaman aldığını ve geriye ne kadar kesintisiz zaman bıraktığını görün.",
   "See where the time went": "Zamanın nereye gittiğini gör",
   "Copied": "Kopyalandı",
   "The browser did not allow copying.": "Tarayıcı kopyalamaya izin vermedi.",
   "Click the page once and try again.": "Sayfaya bir kez tıklayıp yeniden deneyin.",
   "Goes well with {app}": "{app} ile iyi gider",
-  "Apps": "Uygulamalar"
+  "Apps": "Uygulamalar",
+  "You also changed this in another tab. Here is the newer version.": "Bunu başka bir sekmede de değiştirdiniz. Bu, daha yeni sürüm.",
+  "Show the other one": "Diğerini göster",
+  "This is the version from the other tab.": "Bu, diğer sekmedeki sürüm.",
+  "Switch back": "Geri dön"
 }

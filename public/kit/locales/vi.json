@@ -127,11 +127,15 @@
   "Split a group’s expenses and see who owes whom.": "Chia chi tiêu nhóm và xem ai nợ ai.",
   "Discover the patterns in a WhatsApp chat export.": "Khám phá thói quen trong bản xuất trò chuyện WhatsApp.",
   "Look back at the chat": "Nhìn lại cuộc trò chuyện",
-  "See where your time goes with a calendar breakdown.": "Xem thời gian của bạn đi đâu qua phân tích lịch.",
+  "See how much time meetings take and what they leave in one piece.": "Xem các cuộc họp chiếm bao nhiêu thời gian và để lại bao nhiêu thời gian liền mạch.",
   "See where the time went": "Xem thời gian đã đi đâu",
   "Copied": "Đã sao chép",
   "The browser did not allow copying.": "Trình duyệt không cho phép sao chép.",
   "Click the page once and try again.": "Nhấp vào trang một lần rồi thử lại.",
   "Goes well with {app}": "Dùng tốt cùng {app}",
-  "Apps": "Ứng dụng"
+  "Apps": "Ứng dụng",
+  "You also changed this in another tab. Here is the newer version.": "Bạn cũng đã thay đổi nội dung này trong một thẻ khác. Đây là phiên bản mới hơn.",
+  "Show the other one": "Xem phiên bản kia",
+  "This is the version from the other tab.": "Đây là phiên bản từ thẻ kia.",
+  "Switch back": "Quay lại"
 }

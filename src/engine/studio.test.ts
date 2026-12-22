@@ -1,7 +1,8 @@
 import { crc32 } from "node:zlib";
 import { describe, expect, it } from "vitest";
-import { type PCM, type Samples, silence, toGain } from "@/audio/pcm";
+import { type PCM, type Samples, silence, toDecibels, toGain } from "@/audio/pcm";
 import { defaultOutput, polished, type Sound, wholeOf } from "@/audio/settings";
+import { speak } from "@/audio/voice";
 import { readWavHeader, readWavSamples, WavWriter } from "@/audio/wav";
 import type { Monitor, Orders, Trouble } from "./orders";
 import { finish, type Steps } from "./steps";
@@ -57,6 +58,8 @@ function heard(order: Partial<Orders["play"]["order"]>, count = Number.POSITIVE_
   }
   return { samples, last: chunk.last };
 }
+const level = (samples: Samples) => 10 * Math.log10(samples.reduce((sum, value) => sum + value * value, 0) / samples.length + 1e-14);
+const highest = (samples: Samples) => toDecibels(samples.reduce((most, value) => Math.max(most, Math.abs(value)), 0));
 const furthest = (a: Samples, b: Samples) => a.reduce((worst, value, at) => Math.max(worst, Math.abs(value - b[at])), 0);
 
 describe("a written file", () => {
@@ -66,7 +69,9 @@ describe("a written file", () => {
   it("is as loud as the meters said before", () => {
     const { after } = finish(studio.weigh({ sound, edit: whole }));
     expect(after.reached).toBe(true);
-    expect(written.loudness).toBeCloseTo(-16, 1);
+    // One channel, which plays from both speakers: as loud as -16 LUFS in stereo.
+    expect(written.channels).toBe(1);
+    expect(written.loudness).toBeCloseTo(-19, 1);
     expect(Math.abs(written.loudness - after.loudness)).toBeLessThan(0.1);
     expect(written.peak).toBeLessThanOrEqual(-1);
     expect(written.clipped).toBe(0);
@@ -125,19 +130,111 @@ describe("playback", () => {
     const { after, before } = finish(studio.weigh({ sound, edit: whole }));
     expect(matched[at] / plain[at]).toBeCloseTo(toGain(after.loudness - before.loudness), 1);
   });
+  it("compares stereo and mono the way two speakers play them", () => {
+    const own = new Studio();
+    const both = makeStereo();
+    const { facts, seconds } = finish(own.open({ source: { pcm: both }, most }));
+    const voice = polished("voice", 80, facts);
+    const order = play({ sound: voice, edit: wholeOf(seconds), from: 1.2 });
+    const loud = (monitor: Monitor) => {
+      const { channels } = finish(own.play({ ...order, monitor, matched: true }));
+      // The energy that both speakers give off together.
+      return 10 * Math.log10([channels[0], channels[1] ?? channels[0]].reduce((sum, samples) => sum + 10 ** (level(samples) / 10), 0));
+    };
+    expect(finish(own.play(order)).channels).toHaveLength(1);
+    expect(Math.abs(loud("original") - loud("result"))).toBeLessThan(1);
+  });
   it("gives only the noise when asked for what is removed", () => {
     const removed = heard({ monitor: "removed" }).samples;
-    const level = (samples: Samples, from: number, to: number) => {
-      const part = samples.subarray(Math.round(from * rate), Math.round(to * rate));
-      return 10 * Math.log10(part.reduce((sum, value) => sum + value * value, 0) / part.length + 1e-12);
-    };
+    const between = (samples: Samples, from: number, to: number) => level(samples.subarray(Math.round(from * rate), Math.round(to * rate)));
     // Hum and hiss run through the pauses as well as the words.
-    expect(Math.abs(level(removed, 1.2, 1.5) - level(removed, 4.8, 5.6))).toBeLessThan(6);
-    expect(level(removed, 4.8, 5.6)).toBeGreaterThan(level(all, 4.8, 5.6) + 10);
+    expect(Math.abs(between(removed, 1.2, 1.5) - between(removed, 4.8, 5.6))).toBeLessThan(6);
+    expect(between(removed, 4.8, 5.6)).toBeGreaterThan(between(all, 4.8, 5.6) + 10);
+    // The click is in there too.
+    expect(highest(removed.subarray(Math.round(2.71 * rate), Math.round(2.73 * rate)))).toBeGreaterThan(-1.5);
+  });
+  it("comes to the right level when the result of a long recording has been measured", () => {
+    // Hum at -23 dBFS. The level used to stay 8 dB too low until playback was started anew.
+    const own = new Studio();
+    const voice = speak();
+    const long = Float32Array.from({ length: 3 * voice.length }, (_, at) => voice[at % voice.length] * 0.4 + 0.1 * Math.sin((2 * Math.PI * 50 * at) / rate) + 0.04 * Math.sin((2 * Math.PI * 100 * at) / rate) + 0.0005 * Math.sin(at * at));
+    const { facts, seconds } = finish(own.open({ source: { pcm: { rate, channels: [long] } }, most }));
+    expect(seconds).toBeGreaterThan(20);
+    expect(facts.hum).toBe(50);
+    const order = play({ sound: polished("voice", 80, facts), edit: wholeOf(seconds), from: 9.6 });
+    const next = (turn: number, length: number) => finish(own.more({ turn, seconds: length })).channels[0];
+    finish(own.play(order));
+    // The guess at the beginning is close already.
+    const guessed = next(1, 1);
+    finish(own.weigh({ sound: order.sound, edit: order.edit }));
+    next(1, 0.5);
+    const measured = next(1, 1);
+    finish(own.play({ ...order, turn: 2 }));
+    const right = [next(2, 1), next(2, 0.5), next(2, 1)];
+    expect(Math.abs(level(guessed) - level(right[0]))).toBeLessThan(2.5);
+    expect(Math.abs(level(measured) - level(right[2]))).toBeLessThan(0.05);
   });
   it("has nothing more to say about a run that is over", () => {
     finish(studio.play(play({ turn: 8 })));
     expect(finish(studio.more({ turn: 7, seconds: 1 }))).toEqual({ at: 0, channels: [], last: true });
+  });
+});
+
+/** The voice on both sides, with a little noise of its own on each. */
+const makeStereo = (side = 1): PCM => ({ rate, channels: [1, side].map((sign, channel) => speak().map((value, at) => sign * value + 0.0008 * Math.sin(at * at * (channel + 1)))) });
+
+describe("clicks", () => {
+  /** Clicks of three samples on the borders between the portions of two seconds in which they are searched. */
+  const borders = [2, 4, 6, 8];
+  const intact: PCM = { rate, channels: [speak().map((value, at) => value + 0.0005 * Math.sin(at * at))] };
+  const broken: PCM = { rate, channels: [intact.channels[0].slice()] };
+  for (const second of borders) [0.35, -0.28, 0.12].forEach((value, at) => {
+    broken.channels[0][second * rate + at] += value;
+  });
+  const own = new Studio();
+  const about = finish(own.open({ source: { pcm: broken }, most }));
+  const edit = wholeOf(about.seconds);
+  const { gate, level: loud, ...rest } = polished("voice", 80, about.facts);
+  const sound80: Sound = { ...rest, gate: { ...gate, on: false }, level: { ...loud, on: false } };
+  /** What comes out around a second. */
+  const around = (studio: Studio, sound: Sound, second: number) => samplesOf(finish(studio.write({ sound, edit, output: defaultOutput })).parts).channels[0].slice(second * rate - 40, second * rate + 40);
+
+  it("are repaired once, also where two portions meet", () => {
+    const { clicks } = finish(own.weigh({ sound: sound80, edit }));
+    expect(clicks.map((moment) => Math.round(moment))).toEqual(borders);
+    // They used to come out at full height, upside down. Now the wave is there that was there before.
+    const clean = new Studio();
+    finish(clean.open({ source: { pcm: intact }, most }));
+    for (const second of borders) expect(furthest(around(own, sound80, second), around(clean, sound80, second))).toBeLessThan(0.01);
+  });
+  it("stay when the noise module is off, and nobody says otherwise", () => {
+    const off: Sound = { ...sound80, noise: { ...sound80.noise, on: false } };
+    expect(finish(own.weigh({ sound: off, edit })).clicks).toEqual([]);
+    expect(highest(around(own, off, 8))).toBeGreaterThan(-12);
+  });
+  it("count once when they are in both channels", () => {
+    const both = new Studio();
+    const [left] = broken.channels;
+    const { facts, seconds } = finish(both.open({ source: { pcm: { rate, channels: [left.slice(), left.map((value) => value * 0.8)] } }, most }));
+    expect(finish(both.weigh({ sound: polished("voice", 80, facts), edit: wholeOf(seconds) })).clicks).toHaveLength(borders.length);
+  });
+});
+
+describe("two sides", () => {
+  it("that cancel each other out in one channel are not mixed: one of them is used", () => {
+    // The left side is the right one upside down. The file used to hold nothing but zeros.
+    const own = new Studio();
+    const { facts, seconds } = finish(own.open({ source: { pcm: makeStereo(-1) }, most }));
+    expect(facts).toMatchObject({ side: 0, channels: 2 });
+    const voice = polished("voice", 80, facts);
+    const { after } = finish(own.weigh({ sound: voice, edit: wholeOf(seconds) }));
+    expect(after).toMatchObject({ reached: true });
+    const written = finish(own.write({ sound: voice, edit: wholeOf(seconds), output: defaultOutput }));
+    expect(written.channels).toBe(1);
+    expect(written.loudness).toBeCloseTo(-19, 1);
+  });
+  it("that go together are mixed", () => {
+    expect(finish(new Studio().open({ source: { pcm: makeStereo() }, most })).facts.side).toBeNull();
   });
 });
 

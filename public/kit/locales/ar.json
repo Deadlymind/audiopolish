@@ -127,11 +127,15 @@
   "Split a group’s expenses and see who owes whom.": "اقسم مصاريف المجموعة واعرف من يدين لمن.",
   "Discover the patterns in a WhatsApp chat export.": "اكتشف أنماط التفاعل في محادثة صدّرتها من WhatsApp.",
   "Look back at the chat": "استعراض المحادثة من جديد",
-  "See where your time goes with a calendar breakdown.": "حلّل مواعيد تقويمك لتعرف كيف توزّع وقتك.",
+  "See how much time meetings take and what they leave in one piece.": "اعرف كم تستغرق الاجتماعات من وقتك وما تتركه لك من وقت متصل.",
   "See where the time went": "معرفة أين ذهب الوقت",
   "Copied": "تم النسخ",
   "The browser did not allow copying.": "لم يسمح المتصفح بالنسخ.",
   "Click the page once and try again.": "انقر على الصفحة مرة واحدة ثم أعد المحاولة.",
   "Goes well with {app}": "يتكامل مع {app}",
-  "Apps": "التطبيقات"
+  "Apps": "التطبيقات",
+  "You also changed this in another tab. Here is the newer version.": "لقد عدّلت هذا أيضًا في علامة تبويب أخرى. هذه هي النسخة الأحدث.",
+  "Show the other one": "إظهار النسخة الأخرى",
+  "This is the version from the other tab.": "هذه هي النسخة من علامة التبويب الأخرى.",
+  "Switch back": "العودة"
 }

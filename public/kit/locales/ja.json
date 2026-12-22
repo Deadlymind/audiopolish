@@ -127,11 +127,15 @@
   "Split a group’s expenses and see who owes whom.": "グループの出費を割り勘して、誰が誰に払うかを確認。",
   "Discover the patterns in a WhatsApp chat export.": "WhatsAppのトーク履歴から傾向を発見。",
   "Look back at the chat": "トークを振り返る",
-  "See where your time goes with a calendar breakdown.": "カレンダーの内訳から、時間の使い方を把握。",
+  "See how much time meetings take and what they leave in one piece.": "会議に使った時間と、まとまって残った時間が分かります。",
   "See where the time went": "時間の使い道を見る",
   "Copied": "コピーしました",
   "The browser did not allow copying.": "ブラウザーがコピーを許可しませんでした。",
   "Click the page once and try again.": "ページを一度クリックしてから、もう一度お試しください。",
   "Goes well with {app}": "{app}と相性の良いアプリ",
-  "Apps": "アプリ"
+  "Apps": "アプリ",
+  "You also changed this in another tab. Here is the newer version.": "別のタブでも変更されていました。こちらが新しいほうの版です。",
+  "Show the other one": "もう一方を表示",
+  "This is the version from the other tab.": "もう一方のタブの版です。",
+  "Switch back": "元に戻す"
 }

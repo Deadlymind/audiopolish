@@ -56,7 +56,7 @@ export type Handle = {
   nudge: (sound: Sound, steps: number) => Sound;
 };
 
-const steps = (value: number, step: number) => Math.round(value / step) * step;
+const steps = (value: number, step: number) => Number((Math.round(value / step) * step).toFixed(4));
 
 export function handlesOf(kind: GraphKind, sound: Sound, gain: number): Handle[] {
   if (kind === "cuts") {
@@ -81,7 +81,7 @@ export function handlesOf(kind: GraphKind, sound: Sound, gain: number): Handle[]
   if (kind === "level") {
     const { mode } = sound.level;
     const name = mode === "loudness" ? "target" : mode === "peak" ? "peak" : "gain";
-    const set = (now: Sound, value: number): Sound => ({ ...now, byHand: true, level: { ...now.level, on: true, [name]: steps(within(name, value), 0.1) } });
+    const set = (now: Sound, value: number): Sound => ({ ...now, byHand: true, level: { ...now.level, on: true, own: true, [name]: steps(within(name, value), 0.1) } });
     return [
       {
         id: "level",

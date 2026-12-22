@@ -1,7 +1,8 @@
 "use client";
-// The row of keys under the window: playback, what is heard, and how the sound is shown.
+// The keys under the window: playback, what is heard, and how the sound is shown.
 import { Pause, Play, Repeat, Square, ZoomIn, ZoomOut } from "lucide-react";
 import { useCallback, useEffect, useRef } from "react";
+import type { Sound } from "@/audio/settings";
 import { t } from "@/i18n";
 import { Choice, Switch } from "@/rack/Controls";
 import { useFrames } from "@/rack/frames";
@@ -20,8 +21,18 @@ export function PlayKey({ big }: { big?: boolean }) {
   );
 }
 
+function LoopKey({ big }: { big?: boolean }) {
+  const { live, player, playing } = useBench();
+  const { loop } = playing;
+  return (
+    <button type="button" className={big ? "key big stop" : "key square"} aria-label={t("Loop")} title={t("Loop")} aria-pressed={loop} disabled={!live} onClick={() => player.listen({ loop: !loop })}>
+      <Repeat size={20} aria-hidden="true" />
+    </button>
+  );
+}
+
 /** Runs without React, as often as the screen is drawn. */
-function Clock() {
+export function Clock() {
   const { player, playing, seconds } = useBench();
   const digits = useRef<HTMLSpanElement>(null);
   const show = useCallback(() => {
@@ -31,9 +42,9 @@ function Clock() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: a jump changes the clock while nothing plays
   useEffect(show, [show, playing.position, playing.state]);
   return (
-    <p className="clock glass" data-user-content="" data-ltr="" aria-hidden="true">
+    <span className="time" aria-hidden="true">
       <span ref={digits}>0:00.0</span> <small>/ {clock(seconds, 1)}</small>
-    </p>
+    </span>
   );
 }
 
@@ -62,11 +73,14 @@ function Looks() {
   );
 }
 
+/** Whether "What is removed" has anything to play: noise, hum or clicks. */
+export const removes = ({ noise, cuts }: Sound): boolean => (noise.on && (noise.reduction > 0 || noise.clicks > 0)) || (cuts.on && cuts.hum > 0);
+export const nothingRemoved = (): string => t("Nothing is removed yet. Switch the noise module on.");
+
 export function Transport() {
   useLocale();
-  const { live, player, playing, sound, weighed } = useBench();
-  const { monitor, loop, matched } = playing;
-  const nothing = !sound.noise.on && !(weighed?.clicks.length ?? 0);
+  const { live, player, playing, sound } = useBench();
+  const { monitor, matched } = playing;
   return (
     <div className="transport">
       <div className="keys">
@@ -74,13 +88,12 @@ export function Transport() {
         <button type="button" className="key big stop" aria-label={t("Stop")} title={t("Stop")} disabled={!live} onClick={() => player.stop()}>
           <Square size={19} aria-hidden="true" />
         </button>
-        <button type="button" className="key big stop" aria-label={t("Loop")} title={t("Loop")} aria-pressed={loop} disabled={!live} onClick={() => player.listen({ loop: !loop })}>
-          <Repeat size={20} aria-hidden="true" />
-        </button>
-        <Clock />
+        <LoopKey big />
+        <p className="clock glass" data-user-content="" data-ltr="">
+          <Clock />
+        </p>
       </div>
-      <Looks />
-      <div className="listening" data-monitor={monitor}>
+      <div className="listening">
         <Choice
           label={t("What you hear")}
           value={monitor}
@@ -91,14 +104,18 @@ export function Transport() {
             { value: "removed", name: t("What is removed") },
           ]}
         />
-        {monitor === "removed" && nothing ? (
-          <p className="hint">{t("Nothing is removed yet. Switch the noise module on.")}</p>
+        <LoopKey />
+      </div>
+      <div className="matching" data-monitor={monitor}>
+        {monitor === "removed" && !removes(sound) ? (
+          <p className="hint">{nothingRemoved()}</p>
         ) : (
           <Switch small on={matched} set={(on) => player.listen({ matched: on })}>
             <span>{t("Original as loud as the result")}</span>
           </Switch>
         )}
       </div>
+      <Looks />
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { t } from "@/i18n";
 import { Control } from "@/rack/Controls";
 import { useSize } from "@/rack/frames";
 import { digits } from "@/rack/numbers";
+import { liftFor } from "@/rack/paint";
 import { useLocale } from "@/use-locale";
 import { useDemo } from "./demo";
 import { PlaySample } from "./PlaySample";
@@ -34,6 +35,7 @@ export function Pauses() {
   const seconds = lengthOfParts(parts);
   const scale = width / sampleSeconds;
   const wave = now?.wave;
+  const tall = strip * 0.92 * liftFor(now?.peak);
   const bars = (from: number, to: number, shift: number, top: number) => {
     if (!wave) return "";
     const first = Math.ceil((from / sampleSeconds) * look.width);
@@ -41,7 +43,7 @@ export function Pauses() {
     let path = "";
     for (let column = first; column < last; column += 2) {
       const x = (column / look.width) * width + shift;
-      const reach = Math.max(1, Math.min(1, Math.max(wave[column * 2 + 1], -wave[column * 2])) * strip * 0.92);
+      const reach = Math.max(1, Math.min(strip * 0.92, Math.max(wave[column * 2 + 1], -wave[column * 2]) * tall));
       path += `M${x.toFixed(1)} ${(top + (strip - reach) / 2).toFixed(1)}v${reach.toFixed(1)}`;
     }
     return path;

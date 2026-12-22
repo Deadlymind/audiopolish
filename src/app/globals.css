@@ -21,7 +21,7 @@
   --orange-deep: #a93a02;
   --orange-light: #f2783a;
   --green: #2f8f4e;
-  --amber: #b97c00;
+  --amber: #6b4700;
   --red: #b3300f;
   --glass: #10171f;
   --glass-line: #2a3746;
@@ -32,6 +32,7 @@
   --face: #f0f3f7;
   --face-ink: #18202b;
   --steel: #b2bdcb;
+  --idle: #7d8b9e;
 
   --text: var(--titillium), system-ui, sans-serif;
   --engraved: var(--michroma), var(--titillium), system-ui, sans-serif;
@@ -78,6 +79,7 @@
   --face: #ffd9a8;
   --face-ink: #2b1a0a;
   --steel: #222933;
+  --idle: #6b7a8c;
   --k-paper: #232a34;
   --k-accent: var(--live);
   --k-on-accent: #1b0e04;
@@ -190,6 +192,16 @@ canvas {
 [hidden] {
   display: none !important;
 }
+/* Only for those who listen to the page */
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .number {
   font-variant-numeric: tabular-nums;
 }
@@ -198,8 +210,6 @@ canvas {
 .number *,
 .field input,
 .field span,
-.clock,
-.clock *,
 .figures td,
 .meter p span:last-child {
   font-family: var(--figures) !important;
@@ -439,6 +449,18 @@ canvas {
   }
   .tools {
     gap: 0;
+  }
+}
+
+/* Where people work, messages stand between the name and the links: the keys are all further down. */
+@media (min-width: 79.9rem) {
+  body:has(.bench, .batch) .k-toasts:not([popover]) {
+    inset-block: 0.5rem auto;
+    inset-inline: 13rem 39.5rem;
+  }
+  /* The same links take more room in other languages. */
+  html:not([lang="en"]) body:has(.bench, .batch) .k-toasts:not([popover]) {
+    inset-inline-end: 46rem;
   }
 }
 

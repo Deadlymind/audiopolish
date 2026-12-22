@@ -23,6 +23,8 @@ export default defineConfig({
     locale: "en-US",
     timezoneId: "UTC",
     acceptDownloads: true,
+    // Something that cannot be pressed is reported with the reason, before the whole test runs out of time.
+    actionTimeout: 30_000,
     // A kept copy of the site would hide what a page really loads. Only the test of working offline allows it.
     serviceWorkers: "block",
     screenshot: "only-on-failure",

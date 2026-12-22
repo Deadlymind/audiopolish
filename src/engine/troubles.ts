@@ -1,6 +1,14 @@
+import type { Facts } from "@/audio/settings";
 import { t } from "@/i18n";
 import { mostSamples } from "./decode";
 import type { Trouble } from "./orders";
+
+/** What is out of the ordinary with a recording. Without these words its result would be a riddle. */
+export function remarkOn({ loudness, side }: Pick<Facts, "loudness" | "side">, mono: boolean): string | null {
+  if (!Number.isFinite(loudness)) return t("There is no sound in this recording.");
+  if (!mono || side === null) return null;
+  return side ? t("Only the right side is used: together the two sides cancel each other out.") : t("Only the left side is used: together the two sides cancel each other out.");
+}
 
 /** Why a recording could not be opened, and what to do about it. */
 export function reasonFor(reason: Trouble, name: string): [what: string, next: string] {

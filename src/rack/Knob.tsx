@@ -1,11 +1,11 @@
 "use client";
 import { useRef } from "react";
+import { t } from "@/i18n";
+import { useLocale } from "@/use-locale";
 import { useDrag } from "./frames";
+import { angleOf, follow, grab, onScale, type Spot, sweep, valueAt } from "./turning";
 
 const centre = 160;
-/** From the seven o'clock position to five o'clock. */
-const sweep = 270;
-const angleOf = (part: number) => -sweep / 2 + sweep * part;
 const at = (radius: number, degrees: number): [number, number] => {
   const angle = (degrees * Math.PI) / 180;
   return [centre + radius * Math.sin(angle), centre - radius * Math.cos(angle)];
@@ -16,39 +16,45 @@ const marks = Array.from({ length: 21 }, (_, index) => index * 5);
 
 type Props = { value: number; set: (value: number) => void; label: string; /** What a screen reader says for the value. */ text: string; step?: number };
 
-/** Turns with the finger that holds it. Close to the middle, or with the arrow keys, it moves in even steps. */
+/** Turns with a hand that goes around it, and follows one that goes up and down. A click on the scale sets it there. */
 export function Knob({ value, set, label, text, step = 1 }: Props) {
   const plate = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
-  const hold = useRef({ angle: 0, y: 0, value: 0 });
-  const place = (event: { clientX: number; clientY: number }) => {
-    const box = (plate.current as HTMLDivElement).getBoundingClientRect();
-    const x = event.clientX - box.left - box.width / 2;
-    const y = event.clientY - box.top - box.height / 2;
-    return { angle: (Math.atan2(x, -y) * 180) / Math.PI, near: Math.hypot(x, y) < box.width * 0.12, y: event.clientY, size: box.width };
+  const hold = useRef(grab({ x: 0, y: 0 }, 0));
+  const said = useRef(value);
+  /** True for a click that only ends a drag. */
+  const held = useRef(false);
+  const spotOf = (event: { clientX: number; clientY: number }): Spot => {
+    const { left, top, width, height } = (plate.current as HTMLDivElement).getBoundingClientRect();
+    return { x: (event.clientX - left) / width - 0.5, y: 0.5 - (event.clientY - top) / height };
+  };
+  const say = (to: number) => {
+    // Being touched is no change: it would set all modules again.
+    if (to === said.current) return;
+    said.current = to;
+    set(to);
   };
   const start = useDrag((event) => {
-    const { angle, near, y, size } = place(event);
-    const { current } = hold;
-    let turn = angle - current.angle;
-    if (turn > 180) turn -= 360;
-    if (turn < -180) turn += 360;
-    const change = near ? ((current.y - y) / size) * 100 : (turn / sweep) * 100;
-    hold.current = { angle, y, value: Math.min(100, Math.max(0, current.value + change)) };
-    set(Math.round(hold.current.value / step) * step);
+    hold.current = follow(hold.current, spotOf(event), event.shiftKey);
+    say(Math.round(hold.current.value / step) * step);
   });
   const degrees = angleOf(value / 100);
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: the range input inside is the control, this only adds turning by hand
+    // biome-ignore lint/a11y/noStaticElementInteractions: the range input inside is the control, this only adds the scale
+    // biome-ignore lint/a11y/useKeyWithClickEvents: the range input takes the keys
     <div
       ref={plate}
       className="knob"
-      onPointerDown={(event) => {
-        event.preventDefault();
+      onPointerDownCapture={() => {
+        held.current = false;
+      }}
+      onClick={(event) => {
+        const spot = spotOf(event);
+        const to = held.current || !onScale(spot) ? null : valueAt(spot);
+        if (to === null) return;
         input.current?.focus({ preventScroll: true });
-        const { angle, y } = place(event);
-        hold.current = { angle, y, value };
-        start(event);
+        said.current = value;
+        say(to);
       }}
     >
       <input ref={input} type="range" min={0} max={100} step={step} value={value} aria-label={label} aria-valuetext={text} onChange={(event) => set(Number(event.currentTarget.value))} />
@@ -82,6 +88,31 @@ export function Knob({ value, set, label, text, step = 1 }: Props) {
         <path className="shade" d={arc(79.5, 72, 172)} />
         <line className="pointer" x1={centre} y1={centre - 22} x2={centre} y2={centre - 74} transform={`rotate(${degrees} ${centre} ${centre})`} />
       </svg>
+      {/* Only the round part is held. Beside it a finger scrolls the page. */}
+      <div
+        className="hold"
+        onPointerDown={(event) => {
+          event.preventDefault();
+          input.current?.focus({ preventScroll: true });
+          hold.current = grab(spotOf(event), value);
+          said.current = value;
+          held.current = true;
+          start(event);
+        }}
+      />
+    </div>
+  );
+}
+
+/** The Polish knob with its name below, as on the front of the unit. */
+export function Dial({ value, set }: Pick<Props, "value" | "set">) {
+  useLocale();
+  return (
+    <div className="dial">
+      <Knob value={value} set={set} label={t("Polish")} text={t("{value} percent", { value })} />
+      <p className="engraved" aria-hidden="true">
+        {t("Polish")}
+      </p>
     </div>
   );
 }

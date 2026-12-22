@@ -30,6 +30,11 @@ export function Kit({ app, pages, paletteKey = "mod+k" }: { app: string; pages: 
     { id: "kit-keys", title: "", keys: "?", run: () => showPanel("keys"), onlyKeys: true },
   ]);
 
+  // Tests wait for this mark: from now on the page reacts.
+  useEffect(() => {
+    document.documentElement.dataset.loadout = "ready";
+  }, []);
+
   // "/" jumps to the search field of the page, when it has one.
   useEffect(() => {
     const press = (event: KeyboardEvent) => {

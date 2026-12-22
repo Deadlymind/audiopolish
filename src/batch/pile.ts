@@ -1,62 +1,46 @@
 "use client";
 // A pile of recordings that go through the engine one after the other.
 import { useCallback, useEffect, useRef, useState } from "react";
+import { keptParts } from "@/audio/edits";
 import { mostSamples, sourceOf } from "@/engine/decode";
 import { Engine } from "@/engine/engine";
-import { type Opened, Problem, type SampleName, type Trouble } from "@/engine/orders";
-import { t } from "@/i18n";
+import { type Opened, Problem } from "@/engine/orders";
 import { fileName } from "@/kit";
+import { isOpen, type Item, markOf, putBack, resultName } from "./items";
 import { editFor, soundFor, type Treatment } from "./treatment";
-
-export type Reading = { loudness: number; peak: number };
-export type Item = {
-  id: number;
-  source: { file: File } | { sample: SampleName; gain: number };
-  /** As the file is called. The English name of a sample. */
-  name: string;
-  /** What the result of a sample is called, in English and without an ending. */
-  stem?: string;
-  state: "waiting" | "reading" | "ready" | "working" | "done" | "failed";
-  part: number;
-  seconds: number;
-  before: Reading | null;
-  after: (Reading & { file: File; sum: number; seconds: number }) | null;
-  trouble: Trouble | null;
-};
-
-let count = 0;
-export const itemOf = (source: Item["source"], name: string, stem?: string): Item => {
-  count += 1;
-  return { id: count, source, name, stem, state: "waiting", part: 0, seconds: 0, before: null, after: null, trouble: null };
-};
-/** The words for a sample are ours, so they follow the language of the page. */
-export const nameOf = ({ source, name }: Item): string => ("file" in source ? name : t(name));
-const resultOf = ({ name, stem }: Item): string => (stem ? t(stem) : `${name.replace(/\.[^.]+$/, "")}-${t("polished")}`);
 
 export type Pile = {
   items: readonly Item[];
-  running: boolean;
+  /** While a run lasts: how much of it is done, from 0 to 1. */
+  running: number | null;
   /** `alone` replaces what is there. */
   add: (items: Item[], alone?: boolean) => void;
-  remove: (id: number) => void;
-  /** Forgets the results: the settings have changed. */
-  outdate: () => void;
+  /** Takes recordings out, and gives the way to put them back. */
+  remove: (ids: readonly number[]) => () => void;
+  /** Notes that these results are on the device now. */
+  saved: (ids: readonly number[]) => void;
   run: (treatment: Treatment) => Promise<void>;
   stop: () => void;
 };
+
+const factsOf = ({ seconds, facts: { loudness, channels, side } }: Opened): Partial<Item> => ({ seconds, facts: { loudness, channels, side } });
+/** What was begun with a recording has to begin again. */
+const halted = (item: Item): Item => (item.state === "working" ? { ...item, state: "ready", part: 0 } : item.state === "reading" ? { ...item, state: "waiting", part: 0 } : item);
 
 /** Work begins when `settled` says that the first items are here to stay. */
 export function usePile(first: () => Item[], settled: boolean): Pile {
   const [engine] = useState(() => new Engine());
   const [items, setItems] = useState<readonly Item[]>(first);
-  const [running, setRunning] = useState(false);
+  const [order, setOrder] = useState<{ ids: readonly number[]; mark: string } | null>(null);
   const latest = useRef(items);
   useEffect(() => {
     latest.current = items;
   }, [items]);
   /** Changes with every stop. Work that was begun under an older number gives up. */
   const turn = useRef(0);
-  const reading = useRef(false);
+  /** The turn in which new recordings are being measured. */
+  const reading = useRef(-1);
+  const running = order !== null;
 
   const change = useCallback((id: number, part: Partial<Item>) => setItems((now) => now.map((item) => (item.id === id ? { ...item, ...part } : item))), []);
 
@@ -72,9 +56,9 @@ export function usePile(first: () => Item[], settled: boolean): Pile {
 
   /** Measures everything that has just arrived, one after the other. */
   const read = useCallback(async () => {
-    if (reading.current) return;
-    reading.current = true;
     const mine = turn.current;
+    if (reading.current === mine) return;
+    reading.current = mine;
     for (;;) {
       const next = latest.current.find(({ state }) => state === "waiting");
       if (!next || mine !== turn.current) break;
@@ -83,14 +67,13 @@ export function usePile(first: () => Item[], settled: boolean): Pile {
       try {
         const opened = await open(next, 1);
         if (mine !== turn.current) break;
-        if (opened) change(next.id, { state: "ready", part: 0, seconds: opened.seconds, before: { loudness: opened.facts.loudness, peak: opened.facts.peak } });
-        else change(next.id, { state: "ready", part: 0 });
+        change(next.id, { state: "ready", part: 0, ...(opened && factsOf(opened)) });
       } catch (error) {
         if (mine !== turn.current) break;
         change(next.id, { state: "failed", trouble: error instanceof Problem ? error.reason : "internal" });
       }
     }
-    reading.current = false;
+    if (reading.current === mine) reading.current = -1;
   }, [open, change]);
   useEffect(() => {
     if (settled && !running && items.some(({ state }) => state === "waiting")) void read();
@@ -98,31 +81,35 @@ export function usePile(first: () => Item[], settled: boolean): Pile {
 
   const run = useCallback(
     async (treatment: Treatment) => {
+      const mark = markOf(treatment);
+      const ids = latest.current.filter((item) => isOpen(item, mark)).map(({ id }) => id);
       turn.current += 1;
       const mine = turn.current;
-      setRunning(true);
-      for (const { id } of latest.current) {
+      setOrder({ ids, mark });
+      setItems((now) => now.map((item) => ({ ...halted(item), trouble: item.state === "failed" ? item.trouble : null })));
+      for (const id of ids) {
         const item = latest.current.find((one) => one.id === id);
-        if (!item || item.state === "failed" || item.state === "done") continue;
-        change(id, { state: "working", part: 0, after: null });
+        if (!item) continue;
+        change(id, { state: "working", part: 0 });
         try {
           const opened = await open(item, 0.3);
           if (mine !== turn.current) return;
           if (!opened) throw new Problem("internal");
-          const { loudness, peak } = opened.facts;
-          change(id, { seconds: opened.seconds, before: { loudness, peak } });
-          const order = { sound: soundFor(treatment, opened), edit: editFor(treatment, opened), output: treatment.output, summed: true };
-          const written = await engine.ask("write", order, { lane: "write", progress: (part) => change(id, { part: 0.3 + 0.7 * part }) });
+          change(id, factsOf(opened));
+          const edit = editFor(treatment, opened);
+          const written = await engine.ask("write", { sound: soundFor(treatment, opened), edit, output: treatment.output, summed: true }, { lane: "write", progress: (part) => change(id, { part: 0.3 + 0.7 * part }) });
           if (mine !== turn.current) return;
           if (!written) throw new Problem("internal");
-          const file = new File(written.parts, fileName(resultOf(item), written.ending), { type: written.type });
-          change(id, { state: "done", part: 1, after: { file, sum: written.sum, loudness: written.loudness, peak: written.peak, seconds: written.seconds } });
+          const { sum, loudness, seconds } = written;
+          const file = new File(written.parts, fileName(resultName(item), written.ending), { type: written.type });
+          change(id, { state: "ready", part: 0, result: { file, sum, loudness, seconds, parts: keptParts(edit, opened.pauses), made: mark, saved: false } });
         } catch (error) {
           if (mine !== turn.current) return;
-          change(id, { state: "failed", trouble: error instanceof Problem ? error.reason : "internal" });
+          // It can be tried again, perhaps as another kind of file.
+          change(id, { state: "ready", part: 0, trouble: error instanceof Problem ? error.reason : "internal" });
         }
       }
-      setRunning(false);
+      setOrder(null);
     },
     [engine, open, change],
   );
@@ -130,12 +117,26 @@ export function usePile(first: () => Item[], settled: boolean): Pile {
   const stop = useCallback(() => {
     turn.current += 1;
     engine.close();
-    setRunning(false);
-    setItems((now) => now.map((item) => (item.state === "working" ? { ...item, state: "ready", part: 0 } : item.state === "reading" ? { ...item, state: "waiting", part: 0 } : item)));
+    setOrder(null);
+    setItems((now) => now.map(halted));
   }, [engine]);
   const add = useCallback((more: Item[], alone = false) => setItems((now) => [...(alone ? [] : now), ...more]), []);
-  const remove = useCallback((id: number) => setItems((now) => now.filter((item) => item.id !== id)), []);
-  const outdate = useCallback(() => setItems((now) => (now.some(({ state }) => state === "done") ? now.map((item) => (item.state === "done" ? { ...item, state: "ready", part: 0, after: null } : item)) : now)), []);
+  const remove = useCallback((ids: readonly number[]) => {
+    const before = latest.current;
+    const gone = before.filter(({ id }) => ids.includes(id)).map(halted);
+    setItems((now) => now.filter(({ id }) => !ids.includes(id)));
+    return () => setItems((now) => putBack(now, gone, before));
+  }, []);
+  const saved = useCallback((ids: readonly number[]) => setItems((now) => now.map((item) => (item.result && ids.includes(item.id) ? { ...item, result: { ...item.result, saved: true } } : item))), []);
   useEffect(() => () => engine.close(), [engine]);
-  return { items, running, add, remove, outdate, run, stop };
+
+  let part: number | null = null;
+  if (order) {
+    const done = order.ids.reduce((sum, id) => {
+      const item = items.find((one) => one.id === id);
+      return sum + (!item || item.trouble || !isOpen(item, order.mark) ? 1 : item.state === "working" ? item.part : 0);
+    }, 0);
+    part = order.ids.length ? done / order.ids.length : 1;
+  }
+  return { items, running: part, add, remove, saved, run, stop };
 }

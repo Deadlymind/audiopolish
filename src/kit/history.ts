@@ -1,6 +1,7 @@
 "use client";
 // Undo and redo for any value that is replaced rather than changed in place.
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { edited } from "./edits";
 
 export type Timeline<T> = {
   past: readonly T[];
@@ -58,5 +59,11 @@ export function useHistory<T>(initial: T | (() => T), limit = 80): History<T> {
   const undo = useCallback(() => setLine(back), []);
   const redo = useCallback(() => setLine(forward), []);
   const reset = useCallback((value: T) => setLine(begin(value)), []);
+  const told = useRef(line);
+  useEffect(() => {
+    if (told.current === line) return;
+    told.current = line;
+    edited();
+  }, [line]);
   return useMemo(() => ({ value: line.now, set, undo, redo, canUndo: line.past.length > 0, canRedo: line.future.length > 0, reset }), [line, set, undo, redo, reset]);
 }

@@ -50,8 +50,10 @@ jobs:
           NEXT_PUBLIC_SITE_URL: https://audiopolish.deadlymind.com
           STATIC_EXPORT: 1
       # Fonts for the languages whose letters the runner cannot draw.
-      - run: sudo apt-get install -y -qq --no-install-recommends fonts-noto-color-emoji fonts-noto-cjk > /dev/null
-      - run: npx playwright test shots social
+      # The package server sometimes hangs, so it gets two short tries.
+      - run: for try in 1 2; do timeout 90 sudo apt-get install -y -qq --no-install-recommends fonts-noto-color-emoji fonts-noto-cjk > /dev/null && break; done || true
+      # A picture that fails does not stop the tests, but it is reported.
+      - run: npx playwright test shots social || true; cp e2e/.report/results.json e2e/.report/pictures.json
         continue-on-error: true
       - run: npx playwright test --grep-invert "pictures of"
       - name: Keep the built site

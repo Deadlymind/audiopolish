@@ -8,14 +8,14 @@ A rack unit for recordings that were made in a kitchen. Turn one knob: hum, hiss
 
 ## What it does
 
-- **Polish.** One knob for a voice, for music, or softly. The recording is measured first, so the same position suits a quiet take and a loud one. Every module behind the knob can also be set by hand.
-- **Noise reduction** learns from the quietest stretch of the recording, or from one you mark. _What is removed_ plays only the difference, so you hear at once whether some of the voice went with the noise.
-- **Clicks, mains hum, rumble.** Clicks are cut out and filled in, 50 or 60 Hz hum is notched out with its overtones, and steep filters take away what lies below and above the sound. A gate that looks ahead quietens the gaps between words.
-- **Loudness** after ITU-R BS.1770 with targets for podcasts (−16 LUFS), streaming (−14) and broadcast (−23), or any other. A true-peak limiter keeps the wave under the ceiling, between the samples too. When a target is out of reach, the meter says so.
+- **Polish.** One knob for a voice, for music, or softly. The recording is measured first, so the same position suits a quiet take and a loud one. Every module behind the knob can also be set by hand, and a loudness you chose stays when the knob is turned.
+- **Noise reduction** learns from the quietest stretch of the recording, or from one you mark. _What is removed_ plays only the noise, the hum and the clicks that were taken out, so you hear at once whether some of the voice went with them.
+- **Clicks, mains hum, rumble.** Clicks are cut out and filled in, 50 or 60 Hz hum is notched out with its overtones, and steep filters take away what lies below and above the sound. A gate that looks a hundredth of a second ahead quietens the gaps between words.
+- **Loudness** after ITU-R BS.1770 with targets for podcasts (−16 LUFS), streaming (−14) and broadcast (−23), or any other. A file with one channel plays from both speakers and gets 3 LU less. A true-peak limiter keeps the wave under the ceiling, between the samples too. When a target is out of reach, the page says so.
 - **Editing.** Trim, fade, reverse, cut a part out and put it back, keep only one part, and shorten every long pause without touching the words. All of it by hand on the wave or as exact numbers, with undo and redo.
 - **Waveform and spectrogram**, from the whole recording down to single samples.
 - **Compare** while it plays: the result, the original at the same place and the same loudness, or what was removed.
-- **Many files.** One treatment for a whole pile. Noise, hum and loudness are measured in each recording by itself, and the results come one by one or as a ZIP file.
+- **Many files.** One treatment for a whole pile. Noise, hum and loudness are measured in each recording by itself. The original and the result of each can be heard at the same place before they are saved, one by one or as a ZIP file.
 - **Files.** Opens WAV with 8 to 32 bits and whatever the browser can play, usually MP3, M4A, AAC, FLAC, Ogg and Opus. Saves WAV and FLAC with 16 or 24 bits, and Opus or M4A where the browser can encode them. Browsers cannot write MP3, so AudioPolish cannot either.
 
 It works with mouse, touch and keyboard (press `?` for the shortcuts, Ctrl K for all commands), in light and dark, in 20 languages, and without a connection once it has been opened. The recording you were working on is still there on your next visit.

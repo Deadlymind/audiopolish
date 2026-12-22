@@ -29,7 +29,7 @@ export function NumberField({ id, label, value, set, min, max, step = 1, unit, d
   const clean = (next: number) => Number(Math.min(max, Math.max(min, next)).toFixed(4));
   const commit = () => {
     if (draft === null) return;
-    const next = none && draft.trim() === none.word ? none.value : parsed(draft);
+    const next = none && draft.trim().toLocaleLowerCase() === none.word.toLocaleLowerCase() ? none.value : parsed(draft);
     setDraft(null);
     if (next !== null && Number.isFinite(next)) set(clean(next));
   };

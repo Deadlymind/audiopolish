@@ -3,7 +3,7 @@
 // loaded with a sample: every section of the page turns the same knobs.
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { keptParts, lengthOfParts, toRecording } from "@/audio/edits";
-import { type Edit, polished, type Sound, wholeOf } from "@/audio/settings";
+import { type Edit, hasOwn, polished, type Sound, turned, wholeOf } from "@/audio/settings";
 import { sampleSeconds } from "@/audio/voice";
 import { Engine } from "@/engine/engine";
 import { useNewest } from "@/engine/newest";
@@ -94,7 +94,8 @@ export function DemoProvider({ first, children }: { first: First; children: Reac
   const turn = useCallback(
     (amount: number) => {
       touched.current = true;
-      setSound(polished("voice", amount, facts));
+      // A loudness that was chosen further down the page stays.
+      setSound((now) => turned(now, now.program, amount, facts));
     },
     [facts],
   );
@@ -121,8 +122,9 @@ export function DemoProvider({ first, children }: { first: First; children: Reac
   const task = useMemo(() => (opened ? { sound, edit } : null), [opened, sound, edit]);
   const weighing = useNewest(task, (order) => engine.ask("weigh", order, { urgent: 5 }));
   const weighed = weighing?.output ?? null;
-  const byHand = useMemo(() => (opened && sound.byHand ? { sound } : null), [opened, sound]);
-  const drawn = useNewest(byHand, (order) => engine.ask("picture", { sound: order.sound, look }, { urgent: 4 }));
+  // What the knob alone does is known already. Everything else is computed when it is asked for.
+  const special = useMemo(() => (opened && hasOwn(sound) ? { sound } : null), [opened, sound]);
+  const drawn = useNewest(special, (order) => engine.ask("picture", { sound: order.sound, look }, { urgent: 4 }));
 
   const parts = useMemo(() => keptParts(edit, opened?.pauses ?? []), [edit, opened]);
   const seconds = useMemo(() => lengthOfParts(parts), [parts]);
@@ -131,7 +133,7 @@ export function DemoProvider({ first, children }: { first: First; children: Reac
   }, [player, opened, sound, edit, parts, seconds]);
 
   const now = useMemo<View | null>(() => {
-    if (sound.byHand && drawn && weighing && opened) return viewOf(sound.amount, weighing.input.sound, weighing.output, drawn.output, opened.rate, look);
+    if (hasOwn(sound) && drawn && weighing && opened) return viewOf(sound.amount, weighing.input.sound, weighing.output, drawn.output, opened.rate, look);
     return between(views, sound.amount);
   }, [sound, drawn, weighing, opened, views]);
   const before = views[0]?.amount === 0 ? views[0] : null;

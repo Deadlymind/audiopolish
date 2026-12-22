@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { learnFrom, listen, repairsIn } from "./analyse";
+import { excerpt, learnFrom, listen, repairsIn } from "./analyse";
 import { type Assembly, Renderer, type Source, Treated } from "./chain";
 import { keptParts } from "./edits";
 import { type Grains, GrainMeter, lineUp, read, solve } from "./grains";
@@ -19,11 +19,12 @@ const grainsOf = ({ channels }: PCM): Grains => {
 };
 const heard = listen(pcm, grainsOf(pcm));
 const quiet = heard.facts.quiet ?? { from: 0, to: 1 };
-const profile = learnFrom(pcm, quiet, true);
+const { hum } = heard.facts;
+const profile = learnFrom(pcm, quiet, { mono: true, hum });
 const repairs = repairsIn(pcm, 60, 0, length);
 const full = polished("voice", 100, heard.facts);
 const plain = polished("voice", 0, heard.facts);
-const treat = (sound: Sound, extra: Partial<Source> = {}) => new Treated({ pcm, sound, profile, repairs: sound.noise.clicks ? repairs : [], ...extra });
+const treat = (sound: Sound, extra: Partial<Source> = {}) => new Treated({ pcm, sound, profile, repairs: sound.noise.on && sound.noise.clicks ? repairs : [], ...extra });
 const assembly = (extra: Partial<Assembly> = {}): Assembly => ({ parts: [{ from: 0, to: seconds }], fadeIn: 0, fadeOut: 0, reverse: false, gain: 0, ceiling: null, ...extra });
 function render(treated: Treated, how: Assembly, portion = 7001): Samples[] {
   const renderer = new Renderer(treated, how);
@@ -57,8 +58,19 @@ describe("first listen to the sample", () => {
   });
   it("says so when there is no quiet stretch", () => {
     const tone: PCM = { rate, channels: [Float32Array.from({ length: rate * 2 }, (_, at) => 0.3 * Math.sin(at / 20))] };
-    expect(listen(tone, grainsOf(tone)).facts.quiet).toBeNull();
-    expect(polished("voice", 100, listen(tone, grainsOf(tone)).facts).noise.on).toBe(false);
+    const { facts } = listen(tone, grainsOf(tone));
+    expect(facts.quiet).toBeNull();
+    // Nothing to learn the noise from, but clicks are still repaired.
+    expect(polished("voice", 100, facts).noise).toMatchObject({ on: true, clicks: 60 });
+    expect(polished("voice", 5, facts).noise.on).toBe(false);
+    expect(polished("music", 100, facts).noise.on).toBe(false);
+  });
+  it("measures the noise behind the filters too, where the gate hears it", () => {
+    const strong: PCM = { rate, channels: [speak().map((value, at) => value + 0.1 * Math.sin((2 * Math.PI * 50 * at) / rate) + 0.04 * Math.sin((2 * Math.PI * 100 * at) / rate) + 0.001 * Math.sin(at * at))] };
+    const { facts } = listen(strong, grainsOf(strong));
+    expect(facts.hum).toBe(50);
+    expect(facts.noisePeak).toBeGreaterThan(-20);
+    expect(facts.restPeak).toBeLessThan(-50);
   });
 });
 
@@ -95,17 +107,59 @@ describe("treated recording", () => {
     small.read(0, b);
     expect(furthest(a[0], b[0])).toBe(0);
   });
-  it("lets you hear what was removed: noise, but hardly any voice", () => {
+  it("lets you hear what was removed: noise, hum and the click, but hardly any voice", () => {
     const removed = render(treat(full, { removed: true }), assembly());
     expect(Math.abs(loudness(part(removed, 4.6, 5.9)) - loudness(part(pcm.channels, 4.6, 5.9)))).toBeLessThan(1);
-    expect(loudness(part(removed, 6.1, 7.2))).toBeLessThan(loudness(part(pcm.channels, 6.1, 7.2)) - 8);
+    expect(loudness(part(removed, 6.1, 7.2))).toBeLessThan(loudness(part(pcm.channels, 6.1, 7.2)) - 9);
+    expect(Math.abs(peak(part(removed, 2.7, 2.74)) - peak(part(pcm.channels, 2.7, 2.74)))).toBeLessThan(1);
     expect(peak(render(treat(plain, { removed: true }), assembly()))).toBe(Number.NEGATIVE_INFINITY);
   });
-  it("mixes two channels to one", () => {
+  it("lets you hear the hum and the click by themselves too", () => {
+    const none = { ...plain.noise, on: false };
+    const onlyHum = render(treat({ ...plain, noise: none, cuts: { on: true, low: 0, high: 0, hum: 50 } }, { removed: true }), assembly());
+    // The hum of the sample as it was mixed in, up to the sixth harmonic.
+    const mains = pcm.channels[0].map((_, at) => [-39, -43, -44, -52, -49].reduce((sum, level, index) => sum + 10 ** (level / 20) * Math.sin((2 * Math.PI * 50 * (index + 1) * at) / rate), 0));
+    expect(Math.abs(loudness(part(onlyHum, 4.6, 5.9)) - loudness(part([mains], 4.6, 5.9)))).toBeLessThan(0.3);
+    const onlyClick = render(treat({ ...plain, noise: { ...none, on: true, clicks: 60 } }, { removed: true, profile: null }), assembly());
+    expect(peak(part(onlyClick, 2.7, 2.74))).toBeGreaterThan(-5);
+    expect(peak(part(onlyClick, 0, 2.7))).toBe(Number.NEGATIVE_INFINITY);
+  });
+  it("splits the sound: what stays and the noise and clicks that go add up to the recording", () => {
+    const sound = { ...full, cuts: { ...full.cuts, on: false }, gate: { ...full.gate, on: false } };
+    const [kept] = render(treat(sound), assembly());
+    const [gone] = render(treat(sound, { removed: true }), assembly());
+    expect(furthest(kept.map((value, at) => value + gone[at]), pcm.channels[0])).toBeLessThan(1e-5);
+  });
+  it("takes the hum out from the first moment", () => {
+    // Hum at -23 dBFS and nothing else. It used to be heard for the first third of a second.
+    const mains: PCM = { rate, channels: [Float32Array.from({ length: 2 * rate }, (_, at) => 0.1 * Math.sin((2 * Math.PI * 50 * at) / rate + 1) + 0.04 * Math.sin((2 * Math.PI * 100 * at) / rate))] };
+    const cuts = { on: true, low: 0, high: 0, hum: 50 as const };
+    const out = render(new Treated({ pcm: mains, sound: { ...plain, cuts }, profile: null, repairs: [] }), assembly({ parts: [{ from: 0, to: 2 }] }));
+    expect(peak(part(out, 0, 0.3))).toBeLessThan(-70);
+  });
+  it("mixes two channels to one, or takes one side when they cancel each other out", () => {
     const stereo: PCM = { rate, channels: [pcm.channels[0], pcm.channels[0].map((value) => -value)] };
-    const out = render(new Treated({ pcm: stereo, sound: { ...plain, mono: true }, profile: null, repairs: [] }), assembly());
-    expect(out).toHaveLength(1);
-    expect(peak(out)).toBe(Number.NEGATIVE_INFINITY);
+    const mono = (side: number | null) => render(new Treated({ pcm: stereo, sound: { ...plain, mono: true }, profile: null, repairs: [], side }), assembly());
+    expect(mono(null)).toHaveLength(1);
+    expect(peak(mono(null))).toBe(Number.NEGATIVE_INFINITY);
+    expect(mono(1)).toHaveLength(1);
+    expect(furthest(mono(1)[0], stereo.channels[1])).toBe(0);
+    const heardThere = listen(stereo, grainsOf(stereo), 0);
+    expect(heardThere.facts).toMatchObject({ side: 0, channels: 2, hum: 50 });
+    expect(furthest(excerpt(stereo, { from: 1, to: 2 }, 0), stereo.channels[0].slice(rate, 2 * rate))).toBe(0);
+  });
+  it("notices when two channels cancel each other out in one", () => {
+    const lone = (right: (value: number, at: number) => number) => {
+      const meter = new GrainMeter(rate, 2, length, true);
+      meter.push([pcm.channels[0], pcm.channels[0].map(right)]);
+      return meter.lone;
+    };
+    expect(lone((value) => -value)).toBe(0);
+    expect(lone((value) => -1.2 * value)).toBe(1);
+    expect(lone((value) => value)).toBeNull();
+    // A voice in one channel only, and two channels that have nothing in common.
+    expect(lone(() => 0)).toBeNull();
+    expect(lone((_, at) => pcm.channels[0][(at + rate) % length])).toBeNull();
   });
 });
 
@@ -131,7 +185,7 @@ describe("result", () => {
   });
   it("does so with cuts, short pauses, fades and backwards", () => {
     const edit: Edit = { start: 0.4, end: 8.1, gone: [{ from: 4, to: 4.2 }], pause: 0.4, fadeIn: 0.5, fadeOut: 1, reverse: true };
-    const { solved, out } = measured(full, edit);
+    const { solved, out } = measured({ ...full, level: { ...full.level, target: -16 } }, edit);
     expect(out[0].length / rate).toBeLessThan(5);
     expect(Math.abs(loudness(out) + 16)).toBeLessThan(0.15);
     expect(Math.abs(solved.peak - peak(out))).toBeLessThan(0.4);
@@ -159,6 +213,17 @@ describe("result", () => {
       renderer.read(piece);
       expect(furthest(piece[0], whole.subarray(at, at + 3000))).toBeLessThan(0.002);
     }
+  });
+  it("glides to another gain without a jump", () => {
+    const tone: PCM = { rate, channels: [new Float32Array(rate).fill(0.1)] };
+    const renderer = new Renderer(new Treated({ pcm: tone, sound: plain, profile: null, repairs: [] }), assembly({ parts: [{ from: 0, to: 1 }] }));
+    const out = silence(1, rate);
+    renderer.read(out, 10_000);
+    renderer.glide(8);
+    renderer.read(out.map((samples) => samples.subarray(10_000)));
+    expect(out[0][9999]).toBeCloseTo(0.1, 6);
+    expect(out[0][10_000 + Math.round(0.6 * rate)]).toBeCloseTo(0.1 * 10 ** (8 / 20), 6);
+    for (let at = 1; at < rate; at += 1) expect(Math.abs(out[0][at] - out[0][at - 1])).toBeLessThan(1e-4);
   });
   it("plays backwards, sample for sample", () => {
     const [out] = render(treat(plain), assembly({ parts: [{ from: 1, to: 2 }], reverse: true }));

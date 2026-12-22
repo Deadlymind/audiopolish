@@ -122,7 +122,8 @@ export class Denoiser {
       let here = gains[0];
       for (let bin = 0; bin < bins; bin += 1) {
         const after = gains[Math.min(bins - 1, bin + 1)];
-        const kept = floor + (1 - floor) * clamp(0.25 * before + 0.5 * here + 0.25 * after);
+        // Lifted by its neighbours, never pulled down: a narrow partial of a voice keeps its own level.
+        const kept = floor + (1 - floor) * clamp(Math.max(here, 0.25 * before + 0.5 * here + 0.25 * after));
         const gain = (removed ? 1 - kept : kept) * scale;
         partRe[bin] *= gain;
         partIm[bin] *= gain;

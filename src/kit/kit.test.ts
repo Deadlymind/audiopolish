@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { appOf, apps, besidesOf, groups, kindsOf, originOf, takersOf } from "./apps";
 import { readLetter, readTicket } from "./handoff";
 import { back, begin, change, forward } from "./history";
 import { accepts } from "./intake";
+import { Keeper, type News, type Shelf } from "./keep";
 import { matches, printed, type Stroke } from "./keys";
 import { fileName } from "./save";
 import { find } from "./search";
@@ -117,6 +118,119 @@ describe("keys", () => {
   });
 });
 
+describe("work in progress", () => {
+  const twoTabs = () => {
+    vi.useFakeTimers({ now: 1_000_000 });
+    const stored = new Map<string, unknown>();
+    const shelf: Shelf = {
+      read: async (key) => stored.get(key),
+      write: async (entries) => entries.forEach(([key, value]) => stored.set(key, value)),
+      replace: async (key, value, aside) => {
+        if (stored.has(key)) stored.set(aside, stored.get(key));
+        stored.set(key, value);
+      },
+      remove: async (keys) => keys.forEach((key) => stored.delete(key)),
+    };
+    const tabs: Keeper<string>[] = [];
+    const tab = () => {
+      const news: News[] = [];
+      const keeper: Keeper<string> = new Keeper<string>({
+        name: "editor",
+        version: 1,
+        wait: 700,
+        shelf,
+        tell: (one) => news.push(one),
+        announce: (name) => tabs.filter((other) => other !== keeper).forEach((other) => other.heard(name)),
+      });
+      tabs.push(keeper);
+      return { keeper, news };
+    };
+    const text = (key = "editor") => (stored.get(key) as { value: string } | undefined)?.value;
+    return { stored, tab, text };
+  };
+  afterEach(() => vi.useRealTimers());
+
+  it("is written after a pause, and after five seconds at the latest", async () => {
+    const { tab, text } = twoTabs();
+    const { keeper, news } = tab();
+    await keeper.open();
+    await vi.advanceTimersByTimeAsync(2000);
+    keeper.change("a");
+    expect(news.at(-1)).toEqual({ pending: true });
+    await vi.advanceTimersByTimeAsync(699);
+    expect(text()).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(text()).toBe("a");
+    expect(news.at(-1)).toEqual({ savedAt: Date.now(), pending: false });
+    for (let step = 1; step <= 12; step++) {
+      keeper.change(`a${step}`);
+      await vi.advanceTimersByTimeAsync(500);
+    }
+    expect(text()).toBe("a10");
+  });
+  it("is written at once when the page goes away, and only if something waits", async () => {
+    const { stored, tab, text } = twoTabs();
+    const { keeper } = tab();
+    await keeper.open();
+    keeper.change("typed just now");
+    keeper.leave();
+    expect(text()).toBe("typed just now");
+    stored.clear();
+    keeper.leave();
+    keeper.change("typed just now");
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(stored.size).toBe(0);
+  });
+  it("of two tabs is kept twice, and the next visit gets the newer one first", async () => {
+    const { tab, text } = twoTabs();
+    const [one, two] = [tab(), tab()];
+    await one.keeper.open();
+    await two.keeper.open();
+    await vi.advanceTimersByTimeAsync(2000);
+    one.keeper.change("first tab");
+    await vi.advanceTimersByTimeAsync(1000);
+    two.keeper.change("second tab");
+    await vi.advanceTimersByTimeAsync(1000);
+    expect([text(), text("editor~other")]).toEqual(["second tab", "first tab"]);
+    // The first tab is closed with a change that nobody had time to write.
+    one.keeper.change("first tab, later");
+    one.keeper.leave();
+    expect([text(), text("editor~other")]).toEqual(["second tab", "first tab, later"]);
+    const next = tab();
+    await vi.advanceTimersByTimeAsync(1000);
+    const { newest, other } = await next.keeper.open();
+    expect([newest?.value, other?.value]).toEqual(["first tab, later", "second tab"]);
+    expect([text(), text("editor~other")]).toEqual(["first tab, later", "second tab"]);
+    // There and back again.
+    const current = other && (await next.keeper.swap(other));
+    expect([current?.value, text(), text("editor~other")]).toEqual(["first tab, later", "second tab", "first tab, later"]);
+    await next.keeper.forget();
+    expect([text(), text("editor~other")]).toEqual([undefined, undefined]);
+  });
+  it("of an older shape is left alone, and the other tab's version goes after two weeks", async () => {
+    const { stored, tab } = twoTabs();
+    stored.set("editor", { version: 0, at: Date.now(), value: "old shape" });
+    expect(await tab().keeper.open()).toEqual({});
+    stored.set("editor", { version: 1, at: Date.now(), value: "mine" });
+    stored.set("editor~other", { version: 1, at: Date.now() - 15 * 86_400_000, value: "long ago" });
+    expect((await tab().keeper.open()).other).toBeUndefined();
+    expect(stored.has("editor~other")).toBe(false);
+  });
+  it("is not new just because the page built the same thing again", async () => {
+    const { stored } = twoTabs();
+    const wrote = vi.fn(async () => undefined);
+    const files = [1, 2];
+    const keeper = new Keeper<object>({ name: "x", version: 1, wait: 700, tell: () => undefined, shelf: { read: async () => undefined, write: wrote, replace: wrote, remove: wrote } });
+    await keeper.open();
+    for (let render = 0; render < 5; render++) {
+      keeper.change({ files, zoom: 2 });
+      await vi.advanceTimersByTimeAsync(1000);
+    }
+    expect(wrote).toHaveBeenCalledTimes(1);
+    expect(stored.size).toBe(0);
+  });
+});
+
 describe("files", () => {
   it("takes what a file field with the same list would take", () => {
     expect(accepts(".png,.jpg", { name: "A.PNG", type: "" })).toBe(true);
@@ -128,6 +242,8 @@ describe("files", () => {
     expect(fileName('Q3: "plan" / draft', "pdf")).toBe("Q3 plan draft.pdf");
     expect(fileName("  ...  ", ".png")).toBe("untitled.png");
     expect(fileName("مرحبا", "svg")).toBe("مرحبا.svg");
+    expect(fileName("Take 1.WAV", "wav")).toBe("Take 1.wav");
+    expect(fileName("notes.txt", "pdf")).toBe("notes.txt.pdf");
     expect(fileName("a".repeat(300), "txt").length).toBeLessThan(90);
   });
 });

@@ -1,7 +1,7 @@
 // Compressed files. The encoders are the browser's own (WebCodecs); which ones
 // there are depends on the browser and the system.
 import type { Bytes } from "@/audio/bytes";
-import { mp4Aac } from "@/audio/mp4";
+import { mp4Aac, perFrame } from "@/audio/mp4";
 import { oggOpus, opusRate, type Packet } from "@/audio/ogg";
 import { type Samples, silence } from "@/audio/pcm";
 import { Resampler } from "@/audio/resample";
@@ -44,6 +44,12 @@ const preSkip = (description: AllowSharedBufferSource | undefined): number => {
   return bytes.length > 11 && String.fromCharCode(...bytes.subarray(0, 8)) === "OpusHead" ? bytes[10] | (bytes[11] << 8) : 312;
 };
 
+/**
+ * Every AAC frame needs the one before it, so the first of a file never comes out whole. A frame of
+ * silence goes ahead to take the loss, and the index of the file tells players to leave it out.
+ */
+const ahead = { aac: perFrame, opus: 0 } as const satisfies Record<Compressed, number>;
+
 /** Takes the sound in portions and gives the parts of an .opus or .m4a file. */
 export class Compressor {
   private readonly kind: Compressed;
@@ -78,6 +84,7 @@ export class Compressor {
       },
     });
     this.encoder.configure(configFor(kind, rate, channels, bitrate));
+    this.send(silence(channels, ahead[kind]), ahead[kind]);
   }
 
   private send(block: readonly Samples[], count: number): void {
@@ -125,7 +132,7 @@ export class Compressor {
     const { description } = this;
     if (!description) throw new Problem("encoder");
     const config = ArrayBuffer.isView(description) ? new Uint8Array(description.buffer, description.byteOffset, description.byteLength) : new Uint8Array(description);
-    return mp4Aac(this.packets.map(({ bytes }) => bytes), config, this.rate, this.channels, length, this.bitrate * 1000);
+    return mp4Aac(this.packets.map(({ bytes }) => bytes), config, this.rate, this.channels, length, this.bitrate * 1000, ahead.aac);
   }
 
   close(): void {

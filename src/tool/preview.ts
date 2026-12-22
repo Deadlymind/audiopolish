@@ -11,8 +11,10 @@ export type First = {
   weighed: Omit<Weighed, "levels" | "meters" | "shape"> & Outline & { levels: number[] };
 };
 
-/** How far the knob is turned when a recording is opened. A recording of one's own stays as it is at first. */
-const firstTurn: Record<SampleName, number> = { voice: 70, keys: 60 };
+/** Where "Polish it" turns the knob to: clean, and still like the same room. */
+export const suggested = 70;
+/** How far the knob is turned when a sample is opened. A recording of one's own stays as it is at first. */
+const firstTurn: Record<SampleName, number> = { voice: suggested, keys: 60 };
 export const firstSound = ({ sample }: Pick<Source, "sample">, facts: Facts): Sound => polished(sample === "keys" ? "music" : "voice", sample ? firstTurn[sample] : 0, facts);
 
 const together = 4;

@@ -54,12 +54,8 @@
   align-content: center;
   justify-items: center;
 }
-.polish > .knob {
+.polish > .dial {
   max-width: 21.5rem;
-}
-.polish > p {
-  margin-block-start: -1.4rem;
-  font-size: 1.25rem;
 }
 .unit-keys {
   display: flex;
@@ -572,12 +568,8 @@
     justify-content: center;
     gap: 0.6rem;
   }
-  .polish > .knob {
+  .polish > .dial {
     max-width: 19rem;
-  }
-  .polish > p {
-    margin-block-start: -1rem;
-    font-size: 1rem;
   }
   .unit-keys > .main:last-child {
     flex: 1 1 14rem;

@@ -1,43 +1,29 @@
-/* The editor: one deck with the window, a row of modules below it, and beside
-   the window the meters and the export. On small screens those come last. */
+/* The editor. The first plate is the unit itself: the window with its keys, and
+   beside it the two instruments and the knob that moves them. Below it the file
+   that comes out, then the modules one by one. */
 body:has(.bench) {
   --wide: 112rem;
 }
 /* Something of one's own is about to open: the sample keeps out of sight. */
-[data-own] .bench :is(.title, .side, .modules, .screen, .status) {
+[data-own] .bench :is(.title, .front, .export, .modules, .screen, .status) {
   visibility: hidden;
 }
 .bench {
-  --beside: 22.6rem;
+  --beside: clamp(21rem, 25vw, 27rem);
   display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--beside);
+  gap: 13px;
   max-width: var(--wide);
   margin-inline: auto;
   padding: 0 var(--side) 1.5rem;
 }
 .deck {
-  grid-area: 1 / 1 / 2 / -1;
   display: grid;
   grid-template:
-    "file" auto
-    "window" minmax(17rem, 1fr)
-    "transport" auto / minmax(0, 1fr);
-  gap: 0.8rem;
-  padding-block: 0.8rem 1.1rem;
-  padding-inline: 1.1rem calc(var(--beside) + 1.4rem);
-}
-.side {
-  grid-area: 1 / 2;
-  position: relative;
-  display: grid;
-  align-content: space-between;
-  gap: 0.9rem;
-  padding-block: 1.1rem;
-  padding-inline-end: 1.1rem;
-}
-.rack,
-.more {
-  grid-column: 1 / -1;
+    "file front" auto
+    "window front" minmax(0, 1fr)
+    "transport front" auto / minmax(0, 1fr) var(--beside);
+  gap: 0.75rem 1.4rem;
+  padding: 0.8rem 1.1rem 1rem;
 }
 .file {
   grid-area: file;
@@ -72,6 +58,39 @@ body:has(.bench) {
   flex: none;
   gap: 0.6rem;
 }
+
+/* The instruments and the knob */
+.front {
+  grid-area: front;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 0.6rem;
+}
+.needles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.1rem;
+}
+.needles .meter p {
+  font-size: 0.9375rem;
+}
+.front .polish {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  gap: 0.6rem;
+}
+.front .dial {
+  place-self: center;
+  width: min(100%, clamp(13.5rem, 40vh - 3rem, 25rem));
+}
+.front .polish .choice button {
+  min-height: 2.4rem;
+}
+/* Always two lines high, so that nothing moves when the words change. */
+.front .hint {
+  min-height: 2.8em;
+}
+
 /* The window */
 .window {
   grid-area: window;
@@ -79,7 +98,7 @@ body:has(.bench) {
   position: relative;
   display: flex;
   flex-direction: column;
-  min-height: clamp(18.5rem, 100vh - 37rem, 38rem);
+  min-height: clamp(17rem, 100vh - 32rem, 40rem);
   overflow: clip;
 }
 .screen {
@@ -126,6 +145,21 @@ body:has(.bench) {
   color: #c3cfdc;
   font-size: 0.8125rem;
   line-height: 1.25;
+  pointer-events: none;
+}
+.screen .ceiling {
+  left: auto;
+  right: 2.5rem;
+  translate: 0 2px;
+  color: #ffb27a;
+}
+.screen .empty {
+  position: absolute;
+  inset: 24px 2.5rem 0;
+  display: grid;
+  place-content: center;
+  color: var(--glass-ink);
+  text-align: center;
   pointer-events: none;
 }
 .veil {
@@ -366,7 +400,7 @@ body:has(.bench) {
   flex: none;
   align-items: center;
   justify-content: space-between;
-  gap: 0 1rem;
+  gap: 0 0.75rem;
   min-height: 3.3rem;
   padding: 0.3rem 0.4rem;
   border-block-start: 1px solid var(--glass-line);
@@ -379,31 +413,49 @@ body:has(.bench) {
   flex-wrap: wrap;
 }
 .deeds .plain {
-  padding-inline: 0.5rem;
+  gap: 0.4rem;
+  padding-inline: 0.45rem;
 }
 .deeds .plain[aria-disabled] {
   color: var(--glass-soft);
 }
 /* Both take the same room, so that nothing moves when one follows the other. */
 .advice {
-  flex: 1 0 17rem;
+  display: flex;
+  flex: 1 0 16rem;
+  align-items: center;
   color: var(--glass-soft);
+}
+.advice p {
   text-wrap: balance;
+}
+.first-step {
+  min-height: 2.5rem;
+  margin-inline-start: auto;
+  margin-block-end: 3px;
+  background: #f2f5f9;
+  color: #18202b;
+  box-shadow: 0 4px 0 #7d8b9e;
+}
+.first-step.key:hover {
+  background: #ffffff;
+}
+.first-step.key:active {
+  box-shadow: 0 1px 0 #7d8b9e;
 }
 .marked {
   display: flex;
-  flex: 0 0 17rem;
+  flex: 0 0 16rem;
   align-items: center;
   justify-content: flex-end;
-  gap: 0.15rem;
 }
 .marked .field {
-  width: 5.25rem;
+  width: 5.1rem;
   height: 2rem;
   margin-inline-end: 0.35rem;
   box-shadow: 0 0 0 1px #5c6c7f;
 }
-@container window (max-width: 54rem) {
+@container window (max-width: 49rem) {
   .status {
     flex-direction: column;
     align-items: stretch;
@@ -412,12 +464,13 @@ body:has(.bench) {
   .advice,
   .marked {
     flex: none;
-    min-height: 2.6rem;
+    min-height: 2.75rem;
   }
   .advice {
-    display: grid;
-    align-items: center;
     padding-inline: 0.5rem;
+  }
+  .first-step {
+    margin-inline: 0;
   }
   .marked {
     justify-content: flex-start;
@@ -437,18 +490,24 @@ body:has(.bench) {
   .deeds .plain {
     flex-direction: column;
     justify-content: center;
-    gap: 0.2rem;
-    min-height: 3.9rem;
-    padding: 0.4rem 0.2rem;
+    gap: 0.15rem;
+    min-height: 3.5rem;
+    padding: 0.25rem 0.2rem;
     background: #1c2733;
+    font-size: 0.875rem;
     line-height: 1.15;
     text-align: center;
     hyphens: auto;
   }
   .advice,
   .marked {
-    min-height: 3rem;
-    margin-block-start: 0.35rem;
+    margin-block-start: 0.2rem;
+  }
+  .advice p {
+    line-height: 1.25;
+  }
+  .first-step {
+    flex: 1;
   }
   .marked .field {
     width: 6rem;
@@ -512,39 +571,37 @@ body:has(.bench) {
   font-variant-numeric: tabular-nums;
 }
 
-/* Transport */
+/* The keys below the window */
 .transport {
   grid-area: transport;
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template: "keys listening" auto "matching looks" auto / minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem 1.5rem;
+  gap: 0.75rem 1.25rem;
   padding-block-end: 4px;
 }
-.transport .keys,
+.keys,
 .listening,
+.matching,
 .looks {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 0.6rem;
 }
-.listening {
-  flex: 1 0 100%;
-  gap: 0.5rem 1.1rem;
+.keys {
+  grid-area: keys;
 }
-/* In one row the keys take the room between them. Below them the looks take the whole row. */
-.transport .keys {
-  flex: 1000 1 auto;
+.listening {
+  grid-area: listening;
+  justify-content: flex-end;
+}
+.matching {
+  grid-area: matching;
 }
 .looks {
-  flex: 1 1 auto;
-  flex-wrap: nowrap;
+  grid-area: looks;
+  justify-content: flex-end;
   gap: 0.45rem;
-}
-.looks .choice {
-  flex: 1 1 auto;
 }
 .looks .key {
   flex: none;
@@ -558,104 +615,69 @@ body:has(.bench) {
 .key.stop {
   padding-inline: 1.05rem;
 }
-.key.stop[aria-pressed="true"] {
+.key[aria-pressed="true"] {
   background: var(--ink);
   color: var(--ground);
 }
+/* Below the window of a small screen this key stands beside the words. */
+.listening > .key {
+  display: none;
+}
 .clock {
-  min-width: 12.5rem;
+  min-width: 12rem;
   margin-inline-start: 0.4rem;
   padding: 0.45rem 0.9rem;
   color: var(--live);
   font-size: 1.625rem;
   font-weight: 600;
   line-height: 1.25;
-  font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+.time {
+  font-variant-numeric: tabular-nums;
 }
 .clock small {
   color: var(--glass-soft);
   font-size: 1.0625rem;
 }
 
-/* Meters and figures */
-.master {
-  display: grid;
-  gap: 0.75rem;
+/* The file that comes out */
+.contents {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1.5rem;
 }
-.master .needles {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1.1rem;
+.contents .switch {
+  min-height: 2rem;
 }
-.master .meter p {
-  font-size: 0.9375rem;
-}
-.figures {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.9375rem;
-  line-height: 1.3;
-}
-.figures :is(td, th) {
-  padding: 0.24rem 0;
-  border-block-start: 1px solid var(--groove);
-  text-align: end;
-  font-variant-numeric: tabular-nums;
-}
-.figures thead :is(td, th) {
-  border: 0;
-}
-.figures th {
+.remark {
+  color: var(--ink);
   font-weight: 600;
-}
-.figures tbody th {
-  text-align: start;
-}
-.figures th span {
-  color: var(--soft);
-  font-weight: 400;
-}
-.figures td:last-child {
-  width: 26%;
-  font-weight: 700;
-}
-.figures td:nth-child(2) {
-  width: 26%;
-}
-
-/* Export */
-.export {
-  gap: 0.6rem;
 }
 .saving {
   display: flex;
-  flex-wrap: wrap;
   gap: 0.6rem;
-  margin-block: 0.1rem 0.35rem;
 }
-.saving .key {
-  flex: 1 1 auto;
-  padding-inline: 1rem;
-}
-/* There is always room for the line about the last file. */
-.proof {
-  min-height: 1.4em;
+.saving .key.big {
+  min-height: 3.1rem;
 }
 
-/* The modules */
+/* The modules: each with a window that takes the height its neighbours need */
 .modules {
   display: grid;
-  grid-template-columns: 1.05fr 1.15fr repeat(4, 1fr);
+  grid-template-columns: 1.02fr 0.98fr 0.9fr 1.2fr 0.9fr 1.12fr;
   gap: 13px 7px;
-  margin-block-start: 14px;
 }
 .module {
   display: grid;
   align-content: start;
-  gap: 0.45rem;
+  gap: 0.5rem;
   min-width: 0;
   padding: 0.75rem 0.85rem 0.9rem;
+}
+.module:has(.drawing) {
+  grid-template-rows: auto minmax(8rem, 1fr);
 }
 .module header {
   display: flex;
@@ -671,10 +693,6 @@ body:has(.bench) {
 .module .switch {
   min-height: 2rem;
 }
-.module .knob {
-  width: min(100%, 12.5rem);
-  margin: -0.25rem auto -0.6rem;
-}
 .module .control label {
   font-size: 1rem;
 }
@@ -686,13 +704,6 @@ body:has(.bench) {
 .module .fader {
   height: 1.75rem;
 }
-.module .hint {
-  font-size: 0.9375rem;
-}
-.hint.warn {
-  color: var(--red);
-  font-weight: 600;
-}
 .module .choice button {
   padding-inline: 0.25rem;
   font-size: 1rem;
@@ -702,32 +713,103 @@ body:has(.bench) {
   gap: 0.3rem;
   font-weight: 600;
 }
-.drawing {
-  margin-block-end: 0.2rem;
+.module > .plain {
+  justify-self: start;
+  margin-inline-start: -0.55rem;
 }
-.aims {
-  display: grid;
-  gap: 1px;
-  margin-inline: -0.55rem;
+/* Orange is for what works on the sound. Switched off, a module goes grey. */
+.module[data-off] {
+  --live: #95a4b6;
+  --orange: var(--idle);
+}
+.drawing {
+  position: relative;
+  min-height: 8rem;
+}
+.drawing .graph {
+  position: absolute;
+  inset: 0;
+}
+.hint.warn {
+  color: var(--red);
+  font-weight: 600;
+}
+.hint.much {
+  color: var(--amber);
+  font-weight: 600;
+}
+.hint.much::before {
+  content: "";
+  display: inline-block;
+  width: 0.7rem;
+  height: 0.7rem;
+  margin-inline-end: 0.45rem;
+  border-radius: 50%;
+  background: #f0a21c;
+  box-shadow: 0 0 0 1.5px var(--ink);
 }
 .aims button {
-  justify-content: space-between;
-  min-height: 1.9rem;
+  display: grid;
+  justify-items: center;
   font-variant-numeric: tabular-nums;
 }
-.aims button[aria-pressed="true"] {
-  box-shadow: inset 4px 0 0 var(--orange);
+.aims span + span {
+  font-weight: 400;
 }
-[dir="rtl"] .aims button[aria-pressed="true"] {
-  box-shadow: inset -4px 0 0 var(--orange);
+
+/* All figures side by side, on glass like everything that is measured */
+.readings {
+  grid-template-rows: auto 1fr;
 }
-.module.lengths {
+.readings .glass {
+  padding-block: 0.25rem;
+}
+.figures {
+  width: 100%;
+  height: 100%;
+  border-collapse: collapse;
+  line-height: 1.25;
+}
+.figures :is(td, th) {
+  padding: 0.3rem 0;
+  border-block-start: 1px solid var(--glass-line);
+  font-weight: 400;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.figures tr > :first-child {
+  padding-inline-start: 0.75rem;
+  text-align: start;
+}
+.figures tr > :last-child {
+  padding-inline: 0.5rem 0.75rem;
+}
+.figures thead :is(td, th) {
+  border: 0;
+  color: var(--glass-soft);
+  font-size: 0.9375rem;
+}
+.figures th span {
+  color: var(--glass-soft);
+  font-size: 0.875rem;
+}
+.figures td {
+  white-space: nowrap;
+}
+.figures td:last-child {
+  color: var(--live);
+  font-size: 1.1875rem;
+  font-weight: 600;
+}
+
+/* The length in numbers */
+.lengths {
   grid-column: 1 / -1;
   display: flex;
   flex-wrap: wrap;
   align-items: end;
   gap: 0.6rem 1.1rem;
-  padding-block: 0.65rem 0.9rem;
+  padding: 0.65rem 0.85rem 0.9rem;
 }
 .cell {
   display: grid;
@@ -765,7 +847,7 @@ body:has(.bench) {
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 0.25rem 1.5rem;
-  margin-block-start: 1.4rem;
+  margin-block-start: 0.6rem;
   color: var(--soft);
 }
 .more .plain {
@@ -791,16 +873,25 @@ body:has(.bench) {
 
 @media (min-width: 62.001rem) {
   .export {
-    position: static;
+    position: relative;
     display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 0.5rem 1rem;
     width: auto;
     height: auto;
     margin: 0;
-    padding: 0;
+    padding: 0.8rem 1.1rem 0.7rem;
     border: 0;
-    background: none;
     color: inherit;
     overflow: visible;
+  }
+  /* As wide as the two choices above it */
+  .export .saving {
+    grid-column: 2 / -1;
+  }
+  .export .main {
+    flex: 1;
   }
 }
 @media (max-width: 88rem) {
@@ -810,11 +901,13 @@ body:has(.bench) {
 }
 @media (max-width: 75rem) {
   .bench {
-    --beside: 20.5rem;
+    --beside: 19rem;
   }
-  .saving .key {
-    padding-inline: 0.75rem;
-    font-size: 1.0625rem;
+  .transport {
+    grid-template: "keys keys" auto "listening listening" auto "matching looks" auto / minmax(0, 1fr) auto;
+  }
+  .listening {
+    justify-content: flex-start;
   }
   .title h1 {
     display: -webkit-box;
@@ -824,37 +917,67 @@ body:has(.bench) {
     overflow-wrap: anywhere;
   }
 }
-
-/* No room beside the window: the meters move below the modules, and the bar
-   at the lower edge of the screen holds what has to be at hand. */
+/* No room beside the window: the front stands below it, and the bar at the
+   lower edge of the screen holds what has to be at hand. */
 @media (max-width: 62rem) {
   .bench {
     display: block;
     padding-inline: 0.5rem;
   }
   .deck {
-    grid-template-rows: auto auto auto;
+    display: grid;
+    grid-template: "file" auto "window" auto "front" auto "transport" auto / minmax(0, 1fr);
     gap: 0.6rem;
     padding: 0.5rem 0.55rem 0.8rem;
   }
   .window {
-    height: clamp(22rem, 50vh, 30rem);
+    height: clamp(15rem, 36svh, 28rem);
     min-height: 0;
   }
   .file {
     padding-inline: 0.35rem;
   }
-  .side {
-    display: block;
-    margin-block-start: 1.5rem;
-    padding: 0 0.5rem;
+  .front {
+    grid-template: "dial needles" auto "dial kinds" auto "dial hint" 1fr / minmax(0, 17rem) minmax(0, 1fr);
+    gap: 0.75rem 1.5rem;
+    padding: 0.25rem 0.35rem;
   }
-  .master {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    align-items: center;
-    gap: 2rem;
+  .front .polish {
+    display: contents;
+  }
+  .front .dial {
+    grid-area: dial;
+    width: 100%;
+  }
+  .front .needles {
+    grid-area: needles;
+  }
+  .front .choice {
+    grid-area: kinds;
+  }
+  .front .hint {
+    grid-area: hint;
+  }
+  .front .polish .choice button {
+    min-height: 2.75rem;
+  }
+  /* The bar has these. */
+  .keys {
+    display: none;
+  }
+  .listening > .key {
+    display: inline-flex;
+    flex: none;
+  }
+  .transport {
+    grid-template: "listening looks" auto "matching matching" auto / minmax(0, 1fr) auto;
+    gap: 0.6rem;
+  }
+  .rack {
+    margin-block-start: 13px;
   }
   .more {
+    margin-block-start: 1.25rem;
     padding-inline: 0.5rem;
   }
   .more .plain {
@@ -879,15 +1002,26 @@ body:has(.bench) {
   .dock .play {
     width: 3.75rem;
   }
+  .dock p {
+    display: grid;
+    line-height: 1.25;
+  }
+  .dock .time {
+    white-space: nowrap;
+  }
+  .dock small {
+    color: var(--soft);
+    font-size: 0.9375rem;
+  }
   .dock strong {
-    font-size: 1.1875rem;
+    font-size: 1.125rem;
   }
   main:has(.dock) + .foot {
     padding-block-end: 7.5rem;
   }
   /* Messages stand above the bar. */
-  body:has(.dock) .k-toasts {
-    bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  body:has(.dock) {
+    --k-toast-bottom: calc(5.5rem + env(safe-area-inset-bottom));
   }
   .export:popover-open {
     position: fixed;
@@ -900,7 +1034,6 @@ body:has(.bench) {
     padding: 1.2rem 1rem calc(1.25rem + env(safe-area-inset-bottom));
     border: 0;
     border-radius: 12px 12px 0 0;
-    background: var(--panel);
     color: var(--ink);
     gap: 0.8rem;
   }
@@ -909,6 +1042,14 @@ body:has(.bench) {
   }
   .export .choice button {
     min-height: 2.75rem;
+  }
+  .export .saving {
+    flex-wrap: wrap;
+    margin-block-end: 4px;
+  }
+  .export .saving .key {
+    flex: 1 1 auto;
+    padding-inline: 1rem;
   }
 }
 
@@ -926,28 +1067,24 @@ body:has(.bench) {
   .title p {
     font-size: 0.875rem;
   }
-  .master {
+  /* The sheet for the export says it as well. */
+  .title .format {
+    display: none;
+  }
+  .front {
+    grid-template: "dial needles" auto "kinds kinds" auto "hint hint" auto / minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: 0.6rem 0.75rem;
+  }
+  .front .needles {
     grid-template-columns: minmax(0, 1fr);
-    gap: 0.75rem;
+    align-content: center;
+    gap: 0.5rem;
   }
-  .transport .play {
-    padding-inline: 1.4rem;
+  .front .hint {
+    min-height: 0;
   }
-  /* Hours do not fit beside the keys. Then the clock takes a row of its own. */
-  .clock {
-    flex: 1 0 auto;
-    min-width: 0;
-    margin: 0;
-    padding: 0.55rem 0.7rem;
-    font-size: 1.3125rem;
-  }
-  .clock small {
-    font-size: 0.9375rem;
-  }
-  .transport .keys,
-  .transport .looks,
-  .listening .choice {
-    width: 100%;
+  .transport {
+    grid-template: "listening" auto "matching" auto "looks" auto / minmax(0, 1fr);
   }
   .transport .choice {
     flex: 1;
@@ -957,44 +1094,42 @@ body:has(.bench) {
     padding-inline: 0.3rem;
     font-size: 1rem;
   }
-  .listening:not([data-monitor="original"]) .switch {
+  .matching:not([data-monitor="original"]):not(:has(.hint)) {
     display: none;
   }
   .tabs {
     position: sticky;
     z-index: 4;
     top: 0;
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 3px;
-    margin: 14px -0.5rem 0;
+    margin: 13px -0.5rem 0;
     padding: 0.4rem 0.5rem;
-    overflow-x: auto;
     background: var(--ground);
-    scrollbar-width: none;
   }
   .tabs button {
-    flex: none;
     min-height: 2.75rem;
-    padding-inline: 0.95rem;
+    padding: 0.2rem 0.3rem;
     border: 0;
     border-radius: 6px;
-    background: none;
+    background: color-mix(in srgb, var(--ink) 8%, transparent);
     font-weight: 600;
+    line-height: 1.15;
   }
   .tabs button[aria-pressed="true"] {
     background: var(--ink);
     color: var(--ground);
   }
   .modules {
-    display: block;
     margin-block-start: 0.35rem;
+    grid-template-columns: minmax(0, 1fr);
   }
-  .module,
-  .module.lengths {
+  .module:not(.readings),
+  .lengths {
     display: none;
     padding: 0.9rem 1rem 1.2rem;
   }
-  .modules[data-shown="polish"] [data-panel="polish"],
   .modules[data-shown="noise"] [data-panel="noise"],
   .modules[data-shown="cuts"] [data-panel="cuts"],
   .modules[data-shown="gate"] [data-panel="gate"],
@@ -1021,8 +1156,7 @@ body:has(.bench) {
   .module .fader {
     height: 2.4rem;
   }
-  .module .choice button,
-  .aims button {
+  .module .choice button {
     min-height: 2.75rem;
   }
   .cell.sum {
@@ -1035,24 +1169,6 @@ body:has(.bench) {
   .length-keys .plain {
     min-height: 2.75rem;
   }
-  .module .knob {
-    width: min(100%, 16rem);
-  }
-}
-@media (max-width: 24rem) {
-  .transport .keys {
-    gap: 0.4rem;
-  }
-  .transport .play {
-    padding-inline: 1rem;
-  }
-  .clock {
-    padding: 0.6rem 0.55rem;
-    font-size: 1.1875rem;
-  }
-  .clock small {
-    font-size: 0.875rem;
-  }
 }
 /* A tablet shows all modules, but is used with fingers as well. */
 @media (pointer: coarse) {
@@ -1064,7 +1180,6 @@ body:has(.bench) {
     height: 2.4rem;
   }
   .module .choice button,
-  .aims button,
   .deeds .plain,
   .transport .choice button {
     min-height: 2.75rem;

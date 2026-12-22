@@ -3,6 +3,7 @@ export { type App, apps, appOf, besidesOf, type Kind, kindsOf, takersOf } from "
 export { type Command, runCommand, useCommands } from "./commands";
 export { copy } from "./copy";
 export { type Draft, useDraft } from "./draft";
+export { edited } from "./edits";
 export { type History, useHistory } from "./history";
 export { accepts, type How, type Intake, useIntake } from "./intake";
 export { Kit } from "./Kit";

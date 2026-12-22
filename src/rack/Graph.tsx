@@ -100,8 +100,8 @@ export function Graph({ kind, sound, gain, change, material, width, height }: Bo
   const box = { width, height };
   const zero = heightOf(0, height);
   return (
-    <div className="graph glass" data-ltr="" style={{ height }}>
-      {width > 0 && (
+    <div className="graph glass" data-ltr="">
+      {width > 0 && height > 0 && (
         <>
           <svg width={width} height={height} aria-hidden="true">
             <Backdrop kind={kind} material={material} gain={gain} width={width} height={height} />

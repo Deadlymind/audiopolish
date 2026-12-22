@@ -127,11 +127,15 @@
   "Split a group’s expenses and see who owes whom.": "分摊团体开销，看清谁欠谁钱。",
   "Discover the patterns in a WhatsApp chat export.": "从 WhatsApp 聊天记录导出文件中发现规律。",
   "Look back at the chat": "回顾聊天",
-  "See where your time goes with a calendar breakdown.": "通过日历分析，看清时间都花在哪里。",
+  "See how much time meetings take and what they leave in one piece.": "看看会议占用了多少时间，又留下多少完整的时间。",
   "See where the time went": "查看时间去向",
   "Copied": "已复制",
   "The browser did not allow copying.": "浏览器不允许复制。",
   "Click the page once and try again.": "请先点击一下页面，然后重试。",
   "Goes well with {app}": "与 {app} 搭配使用",
-  "Apps": "应用"
+  "Apps": "应用",
+  "You also changed this in another tab. Here is the newer version.": "您在另一个标签页中也改过这份内容。这是较新的版本。",
+  "Show the other one": "显示另一个版本",
+  "This is the version from the other tab.": "这是另一个标签页中的版本。",
+  "Switch back": "切换回来"
 }

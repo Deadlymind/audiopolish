@@ -127,11 +127,15 @@
   "Split a group’s expenses and see who owes whom.": "Bagi pengeluaran grup dan lihat siapa berutang ke siapa.",
   "Discover the patterns in a WhatsApp chat export.": "Temukan pola dari ekspor chat WhatsApp.",
   "Look back at the chat": "Tengok kembali chatnya",
-  "See where your time goes with a calendar breakdown.": "Lihat ke mana waktu Anda habis lewat rincian kalender.",
+  "See how much time meetings take and what they leave in one piece.": "Lihat berapa banyak waktu yang dihabiskan rapat dan berapa yang tersisa tanpa terpotong.",
   "See where the time went": "Lihat ke mana waktu habis",
   "Copied": "Disalin",
   "The browser did not allow copying.": "Browser tidak mengizinkan penyalinan.",
   "Click the page once and try again.": "Klik halaman sekali, lalu coba lagi.",
   "Goes well with {app}": "Cocok dipakai bersama {app}",
-  "Apps": "Aplikasi"
+  "Apps": "Aplikasi",
+  "You also changed this in another tab. Here is the newer version.": "Anda juga mengubah ini di tab lain. Ini versi yang lebih baru.",
+  "Show the other one": "Tampilkan yang lain",
+  "This is the version from the other tab.": "Ini versi dari tab lain.",
+  "Switch back": "Beralih kembali"
 }

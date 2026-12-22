@@ -127,11 +127,15 @@
   "Split a group’s expenses and see who owes whom.": "Verdeel de uitgaven van een groep en zie wie wie betaalt.",
   "Discover the patterns in a WhatsApp chat export.": "Ontdek patronen in een geëxporteerde WhatsApp-chat.",
   "Look back at the chat": "Op de chat terugblikken",
-  "See where your time goes with a calendar breakdown.": "Zie waar je tijd naartoe gaat met een analyse van je agenda.",
+  "See how much time meetings take and what they leave in one piece.": "Zie hoeveel tijd vergaderingen kosten en wat ze aan één stuk overlaten.",
   "See where the time went": "Zien waar de tijd bleef",
   "Copied": "Gekopieerd",
   "The browser did not allow copying.": "De browser stond kopiëren niet toe.",
   "Click the page once and try again.": "Klik één keer op de pagina en probeer het opnieuw.",
   "Goes well with {app}": "Past goed bij {app}",
-  "Apps": "Apps"
+  "Apps": "Apps",
+  "You also changed this in another tab. Here is the newer version.": "Je hebt dit ook in een ander tabblad gewijzigd. Dit is de nieuwste versie.",
+  "Show the other one": "De andere tonen",
+  "This is the version from the other tab.": "Dit is de versie uit het andere tabblad.",
+  "Switch back": "Terugwisselen"
 }

@@ -82,7 +82,7 @@ export function Needle({ label, text, unit, low, high, marks, value, live, goal,
           );
         })}
         {goal !== undefined && <path className="goal" d={`M${at(84, angle(goal)).join(" ")}L${at(74, angle(goal) - 3.4).join(" ")}L${at(74, angle(goal) + 3.4).join(" ")}Z`} />}
-        <text x={100} y={82}>
+        <text className="unit" x={9} y={100}>
           {unit}
         </text>
         <line ref={needle} className="needle" x1={middle.x} y1={middle.y} x2={middle.x} y2={middle.y - 95} transform={`rotate(${firstAngle.toFixed(2)} ${middle.x} ${middle.y})`} />

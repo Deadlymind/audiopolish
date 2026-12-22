@@ -11,6 +11,10 @@ export const rulerHeight = 24;
 const steps = [0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600];
 
 export type Plot = { width: number; height: number; view: Stretch };
+/** Air above the highest peak, in pixels. */
+const margin = 4;
+/** The middle line of the wave, and how far a peak at full height reaches from it. */
+export const middleOf = (height: number): { middle: number; half: number } => ({ middle: rulerHeight + (height - rulerHeight) / 2, half: (height - rulerHeight) / 2 - margin });
 export const placeIn = ({ width, view }: Plot, moment: number): number => ((moment - view.from) / (view.to - view.from)) * width;
 
 export function drawRuler(context: CanvasRenderingContext2D, plot: Plot, font: string): void {
@@ -77,19 +81,40 @@ export function gainsFor({ view }: Plot, count: number, parts: readonly Stretch[
   return gains;
 }
 
-/** One bar per column. `top` cuts off what the limiter does not let through. */
-export function drawWave(context: CanvasRenderingContext2D, plot: Plot, count: number, columns: Columns, colour: string, gains?: Float32Array, top = 1): void {
-  const middle = rulerHeight + (plot.height - rulerHeight) / 2;
-  const half = (plot.height - rulerHeight) / 2 - 4;
+/** Levels worth a line, in dBFS, and where the limiter begins. Those outside the window and those too close to the middle are left out. */
+export function levelLines(height: number, lift: number, ceiling: number | null): { level: number; y: number; ceiling?: true }[] {
+  const { middle, half } = middleOf(height);
+  const lines = [-6, -12, -24].map((level) => ({ level, y: middle - toGain(level) * lift * half }));
+  const seen = lines.filter(({ y }) => y >= rulerHeight + 10 && y <= middle - 16);
+  const top = ceiling === null ? -1 : middle - toGain(ceiling) * lift * half;
+  return ceiling !== null && top >= rulerHeight ? [...seen, { level: ceiling, y: top, ceiling: true }] : seen;
+}
+
+/** The same distance above and below the middle. */
+export function drawLevels(context: CanvasRenderingContext2D, { width, height }: Plot, lines: ReturnType<typeof levelLines>): void {
+  const { middle } = middleOf(height);
+  for (const line of lines) {
+    context.fillStyle = line.ceiling ? "#8d5a3a" : "#26333f";
+    for (const y of [line.y, 2 * middle - line.y]) {
+      if (line.ceiling) for (let x = 0; x < width; x += 9) context.fillRect(x, Math.round(y), 5, 1);
+      else context.fillRect(0, Math.round(y), width, 1);
+    }
+  }
+}
+
+/** One bar per column. `top` cuts off what the limiter does not let through, `lift` makes everything larger. */
+export function drawWave(context: CanvasRenderingContext2D, plot: Plot, count: number, columns: Columns, colour: string, lift: number, gains?: Float32Array, top = 1): void {
+  const { middle, half } = middleOf(plot.height);
   const step = plot.width / count;
+  const reach = (value: number) => middle - clamp(clamp(value, -top, top) * lift, -1, 1) * half;
   context.fillStyle = colour;
   context.beginPath();
   for (let column = 0; column < count; column += 1) {
     const gain = gains ? gains[column] : 1;
     if (gains && !gain) continue;
     const [low, high] = columns(column);
-    const from = middle - clamp(high * gain, -top, top) * half;
-    const to = middle - clamp(low * gain, -top, top) * half;
+    const from = reach(high * gain);
+    const to = reach(low * gain);
     const thick = Math.max(1, to - from);
     context.rect(column * step, (from + to - thick) / 2, step, thick);
   }

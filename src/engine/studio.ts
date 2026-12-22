@@ -6,13 +6,13 @@ import { crcZip } from "@/audio/bytes";
 import { keptParts, lengthOfParts } from "@/audio/edits";
 import { FlacWriter } from "@/audio/flac";
 import { histogramBin, histogramSize } from "@/audio/gate";
-import { type Grains, GrainMeter, lineUp, metersOf, noiseIn, read, solve, type Solved } from "@/audio/grains";
+import { type Grains, GrainMeter, lineUp, metersOf, noiseIn, read, solve, type Solved, withoutNoise } from "@/audio/grains";
 import { makeKeys } from "@/audio/keys";
 import { LoudnessMeter, PeakMeter } from "@/audio/loudness";
 import type { NoiseProfile } from "@/audio/noise";
 import { clamp, type PCM, type Samples, silence, toDecibels, toGain } from "@/audio/pcm";
 import { spectrogram } from "@/audio/picture";
-import { type Edit, polished, type Sound } from "@/audio/settings";
+import { bothSpeakers, type Edit, polished, type Sound } from "@/audio/settings";
 import { makeVoice } from "@/audio/voice";
 import { readWavHeader, readWavSamples, WavWriter } from "@/audio/wav";
 import { Compressor } from "./encode";
@@ -65,9 +65,13 @@ class Shelf<T> {
 }
 
 type Recording = { pcm: PCM; raw: Grains; heard: Listened; seconds: number };
-/** What is known about a treated version of it. `seen` says how often each level arrived at the gate, and is empty without one. */
+/** The recording as some settings make it. `kind` says which modules are at work, whatever they are set to. */
+type Version = { key: string; kind: string; treated: Treated; clicks: readonly Repair[] };
+/** What is known about it. `seen` says how often each level arrived at the gate, and is empty without one. */
 type Measured = { grains: Grains; seen: Float32Array };
 type Tell = (shape: Shape & { from: number }) => void;
+/** A run of the playback: what is rendered, and how its gain follows from the result, which may be measured only later. */
+type Stream = { turn: number; renderer: Renderer; length: number; at: number; back: number; loop: boolean; key: string; sound: Sound; edit: Edit; gainOf: (result: Solved) => number };
 
 export class Studio {
   private recording: Recording | null = null;
@@ -75,7 +79,9 @@ export class Studio {
   private profiles = new Shelf<NoiseProfile>(() => 6);
   private treated = new Shelf<Treated>(() => this.versions);
   private measured = new Shelf<Measured>(() => (this.big ? 3 : 40));
-  private stream: { turn: number; renderer: Renderer; length: number; at: number; back: number; loop: boolean } | null = null;
+  private stream: Stream | null = null;
+  /** The version measured last. The next one of its kind will be much like it. */
+  private newest: { kind: string; grains: Grains } | null = null;
 
   /** More than about two minutes: then every pass counts. */
   private get big(): boolean {
@@ -110,7 +116,7 @@ export class Studio {
       yield 0.6 + (0.4 * at) / length;
     }
     const raw = meter.grains;
-    const heard = listen(pcm, raw);
+    const heard = listen(pcm, raw, meter.lone);
     const seconds = length / pcm.rate;
     this.recording = { pcm, raw, heard, seconds };
     this.repairs = new Shelf(() => 3);
@@ -118,6 +124,7 @@ export class Studio {
     this.treated = new Shelf(() => this.versions);
     this.measured = new Shelf(() => (this.big ? 3 : 40));
     this.stream = null;
+    this.newest = null;
     return { rate: pcm.rate, channels: pcm.channels.length, had, seconds, facts: heard.facts, pauses: heard.pauses, levels: heard.levels, low: raw.low, high: raw.high };
   }
 
@@ -146,25 +153,28 @@ export class Studio {
     return { rate: header.rate, channels };
   }
 
-  /** The recording after noise reduction, cuts and gate. Computed when it is read. */
-  private *treat(sound: Sound | null, removed = false): Steps<{ key: string; treated: Treated; clicks: readonly Repair[] }> {
+  /** The recording after click repair, noise reduction, cuts and gate, or only what the first of them take away. Computed when it is read. */
+  private *treat(sound: Sound | null, removed = false): Steps<Version> {
     const { pcm, heard } = this.now;
     const plain = sound ?? { ...polished("voice", 0), mono: false };
     const { noise, cuts, gate, mono } = plain;
+    const { side } = heard.facts;
     const quiet = noise.quiet ?? heard.facts.quiet;
+    const hum = cuts.on ? cuts.hum : 0;
     const reduces = noise.on && noise.reduction > 0 && quiet !== null;
-    const clicks = noise.clicks > 0 ? yield* this.clicks(noise.clicks) : [];
-    const key = JSON.stringify([reduces && [noise.reduction, noise.sensitivity, quiet], noise.clicks, cuts.on && !removed && [cuts.low, cuts.high, cuts.hum], gate.on && !removed && [gate.threshold, gate.range], mono, removed]);
+    const clicks = noise.on && noise.clicks > 0 ? yield* this.clicks(noise.clicks) : [];
+    const key = JSON.stringify([reduces && [noise.reduction, noise.sensitivity, quiet], clicks.length > 0 && noise.clicks, hum, cuts.on && !removed && [cuts.low, cuts.high], gate.on && !removed && [gate.threshold, gate.range], mono, removed]);
+    const kind = JSON.stringify([reduces, hum, cuts.on, gate.on, mono]);
     const known = this.treated.get(key);
-    if (known) return { key, treated: known, clicks };
+    if (known) return { key, kind, treated: known, clicks };
     let profile: NoiseProfile | null = null;
     if (reduces) {
-      const name = JSON.stringify([quiet, mono]);
-      profile = this.profiles.get(name) ?? this.profiles.put(name, learnFrom(pcm, quiet, mono));
+      const name = JSON.stringify([quiet, mono, hum]);
+      profile = this.profiles.get(name) ?? this.profiles.put(name, learnFrom(pcm, quiet, { mono, side, hum }));
       yield 0;
     }
-    const source: Source = { pcm, sound: { ...plain, noise: { ...noise, on: reduces } }, profile, repairs: clicks, removed };
-    return { key, treated: this.treated.put(key, new Treated(source, this.big ? 24_000_000 : 48_000_000)), clicks };
+    const source: Source = { pcm, sound: { ...plain, noise: { ...noise, on: reduces } }, profile, repairs: clicks, side, removed };
+    return { key, kind, treated: this.treated.put(key, new Treated(source, this.big ? 24_000_000 : 48_000_000)), clicks };
   }
 
   private *clicks(sensitivity: number): Steps<Repair[]> {
@@ -182,7 +192,7 @@ export class Studio {
     return this.repairs.put(name, found);
   }
 
-  private *measure(key: string, treated: Treated, tell?: Tell): Steps<Measured> {
+  private *measure({ key, kind, treated }: Version, tell?: Tell): Steps<Measured> {
     const known = this.measured.get(key);
     if (known) return known;
     const meter = new GrainMeter(treated.rate, treated.channels, treated.length);
@@ -200,8 +210,13 @@ export class Studio {
       }
       yield (index + 1) / treated.chunks;
     }
+    const { grains } = meter;
+    this.newest = { kind, grains };
+    const { stream } = this;
+    // Playback that had to begin with an estimate goes on at the right level.
+    if (stream?.key === key) stream.renderer.glide(stream.gainOf(solve(this.line(grains, stream.edit), stream.sound)));
     // A copy: the gate goes on counting when parts of the recording are computed again.
-    return this.measured.put(key, { grains: meter.grains, seen: treated.seen.slice() });
+    return this.measured.put(key, { grains, seen: treated.seen.slice() });
   }
 
   private line(grains: Grains, edit: Edit, faded = true) {
@@ -211,8 +226,8 @@ export class Studio {
 
   *weigh({ sound, edit }: Orders["weigh"]["order"], tell?: Tell): Steps<Weighed> {
     const { raw, heard, pcm } = this.now;
-    const { key, treated, clicks } = yield* this.treat(sound);
-    const { grains, seen } = yield* this.measure(key, treated, tell);
+    const version = yield* this.treat(sound);
+    const { grains, seen } = yield* this.measure(version, tell);
     const parts = keptParts(edit, heard.pauses);
     const line = this.line(grains, edit);
     const after = solve(line, sound);
@@ -222,6 +237,9 @@ export class Studio {
     const levels = new Float32Array(histogramSize);
     if (seen.length) levels.set(seen);
     else for (const peak of grains.peak) levels[histogramBin(toDecibels(peak))] += 1;
+    // A click in both channels is one click.
+    const moments: number[] = [];
+    for (const from of version.clicks.map(({ from }) => from / pcm.rate).sort((a, b) => a - b)) if (!moments.length || from - moments[moments.length - 1] > 0.005) moments.push(from);
     return {
       after,
       before: read(plain, 0, null),
@@ -231,36 +249,43 @@ export class Studio {
       seconds: lengthOfParts(parts),
       shape: { low: grains.low, high: grains.high },
       levels,
-      clicks: [...new Set(clicks.map(({ from }) => from / pcm.rate))],
+      clicks: moments,
     };
   }
 
-  /** The gain for the result: exact when it is known or quickly found, otherwise judged by the untreated recording. */
-  private *gainFor(sound: Sound, edit: Edit): Steps<Solved> {
-    const { key, treated } = yield* this.treat(sound);
-    if (this.now.seconds > patience && !this.measured.get(key)) return solve(this.line(this.now.raw, edit), sound);
-    const { grains } = yield* this.measure(key, treated);
+  /** What the level has to do for the result: exact when it is known or quickly found, otherwise a guess that is put right once it is measured. */
+  private *solved(version: Version, sound: Sound, edit: Edit): Steps<Solved> {
+    const { raw, seconds, heard, pcm } = this.now;
+    const { noise, cuts, mono } = sound;
+    let grains: Grains;
+    if (seconds <= patience || this.measured.get(version.key)) ({ grains } = yield* this.measure(version));
+    else if (this.newest?.kind === version.kind) ({ grains } = this.newest);
+    else grains = withoutNoise(raw, noise.quiet ?? heard.facts.quiet, cuts.on && cuts.hum ? 1 : noise.on ? 1 - toGain(-noise.reduction) ** 2 : 0, mono ? 1 / pcm.channels.length : 1);
     return solve(this.line(grains, edit), sound);
   }
 
   *play({ turn, sound, edit, monitor, from, to, back, loop, matched }: Orders["play"]["order"]): Steps<Chunk> {
     const { heard, raw } = this.now;
     const parts = keptParts(edit, heard.pauses);
-    const { gain, loudness } = yield* this.gainFor(sound, edit);
-    let renderer: Renderer;
-    if (monitor === "original") {
-      const { treated } = yield* this.treat(null);
-      const own = matched ? read(this.line(raw, edit, false), 0, null).loudness : 0;
-      // The louder one always seems better. At equal loudness only the difference is left.
-      renderer = new Renderer(treated, { parts, fadeIn: 0, fadeOut: 0, reverse: edit.reverse, gain: matched && Number.isFinite(own) ? loudness - own : 0, ceiling: matched ? 0 : null });
-    } else {
-      const { treated } = yield* this.treat(sound, monitor === "removed");
-      renderer = new Renderer(treated, { parts, fadeIn: edit.fadeIn, fadeOut: edit.fadeOut, reverse: edit.reverse, gain, ceiling: sound.limiter.on ? sound.limiter.ceiling : null });
-    }
+    const result = yield* this.treat(sound);
+    const original = monitor === "original";
+    const { treated } = original ? yield* this.treat(null) : monitor === "removed" ? yield* this.treat(sound, true) : result;
+    const own = original && matched ? read(this.line(raw, edit, false), 0, null).loudness : 0;
+    // One channel comes out of both speakers, which adds to its loudness.
+    const twice = (one: Treated) => (one.channels === 1 ? bothSpeakers : 0);
+    // The louder one always seems better. At equal loudness only the difference is left.
+    const gainOf = ({ gain, loudness }: Solved) => (!original ? gain : matched && Number.isFinite(own) && Number.isFinite(loudness) ? loudness + twice(result.treated) - own - twice(treated) : 0);
+    const gain = gainOf(yield* this.solved(result, sound, edit));
+    const renderer = new Renderer(
+      treated,
+      original
+        ? { parts, fadeIn: 0, fadeOut: 0, reverse: edit.reverse, gain, ceiling: matched ? 0 : null }
+        : { parts, fadeIn: edit.fadeIn, fadeOut: edit.fadeOut, reverse: edit.reverse, gain, ceiling: sound.limiter.on ? sound.limiter.ceiling : null },
+    );
     const at = Math.min(renderer.length - 1, Math.max(0, Math.round(from * renderer.rate)));
     if (at > 0) renderer.seek(at);
     const length = to === null ? renderer.length : Math.min(renderer.length, Math.max(at + 1, Math.round(to * renderer.rate)));
-    this.stream = { turn, renderer, length, at, back: Math.min(length - 1, Math.max(0, Math.round(back * renderer.rate))), loop };
+    this.stream = { turn, renderer, length, at, back: Math.min(length - 1, Math.max(0, Math.round(back * renderer.rate))), loop, key: result.key, sound, edit, gainOf };
     return yield* this.more({ turn, seconds: 0.2 });
   }
 
@@ -283,13 +308,15 @@ export class Studio {
   *picture({ sound, removed, look }: Orders["picture"]["order"]): Steps<Uint8Array<ArrayBuffer>> {
     const { treated } = yield* this.treat(sound, removed);
     const { channels } = treated;
+    const { side } = this.now.heard.facts;
     let piece: Samples[] = [];
     return yield* spectrogram(
       (from, into) => {
         if (channels === 1) return treated.read(from, [into]);
         if (piece[0]?.length !== into.length) piece = silence(channels, into.length);
         treated.read(from, piece);
-        for (let at = 0; at < into.length; at += 1) into[at] = (piece[0][at] + piece[1][at]) / 2;
+        if (side !== null) into.set(piece[side]);
+        else for (let at = 0; at < into.length; at += 1) into[at] = (piece[0][at] + piece[1][at]) / 2;
       },
       treated.rate,
       look,
@@ -322,9 +349,10 @@ export class Studio {
   }
 
   *write({ sound, edit, output, summed }: Orders["write"]["order"]): Steps<Written> {
-    const { key, treated } = yield* this.treat(sound);
-    const known = this.measured.get(key) !== undefined;
-    const { grains } = yield* within(this.measure(key, treated), 0, known ? 0 : 0.5);
+    const version = yield* this.treat(sound);
+    const { treated } = version;
+    const known = this.measured.get(version.key) !== undefined;
+    const { grains } = yield* within(this.measure(version), 0, known ? 0 : 0.5);
     const { gain } = solve(this.line(grains, edit), sound);
     const parts = keptParts(edit, this.now.heard.pauses);
     const renderer = new Renderer(treated, { parts, fadeIn: edit.fadeIn, fadeOut: edit.fadeOut, reverse: edit.reverse, gain, ceiling: sound.limiter.on ? sound.limiter.ceiling : null });

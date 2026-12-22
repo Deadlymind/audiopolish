@@ -1,12 +1,14 @@
 "use client";
-import { targets } from "@/audio/settings";
+import { bothSpeakers, targets as places } from "@/audio/settings";
 import { t } from "@/i18n";
 import { digits, inLufs } from "@/rack/numbers";
 import { useLocale } from "@/use-locale";
 import { useDemo } from "./demo";
 
+/** The sample has one channel, which comes out of both speakers. */
+const targets = places.map(({ id, value }) => ({ id, value: value - bothSpeakers }));
 /** Where a flag stands, it says the number itself. */
-const numbered = (value: number) => value % 4 === 0 && !targets.some((target) => target.value === value);
+const numbered = (value: number) => value % 4 === 0 && !targets.some((target) => Math.abs(target.value - value) < 1.5);
 const names = { broadcast: "Broadcast", podcast: "Podcast", streaming: "Music streaming" } as const;
 const low = -36;
 const high = -8;
@@ -18,13 +20,13 @@ const standing = (value: number) => ({ "--at": place(value) }) as React.CSSPrope
 export function Targets() {
   useLocale();
   const { first, sound, change, now, before } = useDemo();
-  const aim = (value: number) => change((settings) => ({ ...settings, byHand: true, level: { ...settings.level, on: true, mode: "loudness", target: value }, limiter: { ...settings.limiter, on: true } }), "level.target");
+  const aim = (value: number) => change((settings) => ({ ...settings, byHand: true, level: { ...settings.level, on: true, own: true, mode: "loudness", target: value }, limiter: { ...settings.limiter, on: true } }), "level.target");
   const { loudness } = now ?? first;
   return (
     <section className="targets inside" aria-labelledby="targets-title">
       <header>
         <h2 id="targets-title">Loud enough for where it is going</h2>
-        <p>Podcast apps, streaming services and broadcasters each ask for their own loudness. Choose one and the sample moves there. The number is measured, not guessed.</p>
+        <p>Podcast apps, streaming services and broadcasters each ask for their own loudness. Choose one and the sample moves there. The number is measured, not guessed. This sample has one channel, which plays from both speakers, so it needs 3 LU less than a stereo file.</p>
       </header>
       <div className="ruler" data-ltr="">
         <div className="ticks" aria-hidden="true">

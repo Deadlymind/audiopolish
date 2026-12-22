@@ -131,11 +131,12 @@ test.describe("without a connection", () => {
           worker.onmessage = (event) => done(new URL(event.data).hash);
           worker.onerror = () => done("did not start");
         });
-      const first = await ask();
+      // The service worker keeps the app by plain addresses, without anything behind them.
+      await fetch("/_next/static/where-am-i.js");
       while (!(await caches.match("/_next/static/where-am-i.js"))) await new Promise((next) => setTimeout(next, 50));
-      return { controlled: Boolean(navigator.serviceWorker.controller), first, kept: await ask() };
+      return { controlled: Boolean(navigator.serviceWorker.controller), kept: await ask() };
     });
-    expect(seen).toEqual({ controlled: true, first: "#params=1", kept: "#params=1" });
+    expect(seen).toEqual({ controlled: true, kept: "#params=1" });
   });
   test("opens again", async ({ page, context }) => {
     await page.goto(app.at);

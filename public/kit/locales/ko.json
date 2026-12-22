@@ -127,11 +127,15 @@
   "Split a group’s expenses and see who owes whom.": "모임 비용을 나누고 누가 누구에게 줘야 하는지 확인하세요.",
   "Discover the patterns in a WhatsApp chat export.": "WhatsApp 대화 내보내기에서 패턴을 찾아보세요.",
   "Look back at the chat": "대화 돌아보기",
-  "See where your time goes with a calendar breakdown.": "캘린더 분석으로 시간을 어디에 쓰는지 확인하세요.",
+  "See how much time meetings take and what they leave in one piece.": "회의에 시간이 얼마나 들고 이어서 쓸 시간이 얼마나 남는지 확인해 보세요.",
   "See where the time went": "시간 사용 내역 보기",
   "Copied": "복사했습니다",
   "The browser did not allow copying.": "브라우저에서 복사를 허용하지 않았습니다.",
   "Click the page once and try again.": "페이지를 한 번 클릭한 다음 다시 시도하세요.",
   "Goes well with {app}": "{app}와 함께 쓰기 좋은 앱",
-  "Apps": "앱"
+  "Apps": "앱",
+  "You also changed this in another tab. Here is the newer version.": "다른 탭에서도 이 내용을 바꾸셨어요. 이것이 더 최근 버전이에요.",
+  "Show the other one": "다른 버전 보기",
+  "This is the version from the other tab.": "다른 탭에 있던 버전이에요.",
+  "Switch back": "되돌아가기"
 }

@@ -37,7 +37,7 @@ function Fields({ kind }: { kind: GraphKind }) {
         <Control label={t("Reduction")} value={sound.gate.range} set={(range) => set("gate.range")((now) => ({ gate: { ...now.gate, on: true, range } }))} min={0} max={60} unit="dB" fader={false} />
       </>
     );
-  if (kind === "level") return <Control label={t("Target")} value={sound.level.target} set={(target) => set("level.target")((now) => ({ level: { ...now.level, on: true, target } }))} min={limits.target[0]} max={limits.target[1]} step={0.1} decimals={1} unit="LUFS" fader={false} />;
+  if (kind === "level") return <Control label={t("Target")} value={sound.level.target} set={(target) => set("level.target")((now) => ({ level: { ...now.level, on: true, own: true, target } }))} min={limits.target[0]} max={limits.target[1]} step={0.1} decimals={1} unit="LUFS" fader={false} />;
   return <Control label={t("Ceiling")} value={sound.limiter.ceiling} set={(ceiling) => set("limiter.ceiling")(() => ({ limiter: { on: true, ceiling } }))} min={limits.ceiling[0]} max={0} step={0.1} decimals={1} unit="dBTP" fader={false} />;
 }
 

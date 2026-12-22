@@ -83,7 +83,7 @@ export function useActions() {
     },
     wholeLength: () => changeEdit({ start: 0, end: duration, gone: [], pause: 0 }),
     toMany: async (files: File[] = []) => {
-      const kept = await leaveTreatment(sound);
+      const kept = await leaveTreatment({ sound, channels: opened?.channels ?? 1 });
       if (kept && (!files.length || (await leaveForBatch(files)))) location.href = "/batch/";
       else toast.error(t("This browser does not let the page pass files on."), { description: t("Open the page “Many files” and choose the recordings there.") });
     },

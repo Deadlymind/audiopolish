@@ -11,24 +11,27 @@ const windowSeconds = 0.006;
 const longest = 0.003;
 /** Quieter bends than this are never worth a repair. */
 const smallest = 0.004;
+/** Windows beyond both ends that a part of a recording is searched with. */
+const surroundings = 8;
 
 /** How many times sharper than its surroundings a bend has to be, for a sensitivity from 0 to 100. */
 const factorFor = (sensitivity: number) => 40 * 10 ** (-sensitivity / 130);
 
-/** Finds clicks in one channel between two samples. */
+/** Finds the clicks in one channel that begin between two samples. */
 export function findClicks(samples: Samples, rate: number, sensitivity: number, channel = 0, start = 0, stop = samples.length): Click[] {
   if (sensitivity <= 0) return [];
   const size = Math.max(16, Math.round(rate * windowSeconds));
-  const first = Math.max(2, start);
-  const last = Math.min(samples.length - 2, stop);
-  const count = Math.ceil((last - first) / size);
+  // The windows lie where they lie, whatever part is asked for, and a few more on both sides are looked at.
+  // So a click on the border is seen the same way from here and from there, and belongs to one part only.
+  const first = Math.max(0, Math.floor(start / size) - surroundings);
+  const count = Math.min(Math.ceil(samples.length / size), Math.ceil(stop / size) + surroundings) - first;
   if (count < 3) return [];
+  const edges = (index: number) => [Math.max(2, (first + index) * size), Math.min(samples.length - 2, (first + index + 1) * size)];
   // The average bend of each window.
   const usual = new Float32Array(count);
   const sharpest = new Float32Array(count);
   for (let index = 0; index < count; index += 1) {
-    const from = first + index * size;
-    const to = Math.min(last, from + size);
+    const [from, to] = edges(index);
     let sum = 0;
     let highest = 0;
     for (let at = from; at < to; at += 1) {
@@ -49,8 +52,7 @@ export function findClicks(samples: Samples, rate: number, sensitivity: number, 
     for (let step = 0; step < 7; step += 1) near[step] = usual[Math.min(count - 1, Math.max(0, index - 3 + step))];
     const reference = Math.max(near.slice().sort()[3], smallest / factor / 2);
     if (sharpest[index] < factor * reference) continue;
-    const from = first + index * size;
-    const to = Math.min(last, from + size);
+    const [from, to] = edges(index);
     for (let at = from; at < to; at += 1) {
       const bend = Math.abs(samples[at - 1] - 2 * samples[at] + samples[at + 1]);
       if (bend < factor * reference) continue;
@@ -78,7 +80,7 @@ export function findClicks(samples: Samples, rate: number, sensitivity: number, 
       }
     }
   }
-  return found;
+  return found.filter(({ from }) => from >= start && from < stop);
 }
 
 /** Coefficients that predict each sample from the ones before it (Levinson and Durbin). */

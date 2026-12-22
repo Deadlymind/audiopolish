@@ -238,7 +238,14 @@ export function BenchProvider({ first, children }: { /** The sample as it was me
     };
   }, [engine, player]);
 
-  const changeSound = useCallback<Change>((next, label) => set((now) => ({ ...now, sound: typeof next === "function" ? next(now.sound) : next }), label), [set]);
+  const changeSound = useCallback<Change>(
+    (next, label) =>
+      set((now) => {
+        const sound = typeof next === "function" ? next(now.sound) : next;
+        return sound === now.sound ? now : { ...now, sound };
+      }, label),
+    [set],
+  );
   const changeEdit = useCallback<Bench["changeEdit"]>((next, label) => set((now) => ({ ...now, edit: { ...now.edit, ...(typeof next === "function" ? next(now.edit) : next) } }), label), [set]);
 
   const untouched = useMemo(() => take?.source.sample === "voice" && same(project, first.project), [take, project, first]);
@@ -287,18 +294,19 @@ export function BenchProvider({ first, children }: { /** The sample as it was me
 
   const parts = useMemo(() => keptParts(edit, opened?.pauses ?? []), [edit, opened]);
   const seconds = useMemo(() => lengthOfParts(parts), [parts]);
-  useEffect(() => {
-    if (id) player.update({ sound, edit, parts, seconds });
-  }, [player, id, sound, edit, parts, seconds]);
-
   const { reverse } = edit;
+  // First the marked part, then the settings: these start a run that keeps to it.
   useEffect(() => {
+    if (mark) toast.dismiss("mark");
     if (!mark) return player.select(null);
     const ends = [toResult(parts, mark.from, reverse), toResult(parts, mark.to, reverse)];
     const range = { from: Math.min(...ends), to: Math.max(...ends) };
     // Nothing is left of a part that was cut out.
     player.select(range.to - range.from > 0.02 ? range : null);
   }, [player, mark, parts, reverse]);
+  useEffect(() => {
+    if (id) player.update({ sound, edit, parts, seconds });
+  }, [player, id, sound, edit, parts, seconds]);
   const place = useCallback(() => toRecording(parts, player.position(), reverse), [parts, player, reverse]);
   const seek = useCallback((moment: number) => player.seek(toResult(parts, moment, reverse)), [parts, player, reverse]);
   const setView = useCallback(

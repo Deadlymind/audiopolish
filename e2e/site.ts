@@ -50,11 +50,71 @@ export function watch(page: Page): string[] {
   return problems;
 }
 
-/** Waits until fonts are in and the page has stopped moving things around. */
+/** False once a page with the kit never said that it reacts: an older kit, which does not set the mark. */
+let marks = true;
+
+/** Waits until the page reacts, its fonts are in and it has stopped moving things around. */
 export async function settle(page: Page, extra = 250): Promise<void> {
   await page.waitForLoadState("load");
+  if (marks && (await page.locator("[data-kit]").count())) {
+    marks = await page.waitForFunction(() => document.documentElement.dataset.loadout === "ready", undefined, { timeout: 5000 }).then(
+      () => true,
+      () => false,
+    );
+  }
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(extra);
+}
+
+/**
+ * Buttons, links and fields that something else lies over, so that a click there does nothing.
+ * Often it is a layer nobody sees. Each one is scrolled to the middle first, as a person would do.
+ * It looks at what is there right now: open a panel or window before calling it.
+ */
+export async function covered(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const name = (one: Element) => {
+      const mark = one.getAttribute("class")?.trim().split(/\s+/)[0];
+      const words = (one.getAttribute("aria-label") || (one as HTMLElement).innerText || one.getAttribute("placeholder") || "").replace(/\s+/g, " ").trim().slice(0, 40);
+      return `${one.tagName.toLowerCase()}${mark ? `.${mark}` : ""}${words ? ` “${words}”` : ""}`;
+    };
+    /** Everything around it that cuts off what sticks out. */
+    const framesOf = (one: Element) => {
+      const list: Element[] = [];
+      for (let part = one.parentElement; part && part !== document.body; part = part.parentElement) if (/auto|scroll|hidden|clip/.test(getComputedStyle(part).overflow)) list.push(part);
+      return list;
+    };
+    const around = "a, button, label, summary";
+    const parts = [...document.querySelectorAll<HTMLElement>("a[href], button, label, input, select, textarea, summary, [role=slider], [role=tab], [role=button]")].filter(
+      (part) => part.checkVisibility({ opacityProperty: true, visibilityProperty: true } as CheckVisibilityOptions) && !part.closest("[inert]") && !part.matches(":disabled") && getComputedStyle(part).pointerEvents !== "none",
+    );
+    const found = new Set<string>();
+    for (const part of parts) {
+      const frames = framesOf(part);
+      // Boxes that nobody can scroll stay as they are.
+      const still = frames.filter((frame) => !/auto|scroll/.test(getComputedStyle(frame).overflow)).map((frame) => [frame, frame.scrollLeft, frame.scrollTop] as const);
+      part.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
+      for (const [frame, x, y] of still) frame.scrollTo({ left: x, top: y, behavior: "instant" });
+      const { left, top, width, height } = part.getBoundingClientRect();
+      if (width <= 4 || height <= 4) continue;
+      const clips = frames.map((frame) => frame.getBoundingClientRect());
+      const hits = [[0.5, 0.5], [0.15, 0.2], [0.85, 0.2], [0.15, 0.8], [0.85, 0.8]].map(([across, down]) => {
+        const x = left + width * (across as number);
+        const y = top + height * (down as number);
+        if (clips.some((box) => x < box.left || x > box.right || y < box.top || y > box.bottom)) return null;
+        const over = document.elementFromPoint(x, y);
+        if (!over || part.contains(over) || over.contains(part) || over.matches("input[type=file]")) return null;
+        const [mine, theirs] = [part.closest<HTMLElement>(around), over.closest<HTMLElement>(around)];
+        if (mine && mine === theirs) return null;
+        if ([mine, theirs].some((one) => one instanceof HTMLLabelElement && (one.control === part || one.control === over || one.contains(part)))) return null;
+        return over;
+      });
+      const over = hits[0] ?? hits.find((hit, at) => hit && hits.indexOf(hit) !== at);
+      if (over) found.add(`${name(over)} lies over ${name(part)}`);
+    }
+    scrollTo({ top: 0, behavior: "instant" });
+    return [...found];
+  });
 }
 
 /** Elements that make the page scroll sideways, or an empty list. */

@@ -53,16 +53,19 @@ export function ready(canvas: HTMLCanvasElement, width: number, height: number):
   return context;
 }
 
+/** How much larger than life a wave is drawn, so that the louder of recording and result fills its window. Peaks in dBTP. */
+export const liftFor = (...peaks: readonly (number | undefined)[]): number => 1 / toGain(clamp(Math.max(-40, ...peaks.filter((peak) => peak !== undefined && Number.isFinite(peak)).map(Number)), -40, 0));
+
 /** One bar per column from the lowest to the highest value. `low` and `high` run from -1 to 1. */
-export function drawWave(context: CanvasRenderingContext2D, columns: number, value: (column: number) => readonly [low: number, high: number], { top, height, colour }: { top: number; height: number; colour: string }): void {
+export function drawWave(context: CanvasRenderingContext2D, columns: number, value: (column: number) => readonly [low: number, high: number], { top, height, colour, lift }: { top: number; height: number; colour: string; lift: number }): void {
   const middle = top + height / 2;
-  const half = height / 2;
+  const half = (height / 2) * lift;
   context.fillStyle = colour;
   context.beginPath();
   for (let column = 0; column < columns; column += 1) {
     const [low, high] = value(column);
-    const from = middle - Math.min(1, high) * half;
-    const to = middle - Math.max(-1, low) * half;
+    const from = middle - Math.min(1 / lift, high) * half;
+    const to = middle - Math.max(-1 / lift, low) * half;
     context.rect(column, from - 0.5, 1, Math.max(1, to - from + 1));
   }
   context.fill();

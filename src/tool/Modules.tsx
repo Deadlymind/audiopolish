@@ -1,77 +1,52 @@
 "use client";
-// The modules of the rack, in the order the sound passes them.
+// The modules of the rack, in the order the sound passes them, and what they make of the recording.
+import { RotateCcw } from "lucide-react";
 import { type ReactNode, useMemo } from "react";
-import { type Hum, limits, ownMono, type Program, polished, type Sound, targets } from "@/audio/settings";
+import { bothSpeakers, type Hum, isSingle, limits, noFacts, polished, type Sound, targets } from "@/audio/settings";
 import { useNewest } from "@/engine/newest";
+import { remarkOn } from "@/engine/troubles";
 import { plural, t } from "@/i18n";
 import { Choice, Control, Switch } from "@/rack/Controls";
 import { useSize } from "@/rack/frames";
 import { Graph, type Material } from "@/rack/Graph";
 import type { GraphKind } from "@/rack/graphs";
-import { Knob } from "@/rack/Knob";
 import { clock, digits, inDecibels, inLufs } from "@/rack/numbers";
 import { spectrumOf } from "@/rack/paint";
 import { useLocale } from "@/use-locale";
 import { useBench } from "./bench";
+import { Figures } from "./Meters";
 
-export const panels = ["polish", "noise", "cuts", "gate", "level", "limiter", "lengths"] as const;
-export type Panel = (typeof panels)[number];
+export type Panel = "noise" | "cuts" | "gate" | "level" | "limiter" | "lengths";
 
-function Module({ id, name, on, set, children }: { id: Panel; name: string; on?: boolean; set?: (on: boolean) => void; children: ReactNode }) {
+function Module({ id, name, on, set, children }: { id: Panel; name: string; on: boolean; set: (on: boolean) => void; children: ReactNode }) {
   return (
-    <section className="module plate" data-panel={id} aria-labelledby={`${id}-title`}>
+    <section className="module plate" data-panel={id} data-off={on ? undefined : ""} aria-labelledby={`${id}-title`}>
       <header>
         <h2 className="engraved" id={`${id}-title`}>
           {name}
         </h2>
-        {set && <Switch small on={Boolean(on)} set={set} label={name} />}
+        <Switch small on={on} set={set} label={name} />
       </header>
       {children}
     </section>
   );
 }
 
-/** The same settings with one module changed by hand. */
+/** The same settings with one module changed by hand. A level set by hand stays when the knob is turned. */
 function useSetting() {
   const { changeSound } = useBench();
-  return <K extends "noise" | "cuts" | "gate" | "level" | "limiter">(module: K, part: Partial<Sound[K]>, label = `${module}.${Object.keys(part).join()}`) => changeSound((now) => ({ ...now, byHand: true, [module]: { ...now[module], ...part } }), label);
+  return <K extends "noise" | "cuts" | "gate" | "level" | "limiter">(module: K, part: Partial<Sound[K]>, label = `${module}.${Object.keys(part).join()}`) =>
+    changeSound((now) => ({ ...now, byHand: true, [module]: { ...now[module], ...part, ...(module === "level" && { own: true }) } }), label);
 }
 
+/** As high as the plate has room for. */
 function Drawing({ kind, material, gain }: { kind: GraphKind; material: Material; gain: number }) {
   const { sound, changeSound } = useBench();
-  const [frame, { width }] = useSize<HTMLDivElement>();
+  const [frame, { width, height }] = useSize<HTMLDivElement>();
   return (
     <div className="drawing" ref={frame}>
-      <Graph kind={kind} sound={sound} gain={gain} change={changeSound} material={material} width={width} height={128} />
+      <Graph kind={kind} sound={sound} gain={gain} change={changeSound} material={material} width={width} height={height} />
     </div>
-  );
-}
-
-function Polish() {
-  const { take, sound, changeSound } = useBench();
-  const { program, amount } = sound;
-  const facts = take?.opened.facts;
-  const turn = (next: Program, to: number) =>
-    changeSound((now) => {
-      const fresh = polished(next, to, facts, now.noise.quiet);
-      // Mono or stereo is chosen with the file. A choice made there stays.
-      return ownMono(now) ? { ...fresh, mono: now.mono } : fresh;
-    }, "polish");
-  return (
-    <Module id="polish" name={t("Polish")}>
-      <Knob value={amount} set={(to) => turn(program, to)} label={t("Polish")} text={t("{value} percent", { value: amount })} />
-      <Choice
-        label={t("Kind of recording")}
-        value={program}
-        set={(next) => turn(next, amount || 70)}
-        options={[
-          { value: "voice", name: t("Voice") },
-          { value: "music", name: t("Music") },
-          { value: "soft", name: t("Soft") },
-        ]}
-      />
-      <p className="hint">{sound.byHand ? t("Changed by hand. Turning the knob sets all modules again.") : amount ? t("Sets all modules together.") : t("Turn the knob up to polish the recording.")}</p>
-    </Module>
   );
 }
 
@@ -83,19 +58,14 @@ function Noise() {
   const quiet = noise.quiet ?? found;
   const count = weighed?.clicks.length ?? 0;
   return (
-    <Module id="noise" name={t("Noise")} on={noise.on} set={(on) => set("noise", { on, reduction: on && !noise.reduction ? 18 : noise.reduction })}>
+    <Module id="noise" name={t("Noise")} on={noise.on} set={(on) => set("noise", { on, reduction: on && !noise.reduction && !noise.clicks ? 18 : noise.reduction })}>
       <Control label={t("Reduction")} value={noise.reduction} set={(reduction) => set("noise", { reduction, on: true })} min={limits.reduction[0]} max={limits.reduction[1]} step={limits.reduction[2]} decimals={1} unit="dB" />
-      <Control label={t("Sensitivity")} value={noise.sensitivity} set={(sensitivity) => set("noise", { sensitivity })} min={limits.sensitivity[0]} max={limits.sensitivity[1]} step={limits.sensitivity[2]} decimals={1} unit="dB" />
-      <Control
-        label={t("Click repair")}
-        value={noise.clicks}
-        set={(clicks) => set("noise", { clicks })}
-        min={0}
-        max={100}
-        none={{ value: 0, word: t("Off") }}
-      />
-      <p className="hint">{quiet ? t("Learned from {from} to {to}.", { from: clock(quiet.from, 1), to: clock(quiet.to, 1) }) : t("No quiet stretch was found. Mark one on the wave, then choose “Learn the noise here”.")}</p>
-      {count > 0 && <p className="hint">{plural(count, "{count} click repaired.", "{count} clicks repaired.")}</p>}
+      <Control label={t("Sensitivity")} value={noise.sensitivity} set={(sensitivity) => set("noise", { sensitivity, on: true })} min={limits.sensitivity[0]} max={limits.sensitivity[1]} step={limits.sensitivity[2]} decimals={1} unit="dB" />
+      <Control label={t("Click repair")} value={noise.clicks} set={(clicks) => set("noise", { clicks, on: true })} min={0} max={100} none={{ value: 0, word: t("Off") }} />
+      <p className="hint">
+        {quiet ? t("Learned from {from} to {to}.", { from: clock(quiet.from, 1), to: clock(quiet.to, 1) }) : t("No quiet stretch was found. Mark one on the wave, then choose “Learn the noise here”.")}
+        {count > 0 && ` ${plural(count, "{count} click repaired.", "{count} clicks repaired.")}`}
+      </p>
       {noise.quiet && found && (
         <button type="button" className="plain" onClick={() => changeSound((now) => ({ ...now, noise: { ...now.noise, quiet: null } }), "noise.quiet")}>
           {t("Use the quietest stretch")}
@@ -146,10 +116,14 @@ function Gate({ material }: { material: Material }) {
 }
 
 function Level({ material }: { material: Material }) {
-  const { sound, weighed } = useBench();
+  const { take, sound, changeSound, weighed } = useBench();
   const set = useSetting();
   const { level } = sound;
   const after = weighed?.after;
+  const facts = take?.opened.facts ?? noFacts;
+  const silence = remarkOn({ loudness: facts.loudness, side: null }, false);
+  // The knob goes on with the level as it would be without this choice.
+  const follow = () => changeSound((now) => ({ ...now, level: polished(now.program, now.amount, facts, { mono: now.mono }).level }), "level");
   return (
     <Module id="level" name={t("Level")} on={level.on} set={(on) => set("level", { on })}>
       <Drawing kind="level" material={material} gain={level.on ? (after?.gain ?? 0) : 0} />
@@ -166,44 +140,65 @@ function Level({ material }: { material: Material }) {
       {level.mode === "loudness" ? (
         <>
           <Control label={t("Target")} value={level.target} set={(target) => set("level", { target, on: true })} min={limits.target[0]} max={limits.target[1]} step={0.1} decimals={1} unit="LUFS" fader={false} />
-          <Targets />
+          <Targets single={isSingle(sound, facts)} />
         </>
       ) : level.mode === "peak" ? (
         <Control label={t("Target peak")} value={level.peak} set={(peak) => set("level", { peak, on: true })} min={limits.peak[0]} max={0} step={0.1} decimals={1} unit="dBTP" fader={false} />
       ) : (
         <Control label={t("Gain")} value={level.gain} set={(gain) => set("level", { gain, on: true })} min={limits.gain[0]} max={limits.gain[1]} step={0.1} decimals={1} unit="dB" fader={false} />
       )}
-      {after && level.on && !after.reached && <p className="hint warn">{t("Out of reach: at most {value} without crushing the peaks.", { value: inLufs(after.loudness) })}</p>}
+      {after && level.on && !after.reached && <p className="hint warn">{silence ?? t("Out of reach: at most {value} without crushing the peaks.", { value: inLufs(after.loudness) })}</p>}
+      {level.own && (
+        <button type="button" className="plain" onClick={follow}>
+          <RotateCcw size={16} aria-hidden="true" />
+          {t("Let the knob set it")}
+        </button>
+      )}
     </Module>
   );
 }
 
 const targetNames = () => ({ broadcast: t("Broadcast"), podcast: t("Podcast"), streaming: t("Streaming") });
-function Targets() {
+/** The usual loudness of a few places. One channel gets less, because it comes out of both speakers. */
+function Targets({ single }: { single: boolean }) {
   const { sound } = useBench();
   const set = useSetting();
   const names = targetNames();
   return (
-    <fieldset className="aims" aria-label={t("Loudness for")}>
-      {targets.map(({ id, value }) => (
-        <button key={id} type="button" className="plain" aria-pressed={sound.level.on && Math.abs(sound.level.target - value) < 0.05} onClick={() => set("level", { target: value, on: true }, "level.target")}>
-          <span>{names[id]}</span> <span data-user-content="">{digits(value)}</span>
-        </button>
-      ))}
-    </fieldset>
+    <>
+      <fieldset className="choice aims" aria-label={t("Loudness for")}>
+        {targets.map(({ id, value }) => {
+          const target = value - (single ? bothSpeakers : 0);
+          return (
+            <button key={id} type="button" aria-pressed={sound.level.on && Math.abs(sound.level.target - target) < 0.05} onClick={() => set("level", { target, on: true }, "level.target")}>
+              <span>{names[id]}</span> <span data-user-content="">{digits(target)}</span>
+            </button>
+          );
+        })}
+      </fieldset>
+      {single && <p className="hint">{t("One channel plays from both speakers, so it needs 3 LU less.")}</p>}
+    </>
   );
 }
 
+/** More than this can be heard, in dB. */
+const much = 6;
 function Limiter({ material }: { material: Material }) {
   const { sound, weighed } = useBench();
   const set = useSetting();
   const { limiter, level } = sound;
   const after = weighed?.after;
+  const reduction = after?.reduction ?? 0;
   return (
     <Module id="limiter" name={t("Limiter")} on={limiter.on} set={(on) => set("limiter", { on })}>
       <Drawing kind="limiter" material={material} gain={level.on ? (after?.gain ?? 0) : 0} />
       <Control label={t("Ceiling")} value={limiter.ceiling} set={(ceiling) => set("limiter", { ceiling, on: true })} min={limits.ceiling[0]} max={0} step={0.1} decimals={1} unit="dBTP" fader={false} />
-      {after && (limiter.on || after.clips === 0) && <p className="hint">{after.reduction > 0.05 ? t("Turns the highest peaks down by up to {value}.", { value: inDecibels(after.reduction, 1) }) : t("No peak reaches the ceiling.")}</p>}
+      {after && (limiter.on || after.clips === 0) && (
+        <p className={reduction > much ? "hint much" : "hint"}>
+          {reduction > 0.05 ? t("Turns the highest peaks down by up to {value}.", { value: inDecibels(reduction, 1) }) : t("No peak reaches the ceiling.")}
+          {reduction > much && ` ${t("That squashes the sound. A lower target keeps it natural.")}`}
+        </p>
+      )}
       {after && !limiter.on && after.clips > 0 && <p className="hint warn">{plural(after.clips, "{count} place is louder than a file can hold. Switch the limiter on.", "{count} places are louder than a file can hold. Switch the limiter on.")}</p>}
     </Module>
   );
@@ -221,13 +216,13 @@ export function Modules({ lengths }: { lengths: ReactNode }) {
   const material = useMemo<Material>(() => ({ spectrum, levels }), [spectrum, levels]);
   return (
     <>
-      <Polish />
       <Noise />
       <Cuts material={material} />
       <Gate material={material} />
       <Level material={material} />
       <Limiter material={material} />
-      <section className="module lengths plate" data-panel="lengths" aria-label={t("Length")}>
+      <Figures />
+      <section className="lengths plate" data-panel="lengths" aria-label={t("Length")}>
         {lengths}
       </section>
     </>

@@ -6,7 +6,7 @@ import { clamp, toGain } from "@/audio/pcm";
 import { t } from "@/i18n";
 import { useDrag, useSize } from "@/rack/frames";
 import { clock } from "@/rack/numbers";
-import { ready } from "@/rack/paint";
+import { liftFor, ready } from "@/rack/paint";
 import { useLocale } from "@/use-locale";
 import { useBench } from "./bench";
 import { columnsFrom } from "./draw";
@@ -24,7 +24,7 @@ export function Strip() {
     const context = ready(canvas.current, width, height);
     if (!context) return;
     const columns = columnsFrom(shape ?? opened, opened.rate, { width, height, view: { from: 0, to: duration } }, width);
-    const factor = shape && weighed ? toGain(weighed.after.gain) : 1;
+    const factor = (shape && weighed ? toGain(weighed.after.gain) : 1) * liftFor(opened.facts.peak, weighed?.after.peak);
     for (let column = 0; column < width; column += 1) {
       const moment = ((column + 0.5) / width) * duration;
       const [low, high] = columns(column);

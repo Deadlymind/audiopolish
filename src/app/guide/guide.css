@@ -37,6 +37,14 @@
 .panel .lines .cut {
   stroke: var(--panel);
 }
+/* The cap of the knob: the one orange thing on the front */
+.panel .lines .grip {
+  fill: var(--orange);
+  stroke: none;
+}
+.panel .lines .grip + .cut {
+  stroke: #fff;
+}
 .spot circle {
   fill: var(--orange);
   stroke: var(--ground);
