@@ -21,7 +21,7 @@ export const placeOf = (kind: GraphKind, value: number): number => {
   const { from, to, log } = spans[kind];
   return clamp(log ? Math.log(Math.max(from, value) / from) / Math.log(to / from) : (value - from) / (to - from));
 };
-export const valueOf = (kind: GraphKind, place: number): number => {
+export const valueAt = (kind: GraphKind, place: number): number => {
   const { from, to, log } = spans[kind];
   return log ? from * (to / from) ** place : from + (to - from) * place;
 };
@@ -30,16 +30,16 @@ export const valueOf = (kind: GraphKind, place: number): number => {
 export function lineOf(kind: GraphKind, sound: Sound, gain: number, rate = 48_000): (place: number) => number {
   if (kind === "cuts") {
     const filters = sound.cuts.on ? filtersFor({ ...sound.cuts, hum: 0 }, rate) : [];
-    return (place) => (filters.length ? 20 * Math.log10(Math.max(1e-6, responseAt(filters, rate, Math.min(valueOf(kind, place), rate * 0.49)))) : 0);
+    return (place) => (filters.length ? 20 * Math.log10(Math.max(1e-6, responseAt(filters, rate, Math.min(valueAt(kind, place), rate * 0.49)))) : 0);
   }
   if (kind === "gate") {
     return (place) => {
-      const level = valueOf(kind, place);
+      const level = valueAt(kind, place);
       return sound.gate.on ? gated(level, sound.gate) - level : 0;
     };
   }
   if (kind === "level") return () => gain;
-  return (place) => (sound.limiter.on ? Math.min(0, sound.limiter.ceiling - valueOf(kind, place)) : 0);
+  return (place) => (sound.limiter.on ? Math.min(0, sound.limiter.ceiling - valueAt(kind, place)) : 0);
 }
 
 export type Handle = {
@@ -66,8 +66,8 @@ export function handlesOf(kind: GraphKind, sound: Sound, gain: number): Handle[]
     const toLow = (value: number) => (value < 22 ? 0 : Math.round(within("low", value)));
     const toHigh = (value: number) => (value > 19_000 ? 0 : steps(within("high", value), 10));
     return [
-      { id: "low", label: "Low cut", axis: "x", place: low ? placeOf(kind, low) : 0, gain: low ? -3 : 0, text: (now) => ({ value: now.cuts.low, unit: "Hz", off: !now.cuts.low || !now.cuts.on }), move: (now, { place }) => set(now, { low: toLow(valueOf(kind, place)) }), nudge: (now, by) => set(now, { low: toLow(Math.max(20, now.cuts.low) * 1.06 ** by) }) },
-      { id: "high", label: "High cut", axis: "x", place: high ? placeOf(kind, high) : 1, gain: high ? -3 : 0, text: (now) => ({ value: now.cuts.high, unit: "Hz", off: !now.cuts.high || !now.cuts.on }), move: (now, { place }) => set(now, { high: toHigh(valueOf(kind, place)) }), nudge: (now, by) => set(now, { high: toHigh((now.cuts.high || 19_500) * 1.06 ** by) }) },
+      { id: "low", label: "Low cut", axis: "x", place: low ? placeOf(kind, low) : 0, gain: low ? -3 : 0, text: (now) => ({ value: now.cuts.low, unit: "Hz", off: !now.cuts.low || !now.cuts.on }), move: (now, { place }) => set(now, { low: toLow(valueAt(kind, place)) }), nudge: (now, by) => set(now, { low: toLow(Math.max(20, now.cuts.low) * 1.06 ** by) }) },
+      { id: "high", label: "High cut", axis: "x", place: high ? placeOf(kind, high) : 1, gain: high ? -3 : 0, text: (now) => ({ value: now.cuts.high, unit: "Hz", off: !now.cuts.high || !now.cuts.on }), move: (now, { place }) => set(now, { high: toHigh(valueAt(kind, place)) }), nudge: (now, by) => set(now, { high: toHigh((now.cuts.high || 19_500) * 1.06 ** by) }) },
     ];
   }
   if (kind === "gate") {
@@ -75,7 +75,7 @@ export function handlesOf(kind: GraphKind, sound: Sound, gain: number): Handle[]
     const range = sound.gate.on ? sound.gate.range : 0;
     return [
       { id: "range", label: "Reduction", axis: "y", place: 0.04, gain: -range, text: (now) => ({ value: -now.gate.range, unit: "dB", off: !now.gate.on }), move: (now, { gain: to }) => set(now, { range: Math.round(within("range", Math.min(-to, -bottom))) }), nudge: (now, by) => set(now, { range: within("range", now.gate.range - by) }) },
-      { id: "threshold", label: "Threshold", axis: "x", place: placeOf(kind, sound.gate.threshold), gain: 0, text: (now) => ({ value: now.gate.threshold, unit: "dB", off: !now.gate.on }), move: (now, { place }) => set(now, { threshold: steps(within("threshold", valueOf(kind, place)), 0.5) }), nudge: (now, by) => set(now, { threshold: within("threshold", now.gate.threshold + by * 0.5) }) },
+      { id: "threshold", label: "Threshold", axis: "x", place: placeOf(kind, sound.gate.threshold), gain: 0, text: (now) => ({ value: now.gate.threshold, unit: "dB", off: !now.gate.on }), move: (now, { place }) => set(now, { threshold: steps(within("threshold", valueAt(kind, place)), 0.5) }), nudge: (now, by) => set(now, { threshold: within("threshold", now.gate.threshold + by * 0.5) }) },
     ];
   }
   if (kind === "level") {
@@ -97,7 +97,7 @@ export function handlesOf(kind: GraphKind, sound: Sound, gain: number): Handle[]
     ];
   }
   const set = (now: Sound, ceiling: number): Sound => ({ ...now, byHand: true, limiter: { on: true, ceiling: steps(within("ceiling", ceiling), 0.1) } });
-  return [{ id: "ceiling", label: "Ceiling", axis: "x", place: placeOf(kind, sound.limiter.on ? sound.limiter.ceiling : 12), gain: 0, text: (now) => ({ value: now.limiter.ceiling, unit: "dBTP", off: !now.limiter.on }), move: (now, { place }) => set(now, valueOf(kind, place)), nudge: (now, by) => set(now, now.limiter.ceiling + by * 0.1) }];
+  return [{ id: "ceiling", label: "Ceiling", axis: "x", place: placeOf(kind, sound.limiter.on ? sound.limiter.ceiling : 12), gain: 0, text: (now) => ({ value: now.limiter.ceiling, unit: "dBTP", off: !now.limiter.on }), move: (now, { place }) => set(now, valueAt(kind, place)), nudge: (now, by) => set(now, now.limiter.ceiling + by * 0.1) }];
 }
 
 /** A filled shape under the line: how much of the sound lies at each place. */

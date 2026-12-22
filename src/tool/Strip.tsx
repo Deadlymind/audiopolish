@@ -56,7 +56,7 @@ export function Strip() {
         drag(event);
       }}
     >
-      <canvas ref={canvas} style={{ width, height }} aria-hidden="true" />
+      <canvas ref={canvas} style={{ width, height }} />
       <button
         type="button"
         role="slider"

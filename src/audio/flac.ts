@@ -193,15 +193,15 @@ export class FlacWriter {
     const count = this.filled;
     const { bits } = this;
     const channels = this.held.map((values) => values.subarray(0, count));
-    let subframes = channels.map((values) => ({ values, bits: bits as number, plan: planFor(values, bits) }));
+    let subframes = channels.map((values: Int32Array) => ({ values, bits: bits as number, plan: planFor(values, bits) }));
     let assignment = channels.length - 1;
     if (channels.length === 2) {
       // Two channels are often alike. Then their difference costs less.
       const [left, right] = subframes;
       const side = Int32Array.from(channels[0], (value, at) => value - channels[1][at]);
       const middle = Int32Array.from(channels[0], (value, at) => (value + channels[1][at]) >> 1);
-      const apart = { values: side, bits: bits + 1, plan: planFor(side, bits + 1) };
-      const mid = { values: middle, bits: bits as number, plan: planFor(middle, bits) };
+      const apart = { values: side as Int32Array, bits: bits + 1, plan: planFor(side, bits + 1) };
+      const mid = { values: middle as Int32Array, bits: bits as number, plan: planFor(middle, bits) };
       const cost = (one: typeof apart) => costOf(one.plan, count, one.bits);
       const ways: [number, (typeof apart)[]][] = [[1, [left, right]], [8, [left, apart]], [9, [apart, right]], [10, [mid, apart]]];
       const [best] = ways.sort((a, b) => cost(a[1][0]) + cost(a[1][1]) - cost(b[1][0]) - cost(b[1][1]));

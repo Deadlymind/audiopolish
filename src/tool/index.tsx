@@ -89,13 +89,13 @@ function Workbench() {
           <Export exporter={exporter} sheet={sheet} />
         </aside>
       </div>
-      <div className="tabs" role="group" aria-label={t("Modules")}>
+      <fieldset className="tabs" aria-label={t("Modules")}>
         {tabs.map(([id, name]) => (
           <button key={id} type="button" aria-pressed={panel === id} onClick={() => setPanel(id)}>
             {name}
           </button>
         ))}
-      </div>
+      </fieldset>
       <div className="modules" data-shown={panel}>
         <Modules lengths={<Lengths />} />
       </div>

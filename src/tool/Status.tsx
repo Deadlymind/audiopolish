@@ -18,7 +18,7 @@ export function Status() {
   return (
     <div className="status">
       {mark ? (
-        <div className="marked" role="group" aria-label={t("Marked part")}>
+        <fieldset className="marked" aria-label={t("Marked part")}>
           <NumberField label={t("Start of the marked part")} value={mark.from} set={(from) => setMark({ from: Math.min(from, mark.to), to: mark.to })} min={0} max={duration} step={0.01} write={(value) => clock(value)} />
           <NumberField label={t("End of the marked part")} value={mark.to} set={(to) => setMark({ from: mark.from, to: Math.max(to, mark.from) })} min={0} max={duration} step={0.01} write={(value) => clock(value)} />
           {canPutBack ? (
@@ -46,7 +46,7 @@ export function Status() {
           <button type="button" className="plain square" aria-label={t("Remove the mark")} title={t("Remove the mark")} onClick={() => setMark(null)}>
             <X size={18} aria-hidden="true" />
           </button>
-        </div>
+        </fieldset>
       ) : (
         <p>{t("Drag across the sound to mark a part. Drag the orange handles to trim it.")}</p>
       )}

@@ -135,13 +135,12 @@ export function Switch({ on, set, children, small, disabled, label }: { on: bool
 export function Choice<T extends string | number>({ label, value, options, set }: { label: string; value: T | null; options: readonly { value: T; /** In the chosen language already. */ name: string; disabled?: boolean }[]; set: (value: T) => void }) {
   useLocale();
   return (
-    // biome-ignore lint/a11y/useSemanticElements: a fieldset cannot be laid out as a row in every browser
-    <div className="choice" role="group" aria-label={label}>
+    <fieldset className="choice" aria-label={label}>
       {options.map((option) => (
         <button key={option.value} type="button" aria-pressed={option.value === value} disabled={option.disabled} onClick={() => set(option.value)}>
           {option.name}
         </button>
       ))}
-    </div>
+    </fieldset>
   );
 }

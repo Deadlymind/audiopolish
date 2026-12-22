@@ -60,6 +60,7 @@ export function Needle({ label, text, unit, low, high, marks, value, live, goal,
     needle.current?.setAttribute("transform", `rotate(${angle(shown.current).toFixed(2)} ${middle.x} ${middle.y})`);
   });
   return (
+    // biome-ignore lint/a11y/useSemanticElements: <meter> cannot hold a drawing
     <div className="meter" role="meter" aria-label={label} aria-valuemin={low} aria-valuemax={high} aria-valuenow={Number(Math.min(high, Math.max(low, Number.isFinite(value) ? value : low)).toFixed(1))} aria-valuetext={text}>
       <svg viewBox="0 0 200 108" aria-hidden="true">
         <path className="scale" d={arc(86, -reach, reach)} />

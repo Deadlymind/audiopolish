@@ -180,13 +180,13 @@ function Targets() {
   const set = useSetting();
   const names = targetNames();
   return (
-    <div className="aims" role="group" aria-label={t("Loudness for")}>
+    <fieldset className="aims" aria-label={t("Loudness for")}>
       {targets.map(({ id, value }) => (
         <button key={id} type="button" className="plain" aria-pressed={sound.level.on && Math.abs(sound.level.target - value) < 0.05} onClick={() => set("level", { target: value, on: true }, "level.target")}>
           <span>{names[id]}</span> <span data-user-content="">{digits(value)}</span>
         </button>
       ))}
-    </div>
+    </fieldset>
   );
 }
 

@@ -17,7 +17,7 @@ export const mostBytes = 1_200_000_000;
 
 async function decoded(file: Blob): Promise<AudioBuffer> {
   const start = new Uint8Array(await file.slice(0, 1 << 20).arrayBuffer());
-  const end = new Uint8Array(file.size > 1 << 20 ? await file.slice(-(1 << 20)).arrayBuffer() : 0);
+  const end = file.size > 1 << 20 ? new Uint8Array(await file.slice(-(1 << 20)).arrayBuffer()) : new Uint8Array(0);
   const rate = sampleRateOf(start, end);
   const bytes = await file.arrayBuffer();
   for (const wanted of new Set([rate ?? 48_000, 48_000])) {

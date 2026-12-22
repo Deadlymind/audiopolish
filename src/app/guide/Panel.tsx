@@ -17,7 +17,7 @@ const Spot = ({ x, y, children }: { x: number; y: number; children: string }) =>
 
 export function Panel() {
   return (
-    <svg className="panel" viewBox="0 0 1100 560" role="img" aria-label="Drawing of the editor with the letters A to G" translate="no">
+    <svg className="panel" viewBox="0 0 1100 560" role="img" aria-label="Drawing of the editor with the letters A to G">
       <g className="lines">
         <rect x="10" y="10" width="1080" height="330" rx="9" />
         <path d="M10 346H1090" strokeWidth="5" />
