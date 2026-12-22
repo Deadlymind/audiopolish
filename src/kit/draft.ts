@@ -4,7 +4,7 @@
 import { createElement, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { type k as say, useKitText } from "./i18n";
 import { type Kept, Keeper, type News, type Shelf } from "./keep";
-import { pocket, readKey, removeKeys, replaceKey, writeKeys } from "./store";
+import { readKey, replaceKey, writeKeys } from "./store";
 import { toast } from "./toast";
 
 export type Draft = {
@@ -20,7 +20,7 @@ export type Draft = {
   forget: () => Promise<void>;
 };
 
-const shelf: Shelf = { read: readKey, write: writeKeys, replace: replaceKey, remove: removeKeys };
+const shelf: Shelf = { read: readKey, write: writeKeys, replace: replaceKey };
 
 // Other tabs hear of a new draft through a small entry in localStorage.
 const signal = "loadout.drafts";
@@ -32,10 +32,10 @@ const announce = (name: string): void => {
   }
 };
 
-/** A text of the kit inside a message: it follows the language, also when its words arrive later. */
 /** What a person does. Before the stored draft has been read, only a change after one of these is theirs. */
 const acts = ["input", "change", "click", "drop", "paste"] as const;
 
+/** A text of the kit inside a message: it follows the language, also when its words arrive later. */
 const Words = ({ of }: { of: (k: typeof say) => string }): ReactNode => of(useKitText());
 
 /** Offers the version of the other tab, and after that the way back. */
@@ -81,7 +81,7 @@ export function useDraft<T>(name: string, value: T | null, restore: (value: T) =
     const tell = (news: News) => {
       if (active) setState((now) => ({ ...now, ...news }));
     };
-    const mine = new Keeper<T>({ name, version, wait, shelf, pocket, tell, announce });
+    const mine = new Keeper<T>({ name, version, wait, shelf, tell, announce });
     keeper.current = mine;
     const touch = () => mine.touch();
     for (const act of acts) window.addEventListener(act, touch, { capture: true, once: true });

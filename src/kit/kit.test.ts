@@ -4,8 +4,9 @@ import { everyKey } from "./commands";
 import { readLetter, readTicket } from "./handoff";
 import { amend, back, begin, change, forward } from "./history";
 import { accepts } from "./intake";
-import { Keeper, type News, type Pocket, type Shelf } from "./keep";
+import { Keeper, type News, type Shelf } from "./keep";
 import { matches, printed, type Stroke } from "./keys";
+import { Notes } from "./notes";
 import { fileName } from "./save";
 import { find } from "./search";
 
@@ -154,18 +155,16 @@ describe("work in progress", () => {
     const stored = new Map<string, unknown>();
     const shelf: Shelf = {
       read: async (key) => stored.get(key),
-      write: async (entries) => entries.forEach(([key, value]) => stored.set(key, value)),
+      write: async (entries) => {
+        for (const [key, value] of entries) {
+          if (value === undefined) stored.delete(key);
+          else stored.set(key, value);
+        }
+      },
       replace: async (key, value, aside) => {
         if (stored.has(key)) stored.set(aside, stored.get(key));
         stored.set(key, value);
       },
-      remove: async (keys) => keys.forEach((key) => stored.delete(key)),
-    };
-    const pockets = new Map<string, { at: number }>();
-    const pocket: Pocket = {
-      read: (name) => pockets.get(name),
-      write: (name, copy) => pockets.set(name, structuredClone(copy)),
-      remove: (name, at) => (at === undefined || pockets.get(name)?.at === at) && pockets.delete(name),
     };
     const tabs: Keeper<string>[] = [];
     const tab = () => {
@@ -175,7 +174,6 @@ describe("work in progress", () => {
         version: 1,
         wait: 700,
         shelf,
-        pocket,
         tell: (one) => news.push(one),
         announce: (name) => tabs.filter((other) => other !== keeper).forEach((other) => other.heard(name)),
       });
@@ -183,7 +181,19 @@ describe("work in progress", () => {
       return { keeper, news };
     };
     const text = (key = "editor") => (stored.get(key) as { value: string } | undefined)?.value;
-    return { stored, tab, text, shelf, pockets };
+    /** Someone changes something at once, and the page is closed before its storage has answered. */
+    const hurry = (value: string) => {
+      const { read } = shelf;
+      shelf.read = () => new Promise(() => undefined);
+      const { keeper } = tab();
+      void keeper.open();
+      keeper.change("sample", false);
+      keeper.touch();
+      keeper.change(value, false);
+      keeper.leave();
+      shelf.read = read;
+    };
+    return { stored, tab, text, shelf, hurry };
   };
   afterEach(() => vi.useRealTimers());
 
@@ -268,20 +278,37 @@ describe("work in progress", () => {
     expect([text(), await visit(), await visit()]).toEqual(["theirs", "mine", undefined]);
   });
   it("that a person began before the stored draft was read is kept when the page closes", async () => {
-    const { tab, text, pockets } = twoTabs();
-    const { keeper } = tab();
-    void keeper.open();
-    keeper.change("sample", false);
-    keeper.touch();
-    keeper.change("typed at once", false);
-    keeper.leave();
-    expect(text()).toBeUndefined();
+    const { stored, tab, text, hurry } = twoTabs();
+    hurry("typed at once");
+    expect([text(), text("editor~early")]).toEqual([undefined, "typed at once"]);
     await vi.advanceTimersByTimeAsync(3000);
-    expect((await tab().keeper.open()).newest?.value).toBe("typed at once");
-    expect([text(), pockets.size]).toEqual(["typed at once", 0]);
+    const { newest, other } = await tab().keeper.open();
+    expect([newest?.value, other]).toEqual(["typed at once", undefined]);
+    expect([text(), stored.size]).toEqual(["typed at once", 1]);
+  });
+  it("that a person began goes on when the page was only in the background for a moment", async () => {
+    const { stored, tab, text, shelf } = twoTabs();
+    const read = shelf.read;
+    shelf.read = async (key) => {
+      await new Promise((done) => setTimeout(done, 100));
+      return read(key);
+    };
+    const { keeper } = tab();
+    const opening = keeper.open();
+    keeper.touch();
+    keeper.change("typed", false);
+    keeper.leave();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(await opening).toEqual({});
+    // It leaves again before the page has shown anything new.
+    keeper.leave();
+    expect([text(), stored.size]).toEqual(["typed", 1]);
+    keeper.change("typed on", true);
+    await vi.advanceTimersByTimeAsync(700);
+    expect([text(), stored.size]).toEqual(["typed on", 1]);
   });
   it("that the page changed by itself at the start is nobody's work", async () => {
-    const { tab, pockets } = twoTabs();
+    const { stored, tab } = twoTabs();
     const { keeper } = tab();
     void keeper.open();
     keeper.change("sample", false);
@@ -290,7 +317,7 @@ describe("work in progress", () => {
     keeper.touch();
     keeper.change("sample in French", false);
     keeper.leave();
-    expect(pockets.size).toBe(0);
+    expect(stored.size).toBe(0);
   });
   it("that was stored wins over what was typed before it came, and that is offered", async () => {
     const { stored, tab, text } = twoTabs();
@@ -311,60 +338,67 @@ describe("work in progress", () => {
     expect([current?.value, text()]).toEqual(["saved work", "typed early"]);
     expect((await tab().keeper.open()).other).toBeUndefined();
   });
-  it("is found in the pocket when the page closed before the shelf had it", async () => {
-    const { tab, text, shelf, pockets } = twoTabs();
-    const { keeper, news } = tab();
-    await keeper.open();
-    await vi.advanceTimersByTimeAsync(2000);
-    keeper.change("first");
-    await vi.advanceTimersByTimeAsync(700);
-    keeper.change("first and last");
-    const write = shelf.write;
-    shelf.write = async () => Promise.reject(new Error("closing"));
-    keeper.leave();
-    await vi.advanceTimersByTimeAsync(10);
-    expect([text(), news.at(-1)?.refused]).toEqual(["first", true]);
-    shelf.write = write;
+  it("that was changed before a former page could read the stored draft is offered, too", async () => {
+    const { stored, tab, text, hurry } = twoTabs();
+    stored.set("editor", { version: 1, at: Date.now() - 1000, value: "saved work" });
+    stored.set("editor~other", { version: 1, at: Date.now() - 2000, value: "older" });
+    hurry("typed early");
+    expect(text()).toBe("saved work");
     const { newest, other } = await tab().keeper.open();
-    expect([newest?.value, other]).toEqual(["first and last", undefined]);
-    expect([text(), pockets.size]).toEqual(["first and last", 0]);
+    expect([newest?.value, other?.value, other?.early]).toEqual(["saved work", "typed early", true]);
+    expect([...stored.keys()].sort()).toEqual(["editor", "editor~other"]);
   });
-  it("leaves nothing in the pocket once the shelf has it, and is not offered twice", async () => {
-    const { tab, pockets } = twoTabs();
+  it("is left alone where this device cannot even be asked for it", async () => {
+    const { stored, tab, shelf } = twoTabs();
+    shelf.read = async () => Promise.reject(new Error("private window"));
+    const { keeper } = tab();
+    const opening = keeper.open();
+    keeper.touch();
+    keeper.change("typed early", false);
+    await expect(opening).rejects.toThrow("private window");
+    keeper.leave();
+    expect(stored.size).toBe(0);
+  });
+  it("that a page has just been given is not written again over a newer one", async () => {
+    const { stored, tab, text } = twoTabs();
+    const work = { version: 1, at: Date.now() - 1000, value: "first" };
+    stored.set("editor", work);
     const { keeper } = tab();
     await keeper.open();
-    keeper.change("mine");
+    // Another tab saves in this moment.
+    stored.set("editor", { ...work, at: Date.now(), value: "newer" });
+    keeper.change("first");
     keeper.leave();
-    const [copy] = pockets.values();
-    await vi.advanceTimersByTimeAsync(10);
-    expect(pockets.size).toBe(0);
-    // The browser was gone before it could be removed.
-    pockets.set("editor", copy);
-    const { newest, other } = await tab().keeper.open();
-    expect([newest?.value, other, pockets.size]).toEqual(["mine", undefined, 0]);
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(text()).toBe("newer");
+    keeper.change("first, changed");
+    await vi.advanceTimersByTimeAsync(700);
+    expect(text()).toBe("first, changed");
   });
-  it("of both tabs is kept when one closes before the shelf has its version", async () => {
-    const { tab, shelf } = twoTabs();
-    const [one, two] = [tab(), tab()];
-    await one.keeper.open();
-    await two.keeper.open();
-    await vi.advanceTimersByTimeAsync(2000);
-    one.keeper.change("first tab");
-    two.keeper.change("second tab");
-    await two.keeper.write();
-    const write = shelf.write;
-    shelf.write = async () => Promise.reject(new Error("closing"));
-    await vi.advanceTimersByTimeAsync(5);
-    one.keeper.leave();
-    shelf.write = write;
-    const { newest, other } = await tab().keeper.open();
-    expect([newest?.value, other?.value]).toEqual(["first tab", "second tab"]);
+  it("is written again when the page has stored something else before it showed what it was given", async () => {
+    const { shelf } = twoTabs();
+    const draft = { pages: [{ words: ["one", "two"] }] };
+    const wrote: unknown[] = [];
+    shelf.read = async (key) => (key === "x" ? { version: 1, at: Date.now(), value: draft } : undefined);
+    shelf.write = async (entries) => wrote.push(...entries.map(([, kept]) => (kept as { value: unknown }).value));
+    const keeper = new Keeper<object>({ name: "x", version: 1, wait: 700, tell: () => undefined, shelf });
+    await keeper.open();
+    keeper.change(structuredClone(draft));
+    await vi.advanceTimersByTimeAsync(100);
+    expect(wrote).toEqual([]);
+    // It takes a while to build the page, and shows its sample until then.
+    const sample = { pages: [] };
+    keeper.change(sample);
+    await vi.advanceTimersByTimeAsync(700);
+    keeper.change(structuredClone(draft));
+    await vi.advanceTimersByTimeAsync(700);
+    expect(wrote).toEqual([sample, draft]);
   });
   it("is not new just because the page built the same thing again", async () => {
     const { stored } = twoTabs();
     const wrote = vi.fn(async () => undefined);
     const files = [1, 2];
-    const keeper = new Keeper<object>({ name: "x", version: 1, wait: 700, tell: () => undefined, shelf: { read: async () => undefined, write: wrote, replace: wrote, remove: wrote } });
+    const keeper = new Keeper<object>({ name: "x", version: 1, wait: 700, tell: () => undefined, shelf: { read: async () => undefined, write: wrote, replace: wrote } });
     await keeper.open();
     for (let render = 0; render < 5; render++) {
       keeper.change({ files, zoom: 2 });
@@ -372,6 +406,78 @@ describe("work in progress", () => {
     }
     expect(wrote).toHaveBeenCalledTimes(1);
     expect(stored.size).toBe(0);
+  });
+});
+
+describe("notes of a page that closes", () => {
+  const place = (room = Number.POSITIVE_INFINITY) => {
+    const kept = new Map<string, string>();
+    const storage = {
+      get length() {
+        return kept.size;
+      },
+      key: (index: number) => [...kept.keys()][index] ?? null,
+      getItem: (name: string) => kept.get(name) ?? null,
+      setItem: (name: string, text: string) => {
+        if (text.length > room) throw new Error("full");
+        kept.set(name, text);
+      },
+      removeItem: (name: string) => void kept.delete(name),
+    };
+    return { kept, notes: new Notes(() => storage) };
+  };
+
+  it("come back as they were, and only plain things are noted", () => {
+    const { kept, notes } = place();
+    const value = { text: "ü 漢 \n", list: [1, null, { deep: true }], none: undefined };
+    expect(notes.write({ id: "a", at: 5, entries: [["work", value]] })).toBe(true);
+    expect(notes.read("work")).toEqual({ id: "a", at: 5, value });
+    for (const strange of [new Date(0), new Blob(["x"]), new Map([[1, 2]]), new Uint8Array(3), [undefined], Number.NaN, 3n, "x".repeat(500_001), Array.from({ length: 3 }, () => "x".repeat(200_000))])
+      expect([notes.write({ id: "b", at: 6, entries: [["other", { strange }]] }), kept.size]).toEqual([false, 1]);
+  });
+  it("are made for all that belongs together, or for nothing", () => {
+    const { kept, notes } = place(60);
+    notes.write({ id: "a", at: 5, entries: [["names", "old"]] });
+    notes.write({ id: "x", at: 9, entries: [["later", "newer than all"]] });
+    // The second one does not fit any more. What was noted before is older than this and must not win over it.
+    const entries = [["names", "new"], ["later", "not newer"], ["work", "x".repeat(60)]] as const;
+    expect(notes.write({ id: "b", at: 7, entries })).toBe(false);
+    expect([...kept.keys()]).toEqual([]);
+    notes.write({ id: "x", at: 9, entries: [["later", "newer than all"]] });
+    expect(notes.write({ id: "b", at: 7, entries: [["later", new Blob([])]] })).toBe(false);
+    expect(notes.read("later")?.value).toBe("newer than all");
+  });
+  it("go when the database has the same or something newer, and stay when it does not", () => {
+    const { notes } = place();
+    const first = { id: "a", at: 5, entries: [["work", "one"]] } as const;
+    const second = { id: "b", at: 5, entries: [["work", "two"]] } as const;
+    notes.write(first);
+    notes.write(second);
+    notes.done(first);
+    expect(notes.all()).toEqual([["work", { id: "b", at: 5, value: "two" }]]);
+    notes.done({ id: "c", at: 4, entries: [["work", "older"]] });
+    expect(notes.all()).toHaveLength(1);
+    notes.done({ id: "c", at: 6, entries: [["elsewhere", ""]] });
+    expect(notes.all()).toHaveLength(1);
+    notes.done({ id: "c", at: 6, entries: [["work", "newer"]] });
+    expect(notes.all()).toEqual([]);
+  });
+  it("know that something was removed", () => {
+    const { notes } = place();
+    notes.write({ id: "a", at: 5, entries: [["work", undefined]] });
+    expect(notes.all()).toEqual([["work", { id: "a", at: 5 }]]);
+    expect("value" in (notes.read("work") ?? {})).toBe(false);
+  });
+  it("mind neither strangers in the same place nor a browser that has none", () => {
+    const { kept, notes } = place();
+    kept.set("theme", "dark").set("loadout.last.work", '{"version":1,"at":5,"value":"an older kit"}').set("loadout.last.broken", "{");
+    expect([notes.all(), notes.read("work"), notes.read("broken")]).toEqual([[], undefined, undefined]);
+    notes.done({ id: "a", at: 1, entries: [["work", ""], ["broken", ""]] });
+    expect([...kept.keys()]).toEqual(["theme"]);
+    const nowhere = new Notes(() => {
+      throw new Error("blocked");
+    });
+    expect([nowhere.write({ id: "a", at: 1, entries: [["work", "x"]] }), nowhere.read("work"), nowhere.all()]).toEqual([false, undefined, []]);
   });
 });
 

@@ -42,8 +42,8 @@ function repeat(field: EventTarget, held: string): void {
 /** Used by <Kit>, once the page is awake. */
 export function repeatEarly(): void {
   const { typedEarly: typed, clickedEarly: click } = window;
-  window.typedEarly = undefined;
-  window.clickedEarly = undefined;
+  Reflect.deleteProperty(window, "typedEarly");
+  Reflect.deleteProperty(window, "clickedEarly");
   typed?.forEach((held, field) => {
     Reflect.deleteProperty(field, "defaultValue");
     if (held !== null && (field as Node).isConnected) repeat(field, held);

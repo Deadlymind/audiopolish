@@ -7,7 +7,7 @@ export { edited } from "./edits";
 export { type History, useHistory } from "./history";
 export { accepts, type How, type Intake, useIntake } from "./intake";
 export { Kit } from "./Kit";
-export { asideOf } from "./keep";
+export { asideOf, earlyOf } from "./keep";
 export { isWriting, printed } from "./keys";
 export { LoadoutButton } from "./Launcher";
 export { useOffline } from "./offline";
