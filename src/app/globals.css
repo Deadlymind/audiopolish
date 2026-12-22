@@ -486,6 +486,12 @@ canvas {
 .foot a {
   padding-block: 0.35rem;
 }
+/* On a phone the links stand together on a line of their own. */
+@media (max-width: 40rem) {
+  .foot > span {
+    flex: 1 0 100%;
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
   *,

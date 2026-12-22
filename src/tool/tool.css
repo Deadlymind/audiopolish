@@ -25,6 +25,10 @@ body:has(.bench) {
   gap: 0.75rem 1.4rem;
   padding: 0.8rem 1.1rem 1rem;
 }
+/* A page arrives in pieces. The unit shows when all of it is here, so that none of its parts has to move. */
+.bench > .deck:last-child {
+  visibility: hidden;
+}
 .file {
   grid-area: file;
   display: flex;
@@ -498,7 +502,7 @@ body:has(.bench) {
     justify-content: center;
     gap: 0.15rem;
     min-height: 3.5rem;
-    padding: 0.25rem 0.2rem;
+    padding: 0.25rem 0;
     background: #1c2733;
     font-size: 0.875rem;
     line-height: 1.15;

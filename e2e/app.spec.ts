@@ -1,6 +1,8 @@
 // The journeys of a visitor: turn the knob, open the sample in the editor, cut,
 // undo, export, come back later. Files are taken apart again to see what is in them.
 import { readdirSync, readFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { crc32 } from "node:zlib";
 import AxeBuilder from "@axe-core/playwright";
@@ -947,6 +949,38 @@ test.describe("holds its shape", () => {
         expect.soft(await overflow(page), `${route} at ${width}`).toEqual([]);
         expect.soft(await crowded(page), `${route} at ${width}`).toEqual([]);
       }
+    });
+  }
+
+  // On a slow line a page arrives in pieces, and the browser shows what it has.
+  for (const [route, second] of [["/", '<div class="needles">'], ["/editor/", '<div class="advice">'], ["/batch/", '<section class="ship plate"']] as const) {
+    test(`while ${route} arrives in two pieces`, async ({ page, baseURL }) => {
+      const site = new URL(baseURL ?? "");
+      if (site.hostname.endsWith(".localhost")) site.hostname = "127.0.0.1";
+      expect(await (await fetch(new URL(route, site))).text()).toContain(second);
+      const slow = createServer(async (request, response) => {
+        const found = await fetch(new URL(request.url ?? "/", site));
+        const body = Buffer.from(await found.arrayBuffer());
+        const cut = request.url === route ? body.indexOf(second) : 0;
+        response.writeHead(found.status, { "content-type": found.headers.get("content-type") ?? "application/octet-stream" });
+        if (cut > 0) {
+          response.write(body.subarray(0, cut));
+          await new Promise((done) => setTimeout(done, 1000));
+        }
+        response.end(body.subarray(cut));
+      });
+      await new Promise<void>((done) => slow.listen(0, "127.0.0.1", done));
+      await watchJumps(page);
+      for (const [width, height] of [[360, 740], [1280, 720]]) {
+        await page.setViewportSize({ width, height });
+        await page.goto(`http://127.0.0.1:${(slow.address() as AddressInfo).port}${route}`);
+        await settle(page, 1000);
+        const [shown, complete] = await page.evaluate(() => [performance.getEntriesByName("first-contentful-paint")[0]?.startTime, (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming).responseEnd]);
+        expect(shown, "the first piece was on the screen before the second came").toBeLessThan(complete);
+        expect.soft(await jumped(page), `at ${width}`).toEqual([]);
+      }
+      slow.closeAllConnections();
+      slow.close();
     });
   }
 

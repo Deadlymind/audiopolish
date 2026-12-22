@@ -26,6 +26,10 @@
   gap: 1.15rem 2.5rem;
   padding: 1.75rem var(--rim) 1.9rem;
 }
+/* A page arrives in pieces. The unit shows when all of it is here, so that none of its parts has to move. */
+.hero > .unit:last-child {
+  visibility: hidden;
+}
 .unit h1 {
   grid-area: title;
   align-self: center;

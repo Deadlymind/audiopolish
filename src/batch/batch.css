@@ -55,7 +55,7 @@
 .axis {
   position: relative;
   grid-column: 2;
-  height: 1.5rem;
+  height: 1.5em;
 }
 .axis > span:not(.unit) {
   position: absolute;
@@ -164,7 +164,7 @@
   justify-content: space-between;
   min-height: 2.5rem;
   padding-inline: 0.55rem;
-  box-shadow: inset 0 0 0 1.5px var(--groove);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--soft) 60%, transparent);
 }
 .versions button[aria-pressed="true"] {
   background: var(--ink);
