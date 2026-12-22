@@ -113,6 +113,7 @@ export function Toasts() {
   );
   const [front, setFront] = useState<HTMLElement | null>(null);
   const box = useRef<HTMLElement>(null);
+  const last = useRef<HTMLElement | null>(null);
   const shown = list.length > 0;
 
   useEffect(() => {
@@ -128,10 +129,16 @@ export function Toasts() {
     };
   }, []);
 
-  // Messages move into the window that is open, also when it opens or closes meanwhile.
+  // Messages move into the window that is open. When one opens, older notes go, because they are
+  // about something else and would cover it. A message with a button may be the only way back: it stays.
   useLayoutEffect(() => {
     if (!shown) return;
-    const look = () => setFront(inFront());
+    const look = () => {
+      const now = inFront();
+      if (now && now !== last.current) for (const item of items) if (item.at < touched && !item.action && !item.more && item.duration !== Number.POSITIVE_INFINITY) dismiss(item.id);
+      last.current = now;
+      setFront(now);
+    };
     look();
     const observer = new MutationObserver(look);
     observer.observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ["open"] });

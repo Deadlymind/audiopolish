@@ -34,6 +34,9 @@ export function Sheet({ panel, label, className, children }: { panel: Panel; lab
     if (shown && !element?.open) {
       const page = document.documentElement;
       page.toggleAttribute("data-k-scrolls", window.innerWidth > page.clientWidth);
+      // The dimming ends at the strip of the scrollbar, so the strip gets the dimmed colour of the page.
+      const colours = [page, document.body].map((element) => getComputedStyle(element).backgroundColor);
+      page.style.setProperty("--k-page", colours.find((colour) => !/^transparent$|, 0\)$|\/ 0\)$/.test(colour)) ?? "Canvas");
       element?.showModal();
     }
     if (!shown && element?.open) element.close();

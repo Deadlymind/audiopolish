@@ -137,5 +137,10 @@
   "You also changed this in another tab. Here is the newer version.": "Vous avez aussi modifié ceci dans un autre onglet. Voici la version la plus récente.",
   "Show the other one": "Afficher l’autre",
   "This is the version from the other tab.": "Voici la version de l’autre onglet.",
-  "Switch back": "Revenir"
+  "Switch back": "Revenir",
+  "Put it on a product": "Le placer sur un produit",
+  "Not every file could be opened.": "Un ou plusieurs fichiers n’ont pas pu être ouverts.",
+  "Left out: {names}": "Laissés de côté : {names}",
+  "Only {name} was opened.": "Seul {name} a été ouvert.",
+  "This app takes one file at a time.": "Cette application ouvre un fichier à la fois."
 }

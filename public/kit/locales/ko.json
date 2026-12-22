@@ -137,5 +137,10 @@
   "You also changed this in another tab. Here is the newer version.": "다른 탭에서도 이 내용을 바꾸셨어요. 이것이 더 최근 버전이에요.",
   "Show the other one": "다른 버전 보기",
   "This is the version from the other tab.": "다른 탭에 있던 버전이에요.",
-  "Switch back": "되돌아가기"
+  "Switch back": "되돌아가기",
+  "Put it on a product": "제품에 넣기",
+  "Not every file could be opened.": "일부 파일을 열지 못했어요.",
+  "Left out: {names}": "제외됨: {names}",
+  "Only {name} was opened.": "{name}만 열었어요.",
+  "This app takes one file at a time.": "이 앱은 한 번에 한 파일만 열어요."
 }

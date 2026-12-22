@@ -137,5 +137,10 @@
   "You also changed this in another tab. Here is the newer version.": "आपने इसे दूसरे टैब में भी बदला था। यह ज़्यादा नया संस्करण है।",
   "Show the other one": "दूसरा दिखाएँ",
   "This is the version from the other tab.": "यह दूसरे टैब वाला संस्करण है।",
-  "Switch back": "वापस जाएँ"
+  "Switch back": "वापस जाएँ",
+  "Put it on a product": "किसी उत्पाद पर लगाएँ",
+  "Not every file could be opened.": "कुछ फ़ाइलें नहीं खुल सकीं।",
+  "Left out: {names}": "छोड़ी गईं: {names}",
+  "Only {name} was opened.": "केवल {name} खोली गई।",
+  "This app takes one file at a time.": "यह ऐप एक बार में एक ही फ़ाइल खोलता है।"
 }

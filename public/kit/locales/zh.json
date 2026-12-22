@@ -137,5 +137,10 @@
   "You also changed this in another tab. Here is the newer version.": "您在另一个标签页中也改过这份内容。这是较新的版本。",
   "Show the other one": "显示另一个版本",
   "This is the version from the other tab.": "这是另一个标签页中的版本。",
-  "Switch back": "切换回来"
+  "Switch back": "切换回来",
+  "Put it on a product": "放到产品上",
+  "Not every file could be opened.": "部分文件无法打开。",
+  "Left out: {names}": "已跳过：{names}",
+  "Only {name} was opened.": "只打开了 {name}。",
+  "This app takes one file at a time.": "此应用一次只能打开一个文件。"
 }

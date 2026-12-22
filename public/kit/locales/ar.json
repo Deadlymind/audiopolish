@@ -137,5 +137,10 @@
   "You also changed this in another tab. Here is the newer version.": "لقد عدّلت هذا أيضًا في علامة تبويب أخرى. هذه هي النسخة الأحدث.",
   "Show the other one": "إظهار النسخة الأخرى",
   "This is the version from the other tab.": "هذه هي النسخة من علامة التبويب الأخرى.",
-  "Switch back": "العودة"
+  "Switch back": "العودة",
+  "Put it on a product": "وضعها على منتج",
+  "Not every file could be opened.": "لم تُفتح كل الملفات.",
+  "Left out: {names}": "لم تُفتح: {names}",
+  "Only {name} was opened.": "فُتح {name} فقط.",
+  "This app takes one file at a time.": "يفتح هذا التطبيق ملفًا واحدًا في كل مرة."
 }

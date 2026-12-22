@@ -6,25 +6,25 @@ import { useKitText } from "./i18n";
 import { currentApp, deliver } from "./save";
 
 const never = () => () => undefined;
+// Browsers without popovers would show the menu open on the page, so they go without it.
+const canOpen = () => "popover" in HTMLElement.prototype;
+const later = () => null;
 
 /**
  * A "Send to…" button with the apps that can take the next step with this file.
  * `like` says what will be sent; `make` makes it once an app has been chosen.
+ * `iconSize` fits the icon to the app's own ones; 0 leaves it out. `iconOnly` leaves out the words where there is no room.
  */
-export function SendMenu({ like, make, className = "", disabled = false }: { like: { name: string; type: string }; make: () => File[] | Promise<File[]>; className?: string; disabled?: boolean }) {
+export function SendMenu({ like, make, className = "", disabled = false, iconSize = 16, iconOnly = false }: { like: { name: string; type: string }; make: () => File[] | Promise<File[]>; className?: string; disabled?: boolean; iconSize?: number; iconOnly?: boolean }) {
   const k = useKitText();
   const id = useId();
   const menu = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   // Which app this is only becomes known in the browser. Until then the button is there with an empty
   // menu, so the first markup and the first render agree.
-  const known = useSyncExternalStore(
-    never,
-    () => true,
-    () => false,
-  );
-  const takers = known ? takersOf(like, currentApp()) : [];
-  if (known && !takers.length) return null;
+  const works = useSyncExternalStore<boolean | null>(never, canOpen, later);
+  const takers = works ? takersOf(like, currentApp()) : [];
+  if (works !== null && !takers.length) return null;
 
   // Below the button when there is room, above it when there is not, and never outside the window.
   const place = () => {
@@ -38,9 +38,9 @@ export function SendMenu({ like, make, className = "", disabled = false }: { lik
   };
   return (
     <>
-      <button ref={button} type="button" data-kit="" data-user-content="" className={className} popoverTarget={id} disabled={disabled}>
-        <Send size={16} aria-hidden="true" />
-        {k("Send to…")}
+      <button ref={button} type="button" data-kit="" data-user-content="" className={className} popoverTarget={id} disabled={disabled} {...(iconOnly ? { "aria-label": k("Send to…"), title: k("Send to…") } : {})}>
+        {iconSize ? <Send size={iconSize} aria-hidden="true" /> : null}
+        {iconOnly ? null : k("Send to…")}
       </button>
       <div ref={menu} id={id} popover="auto" data-kit="" data-user-content="" className="k-menu" onToggle={(event) => (event.newState === "open" ? place() : undefined)}>
         <p>{k("Opens in a new tab with your file. Nothing is uploaded.")}</p>

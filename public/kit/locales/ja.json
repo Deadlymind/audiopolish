@@ -137,5 +137,10 @@
   "You also changed this in another tab. Here is the newer version.": "別のタブでも変更されていました。こちらが新しいほうの版です。",
   "Show the other one": "もう一方を表示",
   "This is the version from the other tab.": "もう一方のタブの版です。",
-  "Switch back": "元に戻す"
+  "Switch back": "元に戻す",
+  "Put it on a product": "商品に貼る",
+  "Not every file could be opened.": "開けなかったファイルがあります。",
+  "Left out: {names}": "スキップ: {names}",
+  "Only {name} was opened.": "{name} だけを開きました。",
+  "This app takes one file at a time.": "このアプリが一度に開けるファイルは1つです。"
 }

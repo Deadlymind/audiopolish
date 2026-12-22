@@ -137,5 +137,10 @@
   "You also changed this in another tab. Here is the newer version.": "আপনি অন্য একটি ট্যাবেও এটি বদলেছেন। এটি বেশি নতুন সংস্করণ।",
   "Show the other one": "অন্যটি দেখান",
   "This is the version from the other tab.": "এটি অন্য ট্যাবের সংস্করণ।",
-  "Switch back": "ফিরে যান"
+  "Switch back": "ফিরে যান",
+  "Put it on a product": "কোনো পণ্যের গায়ে বসান",
+  "Not every file could be opened.": "সব ফাইল খোলা যায়নি।",
+  "Left out: {names}": "বাদ পড়েছে: {names}",
+  "Only {name} was opened.": "শুধু {name} খোলা হয়েছে।",
+  "This app takes one file at a time.": "এই অ্যাপ একবারে একটিই ফাইল খোলে।"
 }

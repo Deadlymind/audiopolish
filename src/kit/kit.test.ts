@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { appOf, apps, besidesOf, groups, kindsOf, originOf, takersOf } from "./apps";
+import { everyKey } from "./commands";
 import { readLetter, readTicket } from "./handoff";
-import { back, begin, change, forward } from "./history";
+import { amend, back, begin, change, forward } from "./history";
 import { accepts } from "./intake";
 import { Keeper, type News, type Shelf } from "./keep";
 import { matches, printed, type Stroke } from "./keys";
@@ -69,6 +70,23 @@ describe("handing files over", () => {
   });
 });
 
+describe("the list of shortcuts", () => {
+  const run = () => undefined;
+  it("prints keys that do nothing right now, but no key twice", () => {
+    const list = everyKey([
+      { id: "play", title: "Play", keys: "space", run, when: false },
+      { id: "pause", title: "Pause", keys: "space", run },
+      { id: "delete", title: "Delete the mark", keys: ["delete", "backspace"], run, when: false },
+      { id: "remove", title: "Delete the page", keys: "delete", run, when: false },
+      { id: "delete", title: "Delete everything", keys: "mod+delete", run, when: false },
+      { id: "find", title: "Find", keys: "f", run },
+      { id: "frame", title: "Move the frame", keys: "left" },
+      { id: "previous", title: "Previous shot", keys: "left", run, when: false },
+    ]);
+    expect(list.map(({ title }) => title)).toEqual(["Pause", "Delete the mark", "Find", "Move the frame", "Previous shot"]);
+  });
+});
+
 describe("undo and redo", () => {
   it("goes back and forward, and a new change drops what was undone", () => {
     let line = change(change(begin(1), 2, 0), 3, 5000);
@@ -86,6 +104,12 @@ describe("undo and redo", () => {
     expect(line.past).toEqual([0]);
     line = change(line, 6, 5000, "move");
     expect(line.past).toEqual([0, 5]);
+  });
+  it("lets a part change without a step", () => {
+    const line = back(change(change(begin(1), 2, 0), 3, 5000));
+    const moved = amend(line, 20);
+    expect([moved.now, moved.past, moved.future]).toEqual([20, [1], [3]]);
+    expect(amend(line, 2)).toBe(line);
   });
   it("keeps a limited number of steps", () => {
     let line = begin(0);
@@ -215,6 +239,20 @@ describe("work in progress", () => {
     stored.set("editor~other", { version: 1, at: Date.now() - 15 * 86_400_000, value: "long ago" });
     expect((await tab().keeper.open()).other).toBeUndefined();
     expect(stored.has("editor~other")).toBe(false);
+  });
+  it("of the other tab is offered on three visits, and only once more after a choice", async () => {
+    const { stored, tab, text } = twoTabs();
+    const visit = async () => (await tab().keeper.open()).other?.value;
+    stored.set("editor", { version: 1, at: Date.now(), value: "mine" });
+    stored.set("editor~other", { version: 1, at: Date.now() - 1000, value: "theirs" });
+    expect([await visit(), await visit(), await visit(), await visit()]).toEqual(["theirs", "theirs", "theirs", undefined]);
+    expect([text(), stored.has("editor~other")]).toEqual(["mine", false]);
+
+    stored.set("editor~other", { version: 1, at: Date.now() - 1000, value: "theirs" });
+    const { keeper } = tab();
+    const { other } = await keeper.open();
+    if (other) await keeper.swap(other);
+    expect([text(), await visit(), await visit()]).toEqual(["theirs", "mine", undefined]);
   });
   it("is not new just because the page built the same thing again", async () => {
     const { stored } = twoTabs();

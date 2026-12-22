@@ -20,6 +20,7 @@ export type Intake = {
 type Options = {
   /** Endings and types, as for a file field: ".png,.jpg,image/*". */
   accept: string;
+  /** Several at once, and whole folders when they are dropped. */
   multiple?: boolean;
   onFiles: (files: File[], how: How, from?: App) => void;
   /** What the veil says while a file is over the page: "Drop to add it to the video". */
@@ -40,6 +41,34 @@ export function accepts(accept: string, file: { name: string; type: string }): b
   const fileName = file.name.toLowerCase();
   const type = file.type.toLowerCase();
   return list.some((entry) => (entry.startsWith(".") ? fileName.endsWith(entry) : entry.endsWith("/*") ? type.startsWith(entry.slice(0, -1)) : type === entry));
+}
+
+/** Files that a system puts into folders for itself. */
+const own = /^(\.|__MACOSX$|Thumbs\.db$|desktop\.ini$)/i;
+const most = 2000;
+
+/** All files of dropped folders, in the order of their names. */
+async function inside(entries: readonly FileSystemEntry[]): Promise<File[]> {
+  const files: File[] = [];
+  const walk = async (entry: FileSystemEntry): Promise<void> => {
+    if (files.length >= most || own.test(entry.name)) return;
+    if (entry.isFile) {
+      files.push(await new Promise<File>((done, failed) => (entry as FileSystemFileEntry).file(done, failed)));
+      return;
+    }
+    const reader = (entry as FileSystemDirectoryEntry).createReader();
+    const list: FileSystemEntry[] = [];
+    // A reader hands out a hundred at a time, and nothing once it is through.
+    for (;;) {
+      const some = await new Promise<FileSystemEntry[]>((done, failed) => reader.readEntries(done, failed));
+      if (!some.length) break;
+      list.push(...some);
+    }
+    list.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    for (const one of list) await walk(one);
+  };
+  for (const entry of entries) await walk(entry);
+  return files;
 }
 
 const carriesFiles = (event: DragEvent) => [...(event.dataTransfer?.types ?? [])].includes("Files");
@@ -76,6 +105,9 @@ export function useIntake({ accept, multiple = false, onFiles, dropText, paste =
         toast.error(k("{name} is not a file this app can open.", { name: all[0].name || "?" }), { description: k("It opens {list}.", { list: accept.split(",").filter((entry) => entry.trim().startsWith(".")).map((entry) => entry.trim().slice(1).toUpperCase()).join(", ") }) });
         return;
       }
+      const bad = all.filter((file) => !good.includes(file)).map((file) => file.name);
+      if (multiple && bad.length) toast(k("Not every file could be opened."), { description: k("Left out: {names}", { names: `${bad.slice(0, 3).join(", ")}${bad.length > 3 ? " …" : ""}` }) });
+      if (!multiple && good.length > 1) toast(k("Only {name} was opened.", { name: good[0].name }), { description: k("This app takes one file at a time.") });
       onFiles(multiple ? good : good.slice(0, 1), how, from);
     };
   });
@@ -101,7 +133,14 @@ export function useIntake({ accept, multiple = false, onFiles, dropText, paste =
       setDragging(false);
       if (!carriesFiles(event) || event.defaultPrevented) return;
       event.preventDefault();
-      take.current([...(event.dataTransfer?.files ?? [])], "dropped");
+      // Both have to be read before the event is over.
+      const files = [...(event.dataTransfer?.files ?? [])];
+      const entries = [...(event.dataTransfer?.items ?? [])].flatMap((item) => (item.kind === "file" ? (item.webkitGetAsEntry?.() ?? []) : []));
+      if (!multiple || !entries.some((entry) => entry.isDirectory)) take.current(files, "dropped");
+      else
+        void inside(entries)
+          .catch(() => [])
+          .then((found) => take.current(found.length ? found : files, "dropped"));
     };
     const pasted = (event: ClipboardEvent) => {
       const files = [...(event.clipboardData?.files ?? [])];
@@ -123,7 +162,7 @@ export function useIntake({ accept, multiple = false, onFiles, dropText, paste =
       window.removeEventListener("drop", drop);
       window.removeEventListener("paste", pasted);
     };
-  }, [paste]);
+  }, [paste, multiple]);
 
   useEffect(() => {
     (window as LaunchWindow).launchQueue?.setConsumer((launch) => {

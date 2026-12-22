@@ -137,5 +137,10 @@
   "You also changed this in another tab. Here is the newer version.": "Bạn cũng đã thay đổi nội dung này trong một thẻ khác. Đây là phiên bản mới hơn.",
   "Show the other one": "Xem phiên bản kia",
   "This is the version from the other tab.": "Đây là phiên bản từ thẻ kia.",
-  "Switch back": "Quay lại"
+  "Switch back": "Quay lại",
+  "Put it on a product": "Đặt lên sản phẩm",
+  "Not every file could be opened.": "Không phải tệp nào cũng mở được.",
+  "Left out: {names}": "Đã bỏ qua: {names}",
+  "Only {name} was opened.": "Chỉ mở {name}.",
+  "This app takes one file at a time.": "Ứng dụng này mỗi lần mở một tệp."
 }

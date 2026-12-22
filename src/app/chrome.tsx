@@ -50,10 +50,10 @@ function Frame({ children }: { children: React.ReactNode }) {
           <div className="tools">
             <LanguageMenu />
             <ThemeButton />
-            <LoadoutButton className="plain square" />
             <button type="button" className="plain square burger" aria-label="Menu" aria-haspopup="dialog" onClick={() => drawer.current?.showModal()}>
               <Menu size={22} aria-hidden="true" />
             </button>
+            <LoadoutButton className="plain square" />
           </div>
         </div>
       </header>

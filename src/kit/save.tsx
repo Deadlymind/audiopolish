@@ -52,8 +52,9 @@ export async function deliver(app: App, files: File[] | Promise<File[]>): Promis
     const result = await sendTo(app, files, current);
     if (result === "blocked") toast.error(k("The browser blocked the new tab."), { description: k("Allow pop-ups for this site, or save the file and open it in {app}.", { app: app.name }) });
     if (result === "silent") toast.error(k("{app} did not answer.", { app: app.name }), { description: k("Save the file and open it there instead.") });
-  } catch {
-    toast.error(k("The file could not be made."));
+  } catch (error) {
+    // Someone who stopped it knows.
+    if ((error as Error | undefined)?.name !== "AbortError") toast.error(k("The file could not be made."));
   }
 }
 

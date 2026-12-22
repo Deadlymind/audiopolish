@@ -1,6 +1,6 @@
 "use client";
 import { t } from "@/i18n";
-import { toast, useCommands } from "@/kit";
+import { useCommands } from "@/kit";
 import { kindNames } from "@/rack/Format";
 import { useActions } from "./actions";
 import { useBench } from "./bench";
@@ -12,9 +12,6 @@ export function useKeys({ pick, exporter }: { pick: () => void; exporter: Export
   const actions = useActions();
   const there = live;
   const marked = there && mark !== null;
-  // These stay in the list of shortcuts, whether they have something to do at the moment or not.
-  const undoOne = canUndo ? undo : () => void toast(t("There is nothing to undo."), { id: "undo" });
-  const redoOne = canRedo ? redo : () => void toast(t("There is nothing to redo."), { id: "undo" });
   const { monitor, loop, matched } = playing;
   const duration = take?.opened.seconds ?? 1;
   const file = t("File");
@@ -28,14 +25,17 @@ export function useKeys({ pick, exporter }: { pick: () => void; exporter: Export
     { id: "keys", title: t("Open the sample with music"), group: file, run: () => open({ sample: "keys" }), also: t("Sample track") },
     { id: "many", title: t("Use these settings for many files"), group: file, run: () => void actions.toMany(), when: there },
     { id: "play", title: playing.state === "stopped" ? t("Play") : t("Pause"), group: listen, keys: "space", run: () => player.toggle(), when: there },
+    // The window takes these itself, once it has the focus.
+    { id: "step", title: t("Move along the recording"), group: listen, keys: ["left", "right"], when: there },
     { id: "stop", title: t("Stop"), group: listen, run: () => player.stop(), when: there },
     { id: "loop", title: loop ? t("Play once") : t("Play in a loop"), group: listen, run: () => player.listen({ loop: !loop }), when: there },
     { id: "hear-result", title: t("Listen to the result"), group: listen, run: () => player.listen({ monitor: "result" }), when: there && monitor !== "result" },
     { id: "hear-original", title: t("Listen to the original"), group: listen, run: () => player.listen({ monitor: "original" }), when: there && monitor !== "original" },
     { id: "hear-removed", title: t("Listen to what is removed"), group: listen, run: () => player.listen({ monitor: "removed" }), when: there && monitor !== "removed" },
     { id: "matched", title: matched ? t("Original as loud as it was recorded") : t("Original as loud as the result"), group: listen, run: () => player.listen({ matched: !matched }), when: there },
-    { id: "undo", title: t("Undo"), group: cut, keys: "mod+z", run: undoOne, when: there },
-    { id: "redo", title: t("Redo"), group: cut, keys: ["mod+shift+z", "mod+y"], run: redoOne, when: there },
+    { id: "undo", title: t("Undo"), group: cut, keys: "mod+z", run: undo, when: there && canUndo },
+    { id: "redo", title: t("Redo"), group: cut, keys: ["mod+shift+z", "mod+y"], run: redo, when: there && canRedo },
+    { id: "mark", title: t("Mark a part, from where it plays"), group: cut, keys: ["shift+left", "shift+right"], when: there },
     { id: "all", title: t("Mark everything"), group: cut, keys: "mod+a", run: actions.markAll, when: there, whileWriting: false },
     { id: "cut", title: t("Cut the marked part out"), group: cut, keys: ["delete", "backspace"], run: actions.marked(actions.cut), when: there },
     { id: "keep", title: t("Keep only the marked part"), group: cut, run: actions.keep, when: marked },

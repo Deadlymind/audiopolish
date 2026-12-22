@@ -287,11 +287,17 @@
   font-size: 1.25rem;
 }
 
-/* What comes next is in sight, however long the list is. */
+/* What comes next is in sight, however long the list is. A strip of the ground sets it off from the rows below it. */
+.ship.plate {
+  box-shadow:
+    inset 0 1px 0 var(--edge),
+    0 6px 0 var(--lip),
+    0 0 0 7px var(--ground);
+}
 .ship {
   position: sticky;
   z-index: 3;
-  bottom: 14px;
+  bottom: 6px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -338,6 +344,13 @@
 .choices .about {
   min-height: 2.8em;
 }
+/* Beside a long list the treatment stays in sight, where the window shows all of it. */
+@media (min-width: 60.001rem) and (min-height: 52rem) {
+  .treatment {
+    position: sticky;
+    top: 13px;
+  }
+}
 
 @media (max-width: 60rem) {
   .batch {
@@ -364,6 +377,8 @@
     padding: 0.6rem 0.75rem calc(0.8rem + env(safe-area-inset-bottom));
     border-radius: 0;
     border-block-start: 1px solid var(--edge);
+  }
+  .ship.plate {
     box-shadow: 0 -5px 0 var(--lip);
   }
   .ship .to-knob {

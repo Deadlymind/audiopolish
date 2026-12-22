@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import { appOf } from "./apps";
 import { useCommandKeys, useCommands } from "./commands";
+import { repeatEarly } from "./early";
 import { useKitLanguage } from "./i18n";
 import { isWriting } from "./keys";
 import { Launcher } from "./Launcher";
@@ -19,12 +20,14 @@ import "./kit.css";
  * `app` is the id in apps.ts. `pages` are the pages the command palette can go to.
  * `paletteKey` is for apps where Ctrl+K already means something, such as a link in a text editor.
  */
+/** Pages people read. On every other one they work, and the whole app is kept for the next time. */
+const reading = /^\/((faq|privacy|guides?|about|terms|imprint)(\/.*)?)?$/;
+
 export function Kit({ app, pages, paletteKey = "mod+k" }: { app: string; pages: readonly Page[]; paletteKey?: string }) {
   setCurrentApp(app);
   useKitLanguage();
   useCommandKeys();
-  const tool = appOf(app)?.at ?? "/";
-  useServiceWorker(usePathname().startsWith(tool) || tool === "/");
+  useServiceWorker(!reading.test(usePathname()) || appOf(app)?.at === "/");
   useCommands([
     { id: "kit-palette", title: "", keys: [paletteKey, "mod+shift+p"], run: () => showPanel("palette"), whileWriting: true, onlyKeys: true },
     { id: "kit-keys", title: "", keys: "?", run: () => showPanel("keys"), onlyKeys: true },
@@ -33,6 +36,7 @@ export function Kit({ app, pages, paletteKey = "mod+k" }: { app: string; pages: 
   // Tests wait for this mark: from now on the page reacts.
   useEffect(() => {
     document.documentElement.dataset.loadout = "ready";
+    repeatEarly();
   }, []);
 
   // "/" jumps to the search field of the page, when it has one.

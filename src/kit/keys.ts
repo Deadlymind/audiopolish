@@ -3,7 +3,9 @@
 
 export type Stroke = { key: string; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; altKey: boolean };
 
-const isApple = () => typeof navigator !== "undefined" && /Mac|iP(hone|ad|od)/.test(navigator.platform || navigator.userAgent);
+export const isApple = (): boolean => typeof navigator !== "undefined" && /Mac|iP(hone|ad|od)/.test(navigator.platform || navigator.userAgent);
+/** The pages are built without knowing the device. Its own signs may only show once the page has taken over. */
+const appleNow = () => typeof document !== "undefined" && document.documentElement.dataset.loadout === "ready" && isApple();
 
 const named: Record<string, string> = { space: " ", plus: "+", esc: "escape", del: "delete", left: "arrowleft", right: "arrowright", up: "arrowup", down: "arrowdown" };
 
@@ -45,8 +47,8 @@ const signs: Record<string, [apple: string, other: string]> = {
   plus: ["+", "+"],
 };
 
-/** The keys to print on screen, one entry per key. */
-export function printed(combination: string, apple = isApple()): string[] {
+/** The keys to print on screen, one entry per key. In a component use `<Keys>`, or `useApple()` for the second value. */
+export function printed(combination: string, apple = appleNow()): string[] {
   return combination.split("+").map((part) => signs[part.toLowerCase()]?.[apple ? 0 : 1] ?? (/^(.|f\d+)$/i.test(part) ? part.toUpperCase() : part));
 }
 

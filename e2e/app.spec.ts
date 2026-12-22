@@ -10,7 +10,7 @@ import { mp4Aac } from "../src/audio/mp4";
 import { type PCM, silence } from "../src/audio/pcm";
 import { readWavHeader, readWavSamples } from "../src/audio/wav";
 import { type Sample, samples, wav } from "./samples";
-import { overflow, settle, shoot, sizes, watch } from "./site";
+import { covered, overflow, settle, shoot, sizes, watch } from "./site";
 
 const knob = (page: Page) => page.getByRole("slider", { name: "Polish", exact: true });
 const meter = (page: Page, name: string) => page.getByRole("meter", { name });
@@ -404,7 +404,18 @@ test.describe("the editor", () => {
     const edge = async (name: string) => Number((await page.getByRole("spinbutton", { name }).inputValue()).split(":")[1]);
     const [from, to] = [await edge("Start of the marked part"), await edge("End of the marked part")];
     expect(to - from).toBeGreaterThan(1);
-    await button(page, "Loop").click();
+    const loop = button(page, "Loop");
+    const colour = () => loop.evaluate((key) => getComputedStyle(key).backgroundColor);
+    const raised = await colour();
+    await loop.click();
+    await expect(loop).toHaveAttribute("aria-pressed", "true");
+    // Held down it looks the same, whether the pointer is still on it or not.
+    await page.waitForTimeout(300);
+    const held = await colour();
+    await page.mouse.move(2, 2);
+    await page.waitForTimeout(300);
+    expect(await colour()).toBe(held);
+    expect(held).not.toBe(raised);
     await button(page, "Play").click();
     await expect.poll(() => heard(page), { timeout: 15_000 }).toBeGreaterThan(from + 0.1);
     await page.evaluate(() => {
@@ -616,6 +627,21 @@ test.describe("the first screen of the editor", () => {
 test.describe("on a phone", () => {
   test.use({ viewport: sizes.phone, hasTouch: true, isMobile: true });
 
+  test("lets everything on the home page be pressed on its own", async ({ page }) => {
+    await page.goto("/");
+    await expect(knob(page)).toHaveValue("70", { timeout: 20_000 });
+    // The same order in every app of the collection, for the eye and for the keyboard.
+    const tools = page.locator(".top .tools button").filter({ visible: true });
+    expect(await tools.evaluateAll((keys) => keys.map((key) => key.getAttribute("aria-label")))).toEqual(["Toggle theme", "Menu", "All Loadout apps"]);
+    for (const [name, loudness] of [["Broadcast", "−26"], ["Podcast", "−19"], ["Music streaming", "−17"]]) {
+      const target = button(page, `${name} ${loudness} LUFS`);
+      await target.tap();
+      await expect(target).toHaveAttribute("aria-pressed", "true");
+      await expect(meter(page, "Loudness")).toHaveAttribute("aria-valuetext", `${loudness}.0 LUFS`);
+    }
+    expect(await covered(page)).toEqual([]);
+  });
+
   test("shows the wave, the meters and the knob before anything is scrolled", async ({ page }) => {
     await inSight(page, "phone");
     // All six modules can be chosen without moving the row of names.
@@ -711,10 +737,12 @@ test.describe("many files", () => {
     await expect(results(page)).toHaveCount(3, { timeout: 60_000 });
     await expect(page.getByText("3 recordings done, −19.0 LUFS")).toBeVisible();
     await shoot(page, "audiopolish-batch-done");
+    expect(await covered(page)).toEqual([]);
     expect(await serious(new AxeBuilder({ page }).include(".batch"))).toEqual([]);
     await page.setViewportSize(sizes.phone);
     await shoot(page, "audiopolish-batch-done-phone", true);
     expect(await overflow(page)).toEqual([]);
+    expect(await covered(page)).toEqual([]);
     // The knob is below the list, and the bar leads there.
     await expect(knob(page)).not.toBeInViewport();
     await page.getByRole("link", { name: "Treatment" }).click();
@@ -761,6 +789,21 @@ test.describe("many files", () => {
     await button(page, "Put them back").click();
     await expect(page.locator(".who strong")).toHaveText(["monday.wav", "broken.flac", "tuesday.wav"]);
     await expect(results(page)).toHaveCount(2);
+  });
+
+  test("keep the knob and the next step in sight beside a long list", async ({ page }) => {
+    await page.setViewportSize(sizes.desktop);
+    await page.goto("/batch/");
+    await expect(measured(page)).toHaveCount(3, { timeout: 30_000 });
+    await pickFile(page, Array.from({ length: 16 }, (_, index) => ({ ...wav(1), name: `Interview ${index + 1}.wav` })));
+    await expect(measured(page)).toHaveCount(16, { timeout: 45_000 });
+    await page.mouse.move(400, 500);
+    await page.mouse.wheel(0, 420);
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(400);
+    await expect(knob(page)).toBeInViewport({ ratio: 0.95 });
+    await expect(button(page, "24 bits")).toBeInViewport({ ratio: 0.95 });
+    await expect(button(page, "Polish 16 recordings")).toBeInViewport({ ratio: 0.95 });
+    await shoot(page, "audiopolish-batch-long-list");
   });
 
   test("keep their results when a setting changes, and are heard before they are saved", async ({ page }) => {

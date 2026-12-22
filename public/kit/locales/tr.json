@@ -137,5 +137,10 @@
   "You also changed this in another tab. Here is the newer version.": "Bunu başka bir sekmede de değiştirdiniz. Bu, daha yeni sürüm.",
   "Show the other one": "Diğerini göster",
   "This is the version from the other tab.": "Bu, diğer sekmedeki sürüm.",
-  "Switch back": "Geri dön"
+  "Switch back": "Geri dön",
+  "Put it on a product": "Bir ürünün üzerine yerleştir",
+  "Not every file could be opened.": "Bazı dosyalar açılamadı.",
+  "Left out: {names}": "Atlananlar: {names}",
+  "Only {name} was opened.": "Yalnızca {name} açıldı.",
+  "This app takes one file at a time.": "Bu uygulama her seferinde tek dosya açar."
 }

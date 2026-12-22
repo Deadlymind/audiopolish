@@ -67,6 +67,7 @@ export function Export({ exporter, sheet }: { exporter: Exporter; sheet: RefObje
           <SendMenu
             like={like}
             className="key big"
+            iconSize={20}
             disabled={!live}
             make={async () => {
               const file = await make();

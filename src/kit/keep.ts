@@ -4,9 +4,15 @@
 // - A change is written after a short pause, and after five seconds at the latest.
 // - A page that goes away writes what is still waiting. One without changes writes nothing.
 // - The same app may be open in two tabs with different work. The later one counts, and
-//   the other one is put aside instead of being overwritten. The next visit offers it.
+//   the other one is put aside instead of being overwritten. The next three visits offer it.
 
-export type Kept<T> = { version: number; at: number; value: T };
+export type Kept<T> = {
+  version: number;
+  at: number;
+  value: T;
+  /** On how many visits this version was offered as the other one. */
+  asked?: number;
+};
 
 export type Shelf = {
   read: (key: string) => Promise<unknown>;
@@ -34,6 +40,7 @@ const longest = 5_000;
 /** Changes this soon after opening come from the app itself, not from a person. */
 const settling = 1_000;
 const asideFor = 14 * 86_400_000;
+const offers = 3;
 
 type Options = {
   name: string;
@@ -71,17 +78,19 @@ export class Keeper<T> {
       const [first, second] = await Promise.all([shelf.read(name), shelf.read(asideOf(name))]);
       let newest = fitting(first);
       let other = fitting(second);
-      if (other && this.now() - other.at > asideFor) {
-        other = undefined;
-        await shelf.remove([asideOf(name)]).catch(() => undefined);
-      }
-      if (other && (!newest || other.at > newest.at)) {
+      if (!other) return { newest };
+      const entries: [key: string, value: unknown][] = [];
+      if (this.now() - other.at > asideFor || (other.asked ?? 0) >= offers) other = undefined;
+      else if (!newest || other.at > newest.at) {
         [newest, other] = [other, newest];
-        const both = [[name, newest], ...(other ? [[asideOf(name), other] as const] : [])] as const;
-        await shelf
-          .write(both as readonly (readonly [string, unknown])[])
-          .then(() => (other ? undefined : shelf.remove([asideOf(name)])))
-          .catch(() => undefined);
+        entries.push([name, { ...newest, asked: undefined }]);
+      }
+      if (other) entries.push([asideOf(name), { ...other, asked: (other.asked ?? 0) + 1 }]);
+      try {
+        if (entries.length) await shelf.write(entries);
+        if (!other) await shelf.remove([asideOf(name)]);
+      } catch {
+        // What was read still counts, and nothing was removed.
       }
       return { newest, other };
     } finally {
@@ -144,8 +153,9 @@ export class Keeper<T> {
     const { name, shelf } = this.options;
     const current = this.take()?.kept ?? ((await shelf.read(name)) as Kept<T> | undefined);
     this.theirs = false;
-    const next = { ...other, at: this.now() };
-    await shelf.write(current ? [[name, next], [asideOf(name), { ...current, at: next.at - 1 }]] : [[name, next]]);
+    const next = { ...other, at: this.now(), asked: undefined };
+    // Someone who has chosen is asked only once more.
+    await shelf.write(current ? [[name, next], [asideOf(name), { ...current, at: next.at - 1, asked: offers - 1 }]] : [[name, next]]);
     return current;
   }
 

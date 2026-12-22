@@ -35,10 +35,15 @@ export function forward<T>(line: Timeline<T>): Timeline<T> {
   return { past: [...line.past, line.now], now: next, future, at: 0 };
 }
 
+/** Another value in the same place: nothing to undo, and what could be redone stays. */
+export const amend = <T>(line: Timeline<T>, now: T): Timeline<T> => (Object.is(now, line.now) ? line : { ...line, now });
+
 export type History<T> = {
   value: T;
   /** Replace the value. Give drags and typing a label, so they undo in one step. */
   set: (next: T | ((now: T) => T), label?: string) => void;
+  /** Replace the value without a step to undo, for parts such as a selection or a zoom. */
+  amend: (next: T | ((now: T) => T)) => void;
   undo: () => void;
   redo: () => void;
   canUndo: boolean;
@@ -56,14 +61,16 @@ export function useHistory<T>(initial: T | (() => T), limit = 80): History<T> {
     },
     [limit],
   );
+  const replace = useCallback<History<T>["amend"]>((next) => setLine((before) => amend(before, typeof next === "function" ? (next as (now: T) => T)(before.now) : next)), []);
   const undo = useCallback(() => setLine(back), []);
   const redo = useCallback(() => setLine(forward), []);
   const reset = useCallback((value: T) => setLine(begin(value)), []);
   const told = useRef(line);
   useEffect(() => {
-    if (told.current === line) return;
+    const { past, future, at } = told.current;
     told.current = line;
-    edited();
+    // Not after amend: the work is still the same.
+    if (past !== line.past || future !== line.future || at !== line.at) edited();
   }, [line]);
-  return useMemo(() => ({ value: line.now, set, undo, redo, canUndo: line.past.length > 0, canRedo: line.future.length > 0, reset }), [line, set, undo, redo, reset]);
+  return useMemo(() => ({ value: line.now, set, amend: replace, undo, redo, canUndo: line.past.length > 0, canRedo: line.future.length > 0, reset }), [line, set, replace, undo, redo, reset]);
 }

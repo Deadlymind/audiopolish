@@ -1,20 +1,20 @@
 "use client";
 import { X } from "lucide-react";
 import { t } from "../i18n";
-import { type Command, keysOf, useCommandList } from "./commands";
+import { keysOf, type Listed, useKeyList } from "./commands";
 import { useKitText } from "./i18n";
-import { Keys } from "./Palette";
+import { Keys, usePaletteKey } from "./Palette";
 import { Sheet, showPanel } from "./panels";
 
 function Contents() {
   const k = useKitText();
-  const own: Command[] = [
-    { id: "k-palette", title: k("Search or run a command"), group: k("Everywhere"), keys: "mod+k", run: () => undefined },
-    { id: "k-shortcuts", title: k("Show this list"), group: k("Everywhere"), keys: "?", run: () => undefined },
+  const own: Listed[] = [
+    { id: "k-palette", title: k("Search or run a command"), group: k("Everywhere"), keys: usePaletteKey() },
+    { id: "k-shortcuts", title: k("Show this list"), group: k("Everywhere"), keys: "?" },
   ];
   // Commands without a title are the kit's own two, listed under "Everywhere".
-  const list = useCommandList().filter((command) => command.title && keysOf(command).length);
-  const sections = new Map<string, Command[]>();
+  const list = useKeyList().filter((command) => command.title && keysOf(command).length);
+  const sections = new Map<string, Listed[]>();
   for (const command of list) {
     const group = command.group ? t(command.group) : k("In this app");
     sections.set(group, [...(sections.get(group) ?? []), { ...command, title: t(command.title) }]);

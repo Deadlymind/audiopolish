@@ -254,7 +254,8 @@ canvas {
 .key svg {
   flex: none;
 }
-.key:hover:not(:disabled, [aria-disabled="true"]) {
+/* A key that is held down keeps its own colours. */
+.key:hover:not(:disabled, [aria-disabled="true"], [aria-pressed="true"]) {
   background: color-mix(in srgb, var(--key) 86%, var(--ink));
 }
 .key:active:not(:disabled, [aria-disabled="true"]),
@@ -302,7 +303,7 @@ canvas {
   font-weight: 600;
   text-decoration: none;
 }
-.plain:hover:not(:disabled) {
+.plain:hover:not(:disabled, [aria-pressed="true"]) {
   background: color-mix(in srgb, currentColor 11%, transparent);
 }
 /* Paler, but still easy to read: some of them only wait for the engine. */

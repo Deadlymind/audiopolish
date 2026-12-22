@@ -210,7 +210,7 @@ export default function Batch() {
             <button type="button" className="drop" onClick={pick} disabled={running !== null}>
               <FolderOpen size={items.length ? 20 : 24} aria-hidden="true" />
               <strong>{t("Add recordings")}</strong>
-              <span>{t("Choose as many as you like, or drop them anywhere on this page.")}</span>
+              <span>{t("Choose as many as you like, or drop files and folders anywhere on this page.")}</span>
             </button>
             {items.length > 0 && (
               <button type="button" className="plain" disabled={running !== null} onClick={() => drop(items)}>
