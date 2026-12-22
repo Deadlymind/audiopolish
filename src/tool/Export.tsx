@@ -1,9 +1,10 @@
 "use client";
-import { Download, X } from "lucide-react";
+import { Download, Send, X } from "lucide-react";
 import type { RefObject } from "react";
 import { rateFor } from "@/engine/encode";
 import { plural, t } from "@/i18n";
 import { SendMenu } from "@/kit";
+import { useKitText } from "@/kit/i18n";
 import { Switch } from "@/rack/Controls";
 import { Format, kindNames } from "@/rack/Format";
 import { digits, inLufs } from "@/rack/numbers";
@@ -14,6 +15,7 @@ import type { Exporter } from "./exporter";
 /** Name and kind of the file. On a phone this is a sheet that comes up from below. */
 export function Export({ exporter, sheet }: { exporter: Exporter; sheet: RefObject<HTMLElement | null> }) {
   useLocale();
+  const k = useKitText();
   const { take, sound, changeSound, output, setOutput, kinds, title, setTitle } = useBench();
   const { part, last, size, like, make, download, cancel } = exporter;
   const stem = take ? stemOf(take.source) : "";
@@ -43,11 +45,16 @@ export function Export({ exporter, sheet }: { exporter: Exporter; sheet: RefObje
           <button type="button" className="key big stop" aria-label={t("Cancel")} title={t("Cancel")} onClick={cancel}>
             <X size={20} aria-hidden="true" />
           </button>
+        ) : !take ? (
+          // The menu knows which apps to offer only once the page runs, so it cannot be part of the first markup.
+          <button type="button" className="key big" data-user-content="" disabled>
+            <Send size={16} aria-hidden="true" />
+            {k("Send to…")}
+          </button>
         ) : (
           <SendMenu
             like={like}
             className="key big"
-            disabled={!take}
             make={async () => {
               const file = await make();
               if (!file) throw new Error("There is no file to send.");

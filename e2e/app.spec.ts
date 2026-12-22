@@ -1,0 +1,508 @@
+// The journeys of a visitor: turn the knob, open the sample in the editor, cut,
+// undo, export, come back later. Files are taken apart again to see what is in them.
+import { readFileSync } from "node:fs";
+import { crc32 } from "node:zlib";
+import AxeBuilder from "@axe-core/playwright";
+import { expect, type Page, test } from "@playwright/test";
+import { LoudnessMeter } from "../src/audio/loudness";
+import { mp4Aac } from "../src/audio/mp4";
+import { type PCM, silence } from "../src/audio/pcm";
+import { readWavHeader, readWavSamples } from "../src/audio/wav";
+import { samples, wav } from "./samples";
+import { overflow, settle, shoot, sizes, watch } from "./site";
+
+const knob = (page: Page) => page.getByRole("slider", { name: "Polish", exact: true });
+const meter = (page: Page, name: string) => page.getByRole("meter", { name });
+const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+/** The length of the result, as the editor shows it. */
+const length = (page: Page) => page.locator(".cell.sum strong");
+
+/** Opens the editor and waits until the recording is there. */
+async function openEditor(page: Page): Promise<void> {
+  await page.goto("/editor/");
+  await expect(length(page)).toHaveText("0:08.600");
+  await expect(meter(page, "Loudness")).toHaveAttribute("aria-valuetext", /^−\d+\.\d LUFS$/);
+}
+const pickFile = (page: Page, files: Parameters<ReturnType<Page["locator"]>["setInputFiles"]>[0]) => page.locator('input[type="file"]').setInputFiles(files);
+
+/** Clicks something that saves a file, and gives its name and content. */
+async function saved(page: Page, click: () => Promise<void>): Promise<{ name: string; bytes: Buffer }> {
+  const [download] = await Promise.all([page.waitForEvent("download"), click()]);
+  return { name: download.suggestedFilename(), bytes: readFileSync(await download.path()) };
+}
+function unpack(bytes: Buffer): PCM & { bits: number } {
+  const copy = Uint8Array.from(bytes);
+  const header = readWavHeader(copy, copy.length);
+  if (!header) throw new Error("This is no WAV file.");
+  const channels = silence(header.channels, (header.size * 8) / header.channels / header.bits);
+  readWavSamples(copy.subarray(header.start, header.start + header.size), header, channels, 0);
+  return { rate: header.rate, channels, bits: header.bits };
+}
+function loudnessOf({ rate, channels }: PCM): number {
+  const meters = new LoudnessMeter(rate, channels.length);
+  meters.push(channels);
+  return meters.integrated;
+}
+/** Mean level of a stretch in dBFS. */
+function levelOf({ rate, channels: [samples] }: PCM, from: number, to: number): number {
+  const part = samples.subarray(Math.round(from * rate), Math.round(to * rate));
+  return 10 * Math.log10(part.reduce((sum, value) => sum + value * value, 0) / part.length + 1e-15);
+}
+/** What the browser itself makes of a file: the proof that other programs can read it. */
+const decoded = (page: Page, bytes: Uint8Array) =>
+  page.evaluate(async (text) => {
+    const buffer = await new OfflineAudioContext(2, 1, 48_000).decodeAudioData(Uint8Array.from(atob(text), (letter) => letter.charCodeAt(0)).buffer);
+    const samples = buffer.getChannelData(0);
+    let highest = 0;
+    for (const value of samples) highest = Math.max(highest, Math.abs(value));
+    return { seconds: buffer.duration, channels: buffer.numberOfChannels, highest };
+  }, Buffer.from(bytes).toString("base64"));
+
+const serious = async (builder: AxeBuilder) => {
+  const { violations } = await builder.withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+  return violations.filter(({ impact }) => impact === "serious" || impact === "critical").map(({ id, nodes }) => `${id}: ${nodes.slice(0, 3).map((node) => `${node.target.join(" ")} ${node.any[0]?.message ?? ""}`).join(" | ")}`);
+};
+
+/** Drags across the window from one part of its width to another. */
+async function drag(page: Page, from: number, to: number, height = 0.62): Promise<void> {
+  const box = await page.locator(".screen").boundingBox();
+  if (!box) throw new Error("There is no window.");
+  const y = box.y + box.height * height;
+  await page.mouse.move(box.x + box.width * from, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * ((from + to) / 2), y, { steps: 4 });
+  await page.mouse.move(box.x + box.width * to, y, { steps: 4 });
+  await page.mouse.up();
+}
+
+test.describe("the unit on the home page", () => {
+  test("is turned with the keyboard and hands its settings to the editor", async ({ page }) => {
+    const problems = watch(page);
+    await page.goto("/");
+    // It turns by itself once, then it is the visitor's.
+    await expect(knob(page)).toHaveValue("70", { timeout: 20_000 });
+    await expect(page.getByText("Hum gone")).toBeVisible();
+    await knob(page).focus();
+    await page.keyboard.press("End");
+    await expect(knob(page)).toHaveValue("100");
+    await expect(meter(page, "Loudness")).toHaveAttribute("aria-valuetext", "−16.0 LUFS");
+    await expect(page.getByText("Hiss gone")).toBeVisible();
+    await shoot(page, "audiopolish-knob-at-100");
+    await page.keyboard.press("Home");
+    await expect(meter(page, "Loudness")).toHaveAttribute("aria-valuetext", "−31.2 LUFS");
+    await expect(page.locator(".fault").first()).toHaveText("Hum");
+    for (let step = 0; step < 4; step += 1) await page.keyboard.press("PageUp");
+    const amount = await knob(page).inputValue();
+    expect(Number(amount)).toBeGreaterThan(20);
+    await page.getByRole("link", { name: "Open it in the editor" }).click();
+    await page.waitForURL("**/editor/");
+    await expect(knob(page)).toHaveValue(amount);
+    expect(problems).toEqual([]);
+  });
+
+  test("turns with the finger or the mouse that holds it", async ({ page }) => {
+    await page.goto("/");
+    await expect(knob(page)).toHaveValue("70", { timeout: 20_000 });
+    const box = await page.locator(".hero .knob").boundingBox();
+    if (!box) throw new Error("There is no knob.");
+    const at = (degrees: number) => {
+      const angle = (degrees * Math.PI) / 180;
+      return [box.x + box.width / 2 + Math.sin(angle) * box.width * 0.3, box.y + box.height / 2 - Math.cos(angle) * box.width * 0.3] as const;
+    };
+    await page.mouse.move(...at(0));
+    await page.mouse.down();
+    for (const degrees of [-20, -40, -60, -81]) await page.mouse.move(...at(degrees));
+    await page.mouse.up();
+    // A turn of 81 of its 270 degrees is 30 percent.
+    await expect(knob(page)).toHaveValue("40");
+  });
+
+  test("changes with every module, target and pause below it", async ({ page }) => {
+    const problems = watch(page);
+    await page.goto("/");
+    await expect(knob(page)).toHaveValue("70", { timeout: 20_000 });
+    const loudness = meter(page, "Loudness");
+    await button(page, "Broadcast −23 LUFS").click();
+    await expect(loudness).toHaveAttribute("aria-valuetext", "−23.0 LUFS");
+    await page.getByRole("slider", { name: "Target loudness" }).focus();
+    await page.keyboard.press("ArrowUp");
+    await expect(loudness).toHaveAttribute("aria-valuetext", "−22.5 LUFS");
+    await page.getByRole("slider", { name: "Low cut" }).focus();
+    await page.keyboard.press("PageUp");
+    await expect(page.getByRole("spinbutton", { name: "Low cut" })).not.toHaveValue("61");
+    await shoot(page, "audiopolish-chain-by-hand");
+    const pause = page.getByRole("spinbutton", { name: "Longest pause" });
+    await pause.fill("0.3");
+    await pause.press("Enter");
+    await expect(page.getByText(/^8\.6 s become [45]\.\d s\.$/)).toBeVisible();
+    await shoot(page, "audiopolish-pauses");
+    expect(problems).toEqual([]);
+  });
+
+  test("plays, and can be compared with the recording", async ({ page }) => {
+    const problems = watch(page);
+    await page.goto("/");
+    await expect(knob(page)).toHaveValue("70", { timeout: 20_000 });
+    await page.keyboard.press("Space");
+    const place = page.getByRole("slider", { name: "Playback position" });
+    await expect.poll(async () => Number(await place.inputValue()), { timeout: 15_000 }).toBeGreaterThan(0.4);
+    await page.getByRole("switch", { name: "Bypass" }).click();
+    await expect(meter(page, "Loudness")).toHaveAttribute("aria-valuetext", "−31.2 LUFS");
+    await shoot(page, "audiopolish-playing-bypassed");
+    await page.locator(".hero").getByRole("button", { name: "Pause" }).click();
+    await page.waitForTimeout(300);
+    const stood = Number(await place.inputValue());
+    await page.waitForTimeout(400);
+    expect(Number(await place.inputValue())).toBeCloseTo(stood, 1);
+    expect(problems).toEqual([]);
+  });
+
+  test("shows the recorded sample before any script has run", async ({ browser, baseURL }) => {
+    const page = await browser.newPage({ baseURL, javaScriptEnabled: false, viewport: sizes.desktop });
+    await page.goto("/");
+    await expect(page.locator(".recorded img")).toBeVisible();
+    await expect(meter(page, "Loudness")).toHaveAttribute("aria-valuetext", "−31.2 LUFS");
+    await shoot(page, "audiopolish-without-scripts");
+    await page.close();
+  });
+
+  test("describes itself to search engines", async ({ page }) => {
+    await page.goto("/");
+    const data = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent()) ?? "");
+    expect(data).toMatchObject({ "@type": "WebApplication", name: "AudioPolish", url: "https://audiopolish.deadlymind.com" });
+  });
+});
+
+test.describe("the editor", () => {
+  test("trims, undoes, exports and finds its work again", async ({ page }) => {
+    const problems = watch(page);
+    await openEditor(page);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("One, two, with a bad microphone");
+    await expect(button(page, "Undo")).toBeDisabled();
+    await button(page, "Trim silence").click();
+    await expect(length(page)).not.toHaveText("0:08.600");
+    const trimmed = (await length(page).textContent()) ?? "";
+    await button(page, "Undo").click();
+    await expect(length(page)).toHaveText("0:08.600");
+    await page.keyboard.press("ControlOrMeta+Shift+Z");
+    await expect(length(page)).toHaveText(trimmed);
+
+    await knob(page).focus();
+    await page.keyboard.press("End");
+    await expect(meter(page, "Loudness")).toHaveAttribute("aria-valuetext", "−16.0 LUFS");
+    await shoot(page, "audiopolish-editor-trimmed");
+    const file = await saved(page, () => button(page, "Download WAV").click());
+    expect(file.name).toBe("one-two-polished.wav");
+    const sound = unpack(file.bytes);
+    expect(sound).toMatchObject({ rate: 44_100, bits: 24 });
+    expect(sound.channels).toHaveLength(1);
+    expect(sound.channels[0].length / 44_100).toBeCloseTo(Number(trimmed.split(":")[1]), 2);
+    expect(Math.abs(loudnessOf(sound) + 16)).toBeLessThan(0.1);
+    // Between the second and the third sentence only noise was recorded, at −39 dBFS.
+    const start = Number(((await page.locator(".cell input").first().inputValue()) ?? "").split(":")[1]);
+    expect(levelOf(sound, 4.8 - start, 5.6 - start)).toBeLessThan(-60);
+    await expect(page.getByText(/In one-two-polished\.wav: −16\.0 LUFS, −\d\.\d dBTP/)).toBeVisible();
+
+    await expect(page.getByText("Kept in this browser")).toBeVisible();
+    await page.waitForTimeout(900);
+    await page.reload();
+    await expect(length(page)).toHaveText(trimmed);
+    await expect(knob(page)).toHaveValue("100");
+    expect(problems).toEqual([]);
+  });
+
+  test("marks a part, cuts it out, puts it back and learns the noise from it", async ({ page }) => {
+    const problems = watch(page);
+    await openEditor(page);
+    await drag(page, 0.55, 0.65);
+    await expect(page.getByRole("group", { name: "Marked part" })).toBeVisible();
+    await shoot(page, "audiopolish-marked");
+    expect(await serious(new AxeBuilder({ page }).include(".bench"))).toEqual([]);
+    await button(page, "Cut it out").click();
+    await expect(length(page)).toHaveText(/^0:07\.7/);
+    await shoot(page, "audiopolish-cut");
+    // A click on the hole marks it again.
+    const box = await page.locator(".screen").boundingBox();
+    if (!box) throw new Error("There is no window.");
+    await page.mouse.click(box.x + box.width * 0.6, box.y + box.height * 0.6);
+    await button(page, "Put it back").click();
+    await expect(length(page)).toHaveText("0:08.600");
+
+    await drag(page, 0.56, 0.66);
+    await button(page, "Learn the noise here").click();
+    await expect(page.getByText(/^Learned from 0:04\.[78] to 0:05\.[67]\./)).toBeVisible();
+    await drag(page, 0.12, 0.27);
+    await button(page, "Keep only this").click();
+    await expect(length(page)).toHaveText(/^0:01\.(2|30)/);
+    await button(page, "Whole length again").click();
+    await expect(length(page)).toHaveText("0:08.600");
+
+    // The same with keys only: mark everything, and the last bit cannot be thrown away.
+    await page.locator("body").press("ControlOrMeta+a");
+    await expect(page.getByRole("group", { name: "Marked part" })).toBeVisible();
+    await page.keyboard.press("Delete");
+    await expect(page.getByText("That would be everything.")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("group", { name: "Marked part" })).toBeHidden();
+    expect(problems).toEqual([]);
+  });
+
+  test("is moved by its handles with the arrow keys", async ({ page }) => {
+    await openEditor(page);
+    const start = page.getByRole("slider", { name: "Start", exact: true });
+    await start.focus();
+    await page.keyboard.press("PageUp");
+    await expect(length(page)).toHaveText("0:07.600");
+    await page.keyboard.press("Shift+ArrowLeft");
+    await expect(length(page)).toHaveText("0:07.700");
+    const fade = page.getByRole("spinbutton", { name: "Fade out" });
+    await fade.fill("1,5");
+    await fade.press("Enter");
+    await expect(fade).toHaveValue("1.50");
+    await expect(page.getByRole("slider", { name: "Fade out" })).toHaveAttribute("aria-valuetext", "1.50 s");
+    // Nonsense changes nothing, and too much becomes the most there is.
+    await fade.fill("much");
+    await fade.press("Enter");
+    await expect(fade).toHaveValue("1.50");
+    await fade.fill("9999");
+    await fade.press("Enter");
+    await expect(fade).toHaveValue("7.70");
+    await page.getByRole("heading", { level: 1 }).click();
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(fade).not.toHaveValue("7.70");
+    await expect(length(page)).toHaveText("0:07.700");
+  });
+
+  test("shows the frequencies, zooms and moves along", async ({ page }) => {
+    const problems = watch(page);
+    await openEditor(page);
+    await button(page, "Spectrogram").click();
+    await expect(page.getByRole("img", { name: "The frequencies of the result over time" })).toBeVisible();
+    await page.waitForTimeout(500);
+    await shoot(page, "audiopolish-spectrogram");
+    expect(await serious(new AxeBuilder({ page }).include(".bench"))).toEqual([]);
+    await button(page, "Zoom in").click();
+    await button(page, "Zoom in").click();
+    const visible = page.getByRole("slider", { name: "Visible part" });
+    await expect(visible).toBeVisible();
+    const before = await visible.getAttribute("aria-valuetext");
+    await visible.focus();
+    await page.keyboard.press("PageUp");
+    expect(await visible.getAttribute("aria-valuetext")).not.toBe(before);
+    await page.waitForTimeout(400);
+    await shoot(page, "audiopolish-zoomed");
+    await button(page, "Waveform").click();
+    for (let step = 0; step < 6; step += 1) await button(page, "Zoom in").click();
+    await page.waitForTimeout(400);
+    await shoot(page, "audiopolish-samples");
+    await button(page, "Show the whole recording").click();
+    await expect(visible).toBeHidden();
+    expect(problems).toEqual([]);
+  });
+
+  test("plays the result, the original and what is removed", async ({ page }) => {
+    const problems = watch(page);
+    await openEditor(page);
+    const clock = page.locator(".clock span");
+    await page.locator("body").press("Space");
+    await expect.poll(async () => Number(((await clock.textContent()) ?? "").split(":")[1]), { timeout: 15_000 }).toBeGreaterThan(0.5);
+    await button(page, "What is removed").click();
+    await button(page, "Original").click();
+    await expect(page.getByRole("meter", { name: "Loudness" })).toHaveAttribute("aria-valuetext", "−31.2 LUFS");
+    await shoot(page, "audiopolish-editor-playing");
+    const heard = Number(((await clock.textContent()) ?? "").split(":")[1]);
+    await expect.poll(async () => Number(((await clock.textContent()) ?? "").split(":")[1])).toBeGreaterThan(heard);
+    await button(page, "Stop").click();
+    await expect(clock).toHaveText("0:00.0");
+    expect(problems).toEqual([]);
+  });
+
+  test("opens a file, says what is wrong with others, and forgets on request", async ({ page }) => {
+    const problems = watch(page);
+    await openEditor(page);
+    await pickFile(page, { ...wav(3, 2, 48_000), name: "Rehearsal in the kitchen.wav" });
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Rehearsal in the kitchen.wav");
+    await expect(page.getByText("Stereo, 48 kHz").first()).toBeVisible();
+    // One's own recording stays as it is until the knob is turned.
+    await expect(knob(page)).toHaveValue("0");
+    await expect(length(page)).toHaveText("0:03.000");
+    await shoot(page, "audiopolish-own-file");
+
+    await pickFile(page, { name: "notes.mp3", mimeType: "audio/mpeg", buffer: Buffer.from("This is a shopping list and no sound at all. ".repeat(40)) });
+    const alert = page.locator(".notice[role=alert]");
+    await expect(alert).toContainText("This browser cannot read notes.mp3.");
+    await shoot(page, "audiopolish-unreadable");
+    await alert.getByRole("button", { name: "Close" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Rehearsal in the kitchen.wav");
+    await pickFile(page, { ...wav(0.05), name: "blip.wav" });
+    await expect(alert).toContainText("blip.wav is too short.");
+    await alert.getByRole("button", { name: "Close" }).click();
+
+    await expect(page.getByText("Kept in this browser")).toBeVisible();
+    await page.waitForTimeout(900);
+    await page.reload();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Rehearsal in the kitchen.wav");
+    await page.goto("/privacy/");
+    await button(page, "Clear saved work").click();
+    await expect(page.getByText("Your work is no longer kept here.")).toBeVisible();
+    await page.goto("/editor/");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("One, two, with a bad microphone");
+    // The attempts to read a shopping list are no mistakes of the page.
+    expect(problems.filter((problem) => !/decod/i.test(problem))).toEqual([]);
+  });
+
+  test("goes back to the recording before", async ({ page }) => {
+    await openEditor(page);
+    await pickFile(page, samples.audio());
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("tone.wav");
+    await button(page, "Open the sample with music").click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Amber keys");
+    await shoot(page, "audiopolish-music");
+    await page.getByRole("button", { name: "Back to tone.wav" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("tone.wav");
+  });
+
+  test("writes files that other programs can read", async ({ page }) => {
+    await openEditor(page);
+    await button(page, "Open the sample with music").click();
+    await expect(length(page)).toHaveText("0:12.000");
+    const kinds = page.getByRole("group", { name: "File type" });
+    await kinds.getByRole("button", { name: "FLAC" }).click();
+    const flac = await saved(page, () => button(page, "Download FLAC").click());
+    expect(flac.bytes.subarray(0, 4).toString()).toBe("fLaC");
+    const first = await decoded(page, flac.bytes);
+    expect(first).toMatchObject({ channels: 2 });
+    expect(first.seconds).toBeCloseTo(12, 2);
+    expect(first.highest).toBeGreaterThan(0.2);
+
+    await kinds.getByRole("button", { name: "Opus" }).click();
+    const opus = await saved(page, () => button(page, "Download Opus").click());
+    expect(opus.name).toBe("amber-keys-polished.opus");
+    expect(opus.bytes.length).toBeLessThan(flac.bytes.length / 3);
+    const second = await decoded(page, opus.bytes);
+    expect(second).toMatchObject({ channels: 2 });
+    expect(second.seconds).toBeCloseTo(12, 1);
+    expect(second.highest).toBeGreaterThan(0.2);
+  });
+
+  test("puts AAC frames into a file that browsers accept", async ({ page }) => {
+    // This Chrome cannot encode AAC, but it can decode it: a frame of silence, forty times.
+    await page.goto("/privacy/");
+    const quiet = Uint8Array.from([0x21, 0x00, 0x49, 0x90, 0x02, 0x19, 0x00, 0x23, 0x80]);
+    const parts = mp4Aac(Array.from({ length: 44 }, () => quiet), Uint8Array.from([0x11, 0x90]), 48_000, 2, 43_000, 128_000);
+    const result = await decoded(page, Buffer.concat(parts));
+    expect(result.channels).toBe(2);
+    expect(result.seconds).toBeGreaterThan(0.85);
+    expect(result.seconds).toBeLessThan(0.98);
+  });
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: sizes.phone, hasTouch: true, isMobile: true });
+
+  test("edits, exports from the sheet and finds its work again", async ({ page }) => {
+    const problems = watch(page);
+    await openEditor(page);
+    const tabs = page.getByRole("group", { name: "Modules" });
+    await tabs.getByRole("button", { name: "Noise" }).click();
+    await page.getByRole("spinbutton", { name: "Reduction" }).fill("30");
+    await page.getByRole("spinbutton", { name: "Reduction" }).press("Enter");
+    await expect(page.getByRole("slider", { name: "Reduction" })).toHaveValue("30");
+    await shoot(page, "audiopolish-phone-noise");
+    await tabs.getByRole("button", { name: "Length" }).click();
+    await button(page, "Trim silence").tap();
+    await expect(length(page)).not.toHaveText("0:08.600");
+    const trimmed = (await length(page).textContent()) ?? "";
+    await length(page).scrollIntoViewIfNeeded();
+    await shoot(page, "audiopolish-phone-length");
+    expect(await overflow(page)).toEqual([]);
+
+    await button(page, "Export").tap();
+    const sheet = page.getByRole("region", { name: "Export" });
+    await expect(sheet).toBeVisible();
+    await shoot(page, "audiopolish-phone-export");
+    expect(await serious(new AxeBuilder({ page }).include(".export"))).toEqual([]);
+    await sheet.getByRole("button", { name: "FLAC" }).tap();
+    const file = await saved(page, () => sheet.getByRole("button", { name: "Download FLAC" }).tap());
+    expect(file.bytes.subarray(0, 4).toString()).toBe("fLaC");
+    await expect(sheet).toBeHidden();
+    await shoot(page, "audiopolish-phone-saved");
+
+    await page.waitForTimeout(900);
+    await page.reload();
+    await tabs.getByRole("button", { name: "Length" }).click();
+    await expect(length(page)).toHaveText(trimmed);
+    expect(problems).toEqual([]);
+  });
+
+  test("marks a part with a finger", async ({ page }) => {
+    await openEditor(page);
+    await drag(page, 0.56, 0.7);
+    await expect(page.getByRole("group", { name: "Marked part" })).toBeVisible();
+    await shoot(page, "audiopolish-phone-marked");
+    expect(await overflow(page)).toEqual([]);
+    expect(await serious(new AxeBuilder({ page }).include(".window"))).toEqual([]);
+    await button(page, "Learn the noise here").tap();
+    await page.getByRole("group", { name: "Modules" }).getByRole("button", { name: "Noise" }).tap();
+    await expect(page.getByText(/^Learned from 0:04\.8 to 0:06\.0\./)).toBeVisible();
+  });
+});
+
+test.describe("many files", () => {
+  test("get one treatment and one loudness", async ({ page }) => {
+    test.setTimeout(120_000);
+    const problems = watch(page);
+    await page.goto("/batch/");
+    await expect(page.locator(".pile li[data-state=ready]")).toHaveCount(3, { timeout: 30_000 });
+    await button(page, "Polish 3 recordings").click();
+    await expect(page.locator(".pile li[data-state=done]")).toHaveCount(3, { timeout: 60_000 });
+    await expect(page.getByText("3 recordings done, −16.0 LUFS")).toBeVisible();
+    await shoot(page, "audiopolish-batch-done");
+    expect(await serious(new AxeBuilder({ page }).include(".batch"))).toEqual([]);
+    const archive = await saved(page, () => button(page, "Download all as a ZIP file").click());
+    expect(archive.name).toBe("polished-recordings.zip");
+    const names: string[] = [];
+    // The files lie one after the other, each behind a short head.
+    for (let at = 0; archive.bytes.readUInt32LE(at) === 0x04034b50; ) {
+      const size = archive.bytes.readUInt32LE(at + 18);
+      const named = archive.bytes.readUInt16LE(at + 26);
+      names.push(archive.bytes.subarray(at + 30, at + 30 + named).toString());
+      const start = at + 30 + named;
+      const content = archive.bytes.subarray(start, start + size);
+      expect(crc32(content)).toBe(archive.bytes.readUInt32LE(at + 14));
+      expect(Math.abs(loudnessOf(unpack(content)) + 16)).toBeLessThan(0.15);
+      at = start + size;
+    }
+    expect(names).toEqual(["take-1.wav", "take-2.wav", "take-3.wav"]);
+    expect(problems).toEqual([]);
+  });
+
+  test("take the place of the samples, and one that cannot be read stops nothing", async ({ page }) => {
+    await page.goto("/batch/");
+    await expect(page.locator(".pile li[data-state=ready]")).toHaveCount(3, { timeout: 30_000 });
+    await pickFile(page, [{ ...wav(2), name: "monday.wav" }, { name: "broken.flac", mimeType: "audio/flac", buffer: Buffer.alloc(4000, 9) }, { ...wav(1, 2), name: "tuesday.wav" }]);
+    await expect(page.locator(".pile li")).toHaveCount(3);
+    await expect(page.getByText(/This browser cannot read broken\.flac\./)).toBeVisible();
+    await button(page, "Polish 2 recordings").click();
+    await expect(page.locator(".pile li[data-state=done]")).toHaveCount(2, { timeout: 60_000 });
+    await shoot(page, "audiopolish-batch-own-files");
+    await button(page, "Remove broken.flac").click();
+    await expect(page.locator(".pile li")).toHaveCount(2);
+    const one = await saved(page, () => button(page, "Download tuesday-polished.wav").click());
+    expect(unpack(one.bytes).bits).toBe(16);
+    await button(page, "Empty the list").click();
+    await expect(page.locator(".pile li")).toHaveCount(0);
+    await shoot(page, "audiopolish-batch-empty");
+  });
+
+  test("get the settings that were made in the editor", async ({ page }) => {
+    await openEditor(page);
+    const target = page.getByRole("spinbutton", { name: "Target" });
+    await target.fill("-20");
+    await target.press("Enter");
+    await button(page, "Use these settings for many files").click();
+    await page.waitForURL("**/batch/");
+    await expect(page.getByText("These are the settings from the editor.")).toBeVisible();
+    await expect(page.getByRole("spinbutton", { name: "Target loudness" })).toHaveValue("−20.0");
+  });
+});

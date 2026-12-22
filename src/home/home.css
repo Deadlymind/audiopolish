@@ -65,9 +65,6 @@
   gap: 0.9rem 1.5rem;
   padding-block-end: 4px;
 }
-.unit-keys .key:first-child {
-  min-width: 8.5rem;
-}
 .unit-keys > .main:last-child {
   margin-inline-start: auto;
 }
@@ -101,6 +98,24 @@
   position: absolute;
   inset: 0;
 }
+/* The recorded sample, drawn while the site was built. The numbers are those of Scope.tsx. */
+.recorded svg {
+  position: absolute;
+  top: 26px;
+  width: 100%;
+  height: calc(33% - 32px);
+}
+.recorded path {
+  fill: var(--live);
+  stroke: var(--live);
+  vector-effect: non-scaling-stroke;
+}
+.recorded img {
+  position: absolute;
+  inset: 33% 0 0;
+  width: 100%;
+  height: 67%;
+}
 .scope .fault,
 .scope .pitch,
 .scope .words span {
@@ -116,7 +131,18 @@
   color: #18202b;
   font-size: 0.9375rem;
   font-weight: 700;
-  transition: opacity 0.15s;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+.scope .fault b {
+  margin-inline-start: 0.35rem;
+}
+.scope .fault[data-less] {
+  background: #243140;
+  color: #dce4ed;
 }
 .scope .pitch {
   right: 0.5rem;
@@ -167,18 +193,17 @@
   outline: 3px solid var(--ink);
   outline-offset: 3px;
 }
-.scope .waiting {
+.scope .failed {
   position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  padding: 1rem;
-  text-align: center;
-  color: var(--glass-soft);
+  inset: auto 0 0;
+  padding: 0.75rem 1rem;
+  background: #f7d9cf;
+  color: #3b1105;
 }
 
 /* The chain: one wire on a dark band */
 .band {
+  overflow-x: clip;
   background: var(--glass);
   color: var(--glass-ink);
 }
@@ -190,13 +215,20 @@
 }
 .chain header {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 27rem);
-  align-items: end;
-  gap: 0.75rem 3rem;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.6rem 3rem;
   margin-block-end: 2.25rem;
 }
 .chain header p {
+  max-width: 44rem;
   color: #b9c5d3;
+}
+.chain header .key {
+  grid-area: 1 / 2 / 3;
+  align-self: end;
+}
+.key.listen {
+  min-width: 8.5rem;
 }
 .wire {
   position: relative;
@@ -303,11 +335,11 @@
 }
 .flag[data-id="podcast"] {
   translate: calc(-100% + 3px) 0;
-  border-inline: 0 3px solid var(--ink);
+  border-inline-start: 0;
   border-inline-end: 3px solid var(--ink);
   text-align: end;
 }
-.flag[aria-pressed="true"] {
+.ruler .flag[aria-pressed="true"] {
   border-color: var(--orange);
 }
 .flag[aria-pressed="true"] strong {
@@ -321,22 +353,26 @@
 }
 .stand {
   position: absolute;
-  inset-block-start: calc(9.5rem + 4px);
-  padding-block-start: 1.1rem;
-  translate: -50% 0;
-  white-space: nowrap;
+  inset: calc(9.5rem + 4px) 0 auto;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 .stand::before {
   content: "";
   position: absolute;
-  inset-block-start: 0;
-  left: 50%;
+  left: var(--at);
   translate: -50% 0;
   border: 0.65rem solid transparent;
   border-block-start-width: 0;
   border-block-end: 1rem solid var(--ink);
+}
+.stand > span {
+  position: absolute;
+  top: 1.1rem;
+  left: var(--at);
+  /* At the left end the words begin at the mark, at the right end they end there. */
+  translate: calc(-1 * var(--at)) 0;
+  white-space: nowrap;
 }
 .stand.was {
   color: var(--soft);
@@ -345,8 +381,6 @@
   border-block-end-color: var(--soft);
 }
 .stand.is {
-  margin-block-start: 0;
-  padding: 1.35rem 0.8rem 0.3rem;
   font-size: 1.375rem;
 }
 .stand.is::before {
@@ -368,7 +402,17 @@
 .pauses .control {
   margin-block-start: 0.6rem;
 }
+.outcome {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+}
+.outcome p {
+  font-weight: 600;
+}
 .strips {
+  min-height: calc(218px + 2.8rem);
   padding-block: 1.4rem;
   overflow: clip;
 }
@@ -475,6 +519,7 @@
   .needles {
     grid-template-columns: minmax(0, 13rem);
     align-content: center;
+    justify-content: center;
     gap: 0.6rem;
   }
   .polish > .knob {
@@ -495,6 +540,11 @@
   }
   .lead p:last-child {
     justify-self: start;
+  }
+  .chain header .key {
+    grid-area: auto;
+    justify-self: start;
+    margin-block-start: 0.5rem;
   }
   .chain header,
   .targets header,
@@ -521,8 +571,19 @@
   .scope .words {
     font-size: 0.8125rem;
   }
+  .scope .fault {
+    padding-inline: 0.35rem;
+    font-size: 0.8125rem;
+  }
   .ruler {
     height: 15.5rem;
+  }
+  /* No room between the first two flags: both names stand on their left. */
+  .flag[data-id="broadcast"] {
+    translate: calc(-100% + 3px) 0;
+    border-inline-start: 0;
+    border-inline-end: 3px solid var(--ink);
+    text-align: end;
   }
   .ticks i:not([data-strong]) {
     height: 0.35rem;

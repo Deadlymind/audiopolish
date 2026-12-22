@@ -1,7 +1,7 @@
 "use client";
 import { Archive, Download, FolderOpen, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { defaultOutput, limits, polished, type Sound } from "@/audio/settings";
+import { limits, targetOf } from "@/audio/settings";
 import { mostZipped, zip } from "@/audio/zip";
 import { Engine } from "@/engine/engine";
 import { collectForBatch, collectTreatment, soundFiles } from "@/engine/incoming";
@@ -9,16 +9,16 @@ import { batchKey } from "@/engine/kept";
 import { reasonFor } from "@/engine/troubles";
 import { plural, t } from "@/i18n";
 import { fileName, readableSize, save, toast, useCommands, useDraft, useIntake } from "@/kit";
-import { Choice, NumberField, Switch } from "@/rack/Controls";
+import { Choice, Control, Switch } from "@/rack/Controls";
 import { Format } from "@/rack/Format";
 import { Knob } from "@/rack/Knob";
 import { clock, digits, inLufs } from "@/rack/numbers";
 import { useLocale } from "@/use-locale";
-import { type Item, itemOf, type Treatment, usePile } from "./pile";
+import { type Item, itemOf, usePile } from "./pile";
+import { firstTreatment, setsLoudness, type Treatment, withSound } from "./treatment";
 import "@/rack/rack.css";
 import "./batch.css";
 
-const first: Treatment = { exact: null, program: "voice", amount: 80, trim: true, pause: 0, output: { ...defaultOutput, bits: 16 } };
 /** The same sentence, recorded three times by someone who never found the right distance. */
 const samples = () => [
   itemOf(t("Take 1, far away"), t("take-1"), { sample: "voice", gain: -9 }),
@@ -52,14 +52,22 @@ function stateOf({ state, part, trouble, name }: Item): string {
   return state === "done" ? t("Done") : t("Ready");
 }
 
+/** How many are ready, and how loud they are now. */
+function summary(done: readonly Item[]): string {
+  const values = done.map(({ after }) => after?.loudness ?? 0);
+  const [least, most] = [Math.min(...values), Math.max(...values)];
+  const loudness = most - least < 0.1 ? inLufs(most) : t("{from} to {to}", { from: digits(least, 1), to: inLufs(most) });
+  return plural(done.length, "{count} recording done, {loudness}", "{count} recordings done, {loudness}", { loudness });
+}
+
 export default function Batch() {
   useLocale();
   const pile = usePile();
   const { items, running, add, remove, outdate, run, stop } = pile;
-  const [treatment, setTreatment] = useState<Treatment>(first);
+  const [treatment, setTreatment] = useState<Treatment>(firstTreatment);
   const [kinds, setKinds] = useState<readonly ("wav" | "flac" | "opus" | "aac")[]>(["wav", "flac"]);
   const [packing, setPacking] = useState(false);
-  const { exact, program, amount, trim, pause, output } = treatment;
+  const { exact, program, amount, target, trim, pause, output } = treatment;
 
   const change = useCallback(
     (part: Partial<Treatment>) => {
@@ -69,7 +77,7 @@ export default function Batch() {
     [outdate],
   );
   // The settings are kept, the recordings are not: there may be gigabytes of them.
-  const kept = useMemo(() => (treatment === first ? null : treatment), [treatment]);
+  const kept = useMemo(() => (treatment === firstTreatment ? null : treatment), [treatment]);
   const { ready } = useDraft<Treatment>(batchKey, kept, setTreatment, 1);
 
   const take = useCallback((files: File[]) => add(files.map((file) => itemOf(file.name, `${file.name.replace(/\.[^.]+$/, "")}-${t("polished")}`, { file })), items.some(isSample)), [add, items]);
@@ -81,7 +89,7 @@ export default function Batch() {
     begun.current = true;
     const start = async () => {
       const [files, sound] = await Promise.all([collectForBatch(), collectTreatment()]);
-      if (sound) setTreatment((now) => ({ ...now, exact: sound, program: sound.program, amount: sound.amount }));
+      if (sound) setTreatment((now) => withSound(now, sound));
       add(files?.length ? files.map((file) => itemOf(file.name, `${file.name.replace(/\.[^.]+$/, "")}-${t("polished")}`, { file })) : samples());
     };
     void start();
@@ -99,8 +107,7 @@ export default function Batch() {
   const done = items.filter(({ state }) => state === "done");
   const open = items.filter(({ state }) => state !== "done" && state !== "failed");
   const part = items.length ? items.reduce((sum, { state, part: own }) => sum + (state === "done" || state === "failed" ? 1 : state === "working" ? own : 0), 0) / items.length : 0;
-  const sound: Sound = exact ?? polished(program, amount);
-  const target = sound.level.on && sound.level.mode === "loudness" && (exact || amount === 100) ? sound.level.target : null;
+  const goal = setsLoudness(treatment) ? target : null;
 
   const pack = async () => {
     const size = done.reduce((sum, { after }) => sum + (after?.file.size ?? 0), 0);
@@ -128,15 +135,9 @@ export default function Batch() {
     <div className="batch">
       {field}
       <div className="deck plate">
-        <header className="file">
-          <div className="title">
-            <h1>Many recordings, one treatment</h1>
-            <p>Each recording is measured by itself: its noise, its hum and its loudness.</p>
-          </div>
-          <button type="button" className="key" onClick={pick}>
-            <FolderOpen size={18} aria-hidden="true" />
-            {t("Add recordings")}
-          </button>
+        <header className="title">
+          <h1>Many recordings, one treatment</h1>
+          <p>Each recording is measured by itself: its noise, its hum and its loudness.</p>
         </header>
 
         <div className="pile">
@@ -159,7 +160,7 @@ export default function Batch() {
                 </div>
                 {item.state !== "failed" && (
                   <>
-                    <Track item={item} target={target} />
+                    <Track item={item} target={goal} />
                     <p className="change number" data-user-content="" data-ltr="">
                       {item.before ? digits(item.before.loudness, 1) : ""} {item.after && <strong>{digits(item.after.loudness, 1)}</strong>}
                     </p>
@@ -179,83 +180,65 @@ export default function Batch() {
               </li>
             ))}
           </ul>
-          {!items.length && (
-            <button type="button" className="drop" onClick={pick}>
-              <FolderOpen size={28} aria-hidden="true" />
-              <strong>{t("Add recordings")}</strong>
-              <span>{t("Choose as many as you like, or drop them anywhere on this page.")}</span>
-            </button>
-          )}
-          {items.length > 0 && items.every(isSample) && (
-            <p className="hint">
-              {t("These three are samples: the same words, too quiet, about right and too loud. They leave as soon as you add recordings of your own.")}
-            </p>
-          )}
+          {items.length > 0 && items.every(isSample) && <p className="hint">{t("These three are samples: the same words, too quiet, about right and too loud. They leave as soon as you add recordings of your own.")}</p>}
+          <button type="button" className="drop" onClick={pick} disabled={running}>
+            <FolderOpen size={24} aria-hidden="true" />
+            <strong>{t("Add recordings")}</strong>
+            <span>{t("Choose as many as you like, or drop them anywhere on this page.")}</span>
+          </button>
         </div>
 
         <aside aria-label={t("Treatment")}>
-          <Knob
-            value={amount}
-            set={(next) => change({ exact: null, amount: next })}
-            label={t("Polish")}
-            text={t("{value} percent", { value: amount })}
-          />
-          <Choice
-            label={t("Kind of recording")}
-            value={program}
-            set={(next) => change({ exact: null, program: next })}
-            options={[
-              { value: "voice", name: t("Voice") },
-              { value: "music", name: t("Music") },
-              { value: "soft", name: t("Soft") },
-            ]}
-          />
-          {exact && <p className="hint">{t("These are the settings from the editor. Turning the knob replaces them.")}</p>}
-          <Switch small on={trim} set={(next) => change({ trim: next })}>
-            <span>{t("Trim silence at both ends")}</span>
-          </Switch>
-          <div className="control">
-            <label htmlFor="longest">{t("Longest pause")}</label>
-            <NumberField id="longest" value={pause} set={(next) => change({ pause: next >= limits.pause[0] ? next : pause || next <= 0 ? 0 : limits.pause[0] })} min={0} max={limits.pause[1]} step={0.05} decimals={2} unit="s" none={{ value: 0, word: t("Any") }} />
+          {/* One run, one treatment: while it lasts the settings stay as they are. */}
+          <div className="treatment" inert={running}>
+            <Knob value={amount} set={(next) => change({ exact: null, amount: next })} label={t("Polish")} text={t("{value} percent", { value: amount })} />
+            <div className="settings">
+              <Choice
+                label={t("Kind of recording")}
+                value={program}
+                set={(next) => change({ exact: null, program: next, target: targetOf(next) })}
+                options={[
+                  { value: "voice", name: t("Voice") },
+                  { value: "music", name: t("Music") },
+                  { value: "soft", name: t("Soft") },
+                ]}
+              />
+              {exact && <p className="hint">{t("These are the settings from the editor. Turning the knob replaces them.")}</p>}
+              {goal !== null && <Control label={t("Target loudness")} value={target} set={(next) => change({ target: next })} min={limits.target[0]} max={limits.target[1]} step={0.1} decimals={1} unit="LUFS" fader={false} />}
+              <Switch small on={trim} set={(next) => change({ trim: next })}>
+                <span>{t("Trim silence at both ends")}</span>
+              </Switch>
+              <Control label={t("Longest pause")} value={pause} set={(next) => change({ pause: next >= limits.pause[0] ? next : pause || next <= 0 ? 0 : limits.pause[0] })} min={0} max={limits.pause[1]} step={0.05} decimals={2} unit="s" none={{ value: 0, word: t("Any") }} fader={false} />
+              <Format output={output} set={(next) => change({ output: { ...output, ...next } })} kinds={kinds} />
+            </div>
           </div>
-          <Format output={output} set={(next) => change({ output: { ...output, ...next } })} kinds={kinds} />
-        </aside>
-
-        <div className="go">
-          {running ? (
-            <button type="button" className="key big" onClick={stop}>
-              <X size={20} aria-hidden="true" />
-              {t("Stop at {value} %", { value: Math.round(part * 100) })}
-            </button>
-          ) : open.length > 0 || !done.length ? (
-            <button type="button" className="key main big" disabled={!open.length} onClick={start}>
-              {plural(open.length, "Polish {count} recording", "Polish {count} recordings")}
-            </button>
-          ) : (
-            <button type="button" className="key main big" disabled={packing} onClick={() => void pack()}>
-              <Archive size={20} aria-hidden="true" />
-              {t("Download all as a ZIP file")}
-            </button>
-          )}
-          {!running && items.length > 0 && (
-            <button type="button" className="key big stop" aria-label={t("Empty the list")} title={t("Empty the list")} onClick={() => add([], true)}>
-              <Trash2 size={20} aria-hidden="true" />
-            </button>
-          )}
-          <p role="status">
-            {done.length > 0 && !running && (
-              <span data-user-content="">
-                {plural(done.length, "{count} recording done, {loudness}", "{count} recordings done, {loudness}", {
-                  loudness: (() => {
-                    const values = done.map(({ after }) => after?.loudness ?? 0);
-                    const [least, most] = [Math.min(...values), Math.max(...values)];
-                    return most - least < 0.1 ? inLufs(most) : t("{from} to {to}", { from: digits(least, 1), to: inLufs(most) });
-                  })(),
-                })}
-              </span>
+          <div className="go">
+            {running ? (
+              <button type="button" className="key big" onClick={stop}>
+                <X size={20} aria-hidden="true" />
+                {t("Stop at {value} %", { value: Math.round(part * 100) })}
+              </button>
+            ) : open.length > 0 || !done.length ? (
+              <button type="button" className="key main big" disabled={!open.length} onClick={start}>
+                {plural(open.length, "Polish {count} recording", "Polish {count} recordings")}
+              </button>
+            ) : (
+              <button type="button" className="key main big" disabled={packing} onClick={() => void pack()}>
+                <Archive size={20} aria-hidden="true" />
+                {t("Download all as a ZIP file")}
+              </button>
             )}
+          </div>
+          <p className="hint" role="status" data-user-content="">
+            {done.length > 0 && !running ? summary(done) : ""}
           </p>
-        </div>
+          {!running && items.length > 0 && (
+            <button type="button" className="plain" onClick={() => add([], true)}>
+              <Trash2 size={18} aria-hidden="true" />
+              {t("Empty the list")}
+            </button>
+          )}
+        </aside>
       </div>
     </div>
   );

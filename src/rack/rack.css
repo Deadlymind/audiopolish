@@ -111,9 +111,6 @@
 .band .field:focus-within {
   outline-color: var(--live);
 }
-.field:has(:disabled) {
-  color: var(--glass-soft);
-}
 
 /* Sliders are faders: a slot and a cap with a line. */
 .fader {
@@ -171,12 +168,6 @@
   outline: 3px solid var(--ink);
   outline-offset: 2px;
 }
-.fader:disabled {
-  --orange: var(--slot, #5f6d80);
-}
-.fader:disabled::-webkit-slider-thumb {
-  background: var(--panel);
-}
 
 /* Label, fader and field in one row */
 .control {
@@ -185,8 +176,7 @@
   align-items: center;
   gap: 0 0.75rem;
 }
-.control > label,
-.control > .label {
+.control > label {
   font-weight: 600;
   line-height: 1.25;
 }
@@ -301,6 +291,7 @@
 
 /* The big knob */
 .knob {
+  container: knob / inline-size;
   position: relative;
   width: 100%;
   aspect-ratio: 1;
@@ -337,6 +328,11 @@
   fill: var(--ink);
   font: 600 11px/1 var(--text);
   text-anchor: middle;
+}
+@container knob (max-width: 13rem) {
+  .knob text {
+    font-size: 17px;
+  }
 }
 .knob .turned {
   fill: none;
@@ -384,7 +380,9 @@
 .meter {
   display: grid;
   gap: 0.3rem;
+  container-type: inline-size;
 }
+
 .meter svg {
   width: 100%;
   height: auto;
@@ -436,6 +434,15 @@
 }
 .meter p span:last-child {
   font-variant-numeric: tabular-nums;
+}
+/* Small ones have larger figures, and the name above the value. */
+@container (max-width: 10.5rem) {
+  .meter text {
+    font-size: 14px;
+  }
+  .meter p {
+    display: grid;
+  }
 }
 
 /* A name and a field that takes the rest of the row */

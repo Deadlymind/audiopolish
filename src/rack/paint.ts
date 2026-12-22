@@ -1,4 +1,5 @@
 // Drawing on glass: waveforms and spectrograms.
+import { clamp, toDecibels, toGain } from "@/audio/pcm";
 import { levelOfByte } from "@/audio/picture";
 
 /** From silence to full level: glass, enamel blue, orange, almost white. */
@@ -28,7 +29,7 @@ export function palette(gain = 0): Uint32Array {
   });
 }
 
-/** Turns bytes into a picture, each with its own colours: `split` columns with the first palette, the rest with the second. */
+/** Turns the bytes of a spectrogram into a picture. */
 export function paintSpectrum(bytes: Uint8Array, width: number, height: number, colours: Uint32Array): ImageData {
   const image = new ImageData(width, height);
   const pixels = new Uint32Array(image.data.buffer);
@@ -65,4 +66,21 @@ export function drawWave(context: CanvasRenderingContext2D, columns: number, val
     context.rect(column, from - 0.5, 1, Math.max(1, to - from + 1));
   }
   context.fill();
+}
+
+/** Loudness of 96 bands from low to high, from 0 to 1. */
+export function spectrumOf(picture: Uint8Array, width: number, height: number, bands = 96): Float32Array {
+  return Float32Array.from({ length: bands }, (_, band) => {
+    const last = Math.ceil(height - (band * height) / bands);
+    const first = Math.max(0, Math.min(last - 1, Math.floor(height - ((band + 1) * height) / bands)));
+    let sum = 0;
+    let count = 0;
+    for (let row = first; row < last; row += 1) {
+      for (let column = 0; column < width; column += 4) {
+        sum += toGain(levelOfByte(picture[row * width + column]));
+        count += 1;
+      }
+    }
+    return clamp((toDecibels(sum / count) + 84) / 60);
+  });
 }

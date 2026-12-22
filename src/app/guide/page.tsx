@@ -11,8 +11,8 @@ const parts = [
   ["C", "Meters", "Loudness and true peak: of this moment while something plays, of the whole recording when it stops."],
   ["D", "Export", "Name, kind of file and the button that writes it. The original file is never changed."],
   ["E", "Polish", "One knob that turns all modules together, for a voice, for music, or softly. This is where to begin."],
-  ["F", "Length", "Start, end, fades and the longest pause as exact numbers."],
-  ["G", "Modules", "The same settings one by one, in the order in which the sound passes them."],
+  ["F", "Modules", "The same settings one by one, in the order in which the sound passes them."],
+  ["G", "Length", "Start, end, fades and the longest pause as exact numbers."],
 ] as const;
 
 const steps = [

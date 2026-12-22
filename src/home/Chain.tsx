@@ -2,12 +2,13 @@
 import { type ReactNode, useMemo } from "react";
 import { limits, type Sound } from "@/audio/settings";
 import { t } from "@/i18n";
-import { Control, ratio } from "@/rack/Controls";
+import { Control } from "@/rack/Controls";
 import { useSize } from "@/rack/frames";
 import { Backdrop, Dots, pathOf } from "@/rack/Graph";
 import { type GraphKind, heightOf, lineOf } from "@/rack/graphs";
 import { useLocale } from "@/use-locale";
 import { useDemo } from "./demo";
+import { PlaySample } from "./PlaySample";
 
 const modules: readonly { kind: GraphKind; name: string; text: string; share: number }[] = [
   { kind: "cuts", name: "Cuts", text: "Takes away the rumble below a voice and the hiss above it.", share: 1.35 },
@@ -16,8 +17,6 @@ const modules: readonly { kind: GraphKind; name: string; text: string; share: nu
   { kind: "limiter", name: "Limiter", text: "Catches the highest peaks, so that nothing distorts.", share: 1 },
 ];
 const gap = 44;
-const lowRatio = ratio(15, limits.low[1]);
-const highRatio = ratio(limits.high[0], limits.high[1]);
 
 function Fields({ kind }: { kind: GraphKind }) {
   const { sound, change } = useDemo();
@@ -25,8 +24,8 @@ function Fields({ kind }: { kind: GraphKind }) {
   if (kind === "cuts")
     return (
       <>
-        <Control label={t("Low cut")} value={sound.cuts.low} set={(low) => set("cuts.low")((now) => ({ cuts: { ...now.cuts, on: true, low } }))} min={0} max={limits.low[1]} unit="Hz" none={{ value: 0, word: t("Off") }} scale={lowRatio} fader={false} />
-        <Control label={t("High cut")} value={sound.cuts.high || 20_000} set={(high) => set("cuts.high")((now) => ({ cuts: { ...now.cuts, on: true, high: high >= 19_990 ? 0 : high } }))} min={1000} max={20_000} step={10} unit="Hz" none={{ value: 20_000, word: t("Off") }} scale={highRatio} fader={false} />
+        <Control label={t("Low cut")} value={sound.cuts.low} set={(low) => set("cuts.low")((now) => ({ cuts: { ...now.cuts, on: true, low } }))} min={0} max={limits.low[1]} unit="Hz" none={{ value: 0, word: t("Off") }} fader={false} />
+        <Control label={t("High cut")} value={sound.cuts.high || 20_000} set={(high) => set("cuts.high")((now) => ({ cuts: { ...now.cuts, on: true, high: high >= 19_990 ? 0 : high } }))} min={1000} max={20_000} step={10} unit="Hz" none={{ value: 20_000, word: t("Off") }} fader={false} />
       </>
     );
   if (kind === "gate")
@@ -81,7 +80,8 @@ export function Chain() {
       <div className="inside">
         <header>
           <h2 id="chain-title">One line through four modules</h2>
-          <p>A flat line leaves the sound alone. Bend it by its points, and the sample above changes with it.</p>
+          <p>A flat line leaves the sound alone. Bend it by its points while the sample plays, and you hear what each module does.</p>
+          <PlaySample name={t("Play the sample")} />
         </header>
         <div className="wire" ref={frame} data-ltr="" style={{ "--wire": `${height}px` } as React.CSSProperties}>
           {wide && (

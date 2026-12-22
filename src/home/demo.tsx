@@ -3,7 +3,6 @@
 // loaded with a sample: every section of the page turns the same knobs.
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { keptParts, lengthOfParts, toRecording } from "@/audio/edits";
-import type { Look } from "@/audio/picture";
 import { type Edit, polished, type Sound, wholeOf } from "@/audio/settings";
 import { sampleSeconds } from "@/audio/voice";
 import { Engine } from "@/engine/engine";
@@ -12,14 +11,17 @@ import type { Monitor, Opened, Weighed } from "@/engine/orders";
 import { Player, type Playing } from "@/engine/player";
 import { prefersStillness } from "@/rack/frames";
 import type { Change, Material } from "@/rack/Graph";
-import { between, spectrumOf, type View, viewOf } from "./views";
+import { spectrumOf } from "@/rack/paint";
+import type { First } from "./first";
+import { between, look, type View, viewOf } from "./views";
 
-export const look: Look = { from: 0, to: sampleSeconds, width: 720, height: 192, low: 40, high: 16_000 };
 /** Where the knob comes to rest after the first look, and the positions computed, most useful first. */
 const resting = 70;
 const positions = [0, resting, 100, 35, 85, 50, 18, 8, 60, 27, 93, 78, 43];
 
 export type Demo = {
+  /** What is shown until the engine runs. */
+  first: First;
   opened: Opened | null;
   failed: boolean;
   sound: Sound;
@@ -49,7 +51,7 @@ export function useDemo(): Demo {
 
 const whole = wholeOf(sampleSeconds);
 
-export function DemoProvider({ children }: { children: ReactNode }) {
+export function DemoProvider({ first, children }: { first: First; children: ReactNode }) {
   const [engine] = useState(() => new Engine());
   const [player] = useState(() => new Player(engine, 44_100));
   const playing = useSyncExternalStore(player.subscribe, player.snapshot, player.snapshot);
@@ -139,6 +141,6 @@ export function DemoProvider({ children }: { children: ReactNode }) {
 
   const listen = useCallback((monitor: Monitor) => player.listen({ monitor }), [player]);
   const place = useCallback(() => toRecording(parts, player.position(), edit.reverse), [parts, player, edit.reverse]);
-  const demo = useMemo<Demo>(() => ({ opened, failed, sound, edit, seconds, turn, change, setEdit, now, before, weighed, material, player, playing, listen, place }), [opened, failed, sound, edit, seconds, turn, change, setEdit, now, before, weighed, material, player, playing, listen, place]);
+  const demo = useMemo<Demo>(() => ({ first, opened, failed, sound, edit, seconds, turn, change, setEdit, now, before, weighed, material, player, playing, listen, place }), [first, opened, failed, sound, edit, seconds, turn, change, setEdit, now, before, weighed, material, player, playing, listen, place]);
   return <Shared.Provider value={demo}>{children}</Shared.Provider>;
 }

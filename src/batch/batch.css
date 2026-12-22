@@ -7,18 +7,13 @@
 .batch .deck {
   display: grid;
   grid-template:
-    "file file" auto
-    "pile side" 1fr
-    "go side" auto / minmax(0, 1fr) 19rem;
-  gap: 1rem 2rem;
-  padding: 1.1rem 1.4rem 1.5rem;
+    "title side" auto
+    "pile side" 1fr / minmax(0, 1fr) 19rem;
+  gap: 1rem 2.5rem;
+  padding: 1.1rem 1.4rem 1.6rem;
 }
-.batch .file {
-  grid-area: file;
-  display: flex;
-  align-items: start;
-  justify-content: space-between;
-  gap: 1rem 2rem;
+.batch .title {
+  grid-area: title;
 }
 .batch h1 {
   font-size: clamp(1.25rem, 2.4vw, 2rem);
@@ -34,14 +29,36 @@
   align-content: start;
   gap: 0.75rem;
 }
-.batch aside .knob {
+.treatment,
+.settings {
+  display: grid;
+  gap: 0.75rem;
+}
+.treatment[inert] {
+  opacity: 0.6;
+}
+.treatment > .knob {
   width: min(100%, 15rem);
   margin: -0.5rem auto -0.75rem;
 }
+.go {
+  display: grid;
+  margin-block: 0.35rem 0.25rem;
+}
+.go + .hint:empty {
+  display: none;
+}
+.batch aside > .plain {
+  justify-self: start;
+  margin-inline-start: -0.55rem;
+}
 
+/* The pile */
 .pile {
   --columns: minmax(9rem, 1.1fr) minmax(8rem, 1.4fr) 6.75rem 5.5rem;
   grid-area: pile;
+  display: flex;
+  flex-direction: column;
   min-width: 0;
 }
 .scale {
@@ -162,35 +179,31 @@
   max-width: 44rem;
   margin-block-start: 0.8rem;
 }
+
+/* The rest of the plate takes more recordings. */
 .drop {
+  flex: 1;
   display: grid;
   justify-items: center;
   align-content: center;
-  gap: 0.35rem;
-  width: 100%;
-  min-height: 20rem;
-  padding: 1.5rem;
-  border: 2px dashed var(--soft);
+  gap: 0.2rem;
+  min-height: 9rem;
+  margin-block-start: 1.1rem;
+  padding: 1.25rem;
+  border: 2px dashed color-mix(in srgb, var(--soft) 70%, transparent);
   border-radius: 6px;
   background: none;
+  line-height: 1.4;
 }
-.drop:hover {
+.drop:hover:not(:disabled) {
+  border-color: var(--ink);
   background: color-mix(in srgb, var(--ink) 6%, transparent);
 }
 .drop strong {
-  font-size: 1.25rem;
+  font-size: 1.1875rem;
 }
-
-.go {
-  grid-area: go;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem 1rem;
-  padding-block-end: 4px;
-}
-.go p {
-  font-weight: 600;
+.drop:disabled {
+  opacity: 0.6;
 }
 
 @media (max-width: 60rem) {
@@ -199,31 +212,35 @@
   }
   .batch .deck {
     grid-template:
-      "file" auto
+      "title" auto
       "pile" auto
       "side" auto / minmax(0, 1fr);
     padding: 1rem 0.9rem 1.25rem;
   }
-  .batch .file {
-    flex-wrap: wrap;
+  .drop {
+    flex: none;
+    min-height: 7rem;
   }
-  .batch .go {
+  .batch aside {
+    margin-block-start: 0.75rem;
+  }
+  .treatment {
+    grid-template-columns: 15rem minmax(0, 1fr);
+    align-items: center;
+    gap: 1rem 2rem;
+  }
+  .treatment > .knob {
+    margin: 0;
+  }
+  .go {
     position: fixed;
     z-index: 10;
     inset: auto 0 0;
-    flex-wrap: nowrap;
+    margin: 0;
     padding: 0.6rem 0.75rem calc(0.8rem + env(safe-area-inset-bottom));
     border-block-start: 1px solid var(--edge);
     background: var(--panel);
     box-shadow: 0 -5px 0 var(--lip);
-  }
-  .batch .go .main,
-  .batch .go .key:first-child {
-    flex: 1;
-  }
-  .batch .go p {
-    position: absolute;
-    clip-path: inset(50%);
   }
   main:has(.batch) + .foot {
     padding-block-end: 7.5rem;
@@ -246,7 +263,16 @@
   .scale {
     display: none;
   }
-  .batch aside .choice button {
+  .treatment {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .treatment > .knob {
+    margin-inline: auto;
+  }
+  .settings .choice button {
     min-height: 2.75rem;
+  }
+  .settings .field {
+    height: 2.75rem;
   }
 }

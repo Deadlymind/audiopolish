@@ -18,12 +18,10 @@ type FieldProps = {
   none?: { value: number; word: string };
   /** Other ways to write the value, such as a clock. */
   write?: (value: number) => string;
-  disabled?: boolean;
-  describedBy?: string;
 };
 
 /** Takes typing, arrow keys and pasted numbers. Enter keeps the entry, Escape drops it. */
-export function NumberField({ id, label, value, set, min, max, step = 1, unit, decimals = 0, none, write, disabled, describedBy }: FieldProps) {
+export function NumberField({ id, label, value, set, min, max, step = 1, unit, decimals = 0, none, write }: FieldProps) {
   useLocale();
   const [draft, setDraft] = useState<string | null>(null);
   const off = none !== undefined && value === none.value;
@@ -40,7 +38,6 @@ export function NumberField({ id, label, value, set, min, max, step = 1, unit, d
       <input
         id={id}
         aria-label={label}
-        aria-describedby={describedBy}
         type="text"
         inputMode="decimal"
         role="spinbutton"
@@ -50,7 +47,6 @@ export function NumberField({ id, label, value, set, min, max, step = 1, unit, d
         aria-valuetext={unit && !off ? `${shown} ${unit}` : shown}
         autoComplete="off"
         spellCheck={false}
-        disabled={disabled}
         value={draft ?? shown}
         onFocus={(event) => event.currentTarget.select()}
         onChange={(event) => setDraft(event.currentTarget.value)}
@@ -74,49 +70,30 @@ export function NumberField({ id, label, value, set, min, max, step = 1, unit, d
   );
 }
 
-/** How a fader maps its way to values. Frequencies feel even when every step is a ratio. */
-export type Scale = { place: (value: number) => number; value: (place: number) => number };
-export const ratio = (min: number, max: number): Scale => ({ place: (value) => Math.log(Math.max(min, value) / min) / Math.log(max / min), value: (place) => min * (max / min) ** place });
-
-type ControlProps = Omit<FieldProps, "id" | "label" | "describedBy"> & { label: string; scale?: Scale; hint?: ReactNode; /** False for controls whose field is enough. */ fader?: boolean };
+type ControlProps = Omit<FieldProps, "id" | "label"> & { label: string; /** False for controls whose field is enough. */ fader?: boolean };
 
 /** A name, a fader and a number field for the same value. */
-export function Control({ label, value, set, min, max, step = 1, scale, hint, fader = true, ...rest }: ControlProps) {
+export function Control({ label, value, set, min, max, step = 1, fader = true, ...rest }: ControlProps) {
   const id = useId();
-  const steps = scale ? 1000 : 0;
-  const place = scale ? scale.place(value) : (value - min) / (max - min);
   const { unit, decimals = 0, none, write } = rest;
   const text = none && value === none.value ? none.word : `${write ? write(value) : digits(value, decimals)}${unit ? ` ${unit}` : ""}`;
   return (
     <div className="control">
       <label htmlFor={id}>{label}</label>
-      <NumberField id={id} value={value} set={set} min={min} max={max} step={step} describedBy={hint ? `${id}h` : undefined} {...rest} />
+      <NumberField id={id} value={value} set={set} min={min} max={max} step={step} {...rest} />
       {fader && (
         <input
           type="range"
           className="fader"
           aria-label={label}
           aria-valuetext={text}
-          min={scale ? 0 : min}
-          max={scale ? steps : max}
-          step={scale ? 1 : step}
-          value={scale ? Math.round(place * steps) : value}
-          disabled={rest.disabled}
-          style={{ "--fill": `${Math.min(100, Math.max(0, place * 100))}%` } as React.CSSProperties}
-          onChange={(event) => {
-            const next = Number(event.currentTarget.value);
-            if (!scale) set(next);
-            else {
-              const exact = scale.value(next / steps);
-              set(Math.min(max, Math.max(min, Math.round(exact / step) * step)));
-            }
-          }}
+          min={min}
+          max={max}
+          step={step}
+          value={value}
+          style={{ "--fill": `${Math.min(100, Math.max(0, ((value - min) / (max - min)) * 100))}%` } as React.CSSProperties}
+          onChange={(event) => set(Number(event.currentTarget.value))}
         />
-      )}
-      {hint && (
-        <p className="hint" id={`${id}h`} style={{ gridColumn: "1 / -1" }}>
-          {hint}
-        </p>
       )}
     </div>
   );
@@ -132,12 +109,12 @@ export function Switch({ on, set, children, small, disabled, label }: { on: bool
 }
 
 /** A row of keys of which one is held down. */
-export function Choice<T extends string | number>({ label, value, options, set }: { label: string; value: T | null; options: readonly { value: T; /** In the chosen language already. */ name: string; disabled?: boolean }[]; set: (value: T) => void }) {
+export function Choice<T extends string | number>({ label, value, options, set }: { label: string; value: T | null; options: readonly { value: T; /** In the chosen language already. */ name: string }[]; set: (value: T) => void }) {
   useLocale();
   return (
     <fieldset className="choice" aria-label={label}>
       {options.map((option) => (
-        <button key={option.value} type="button" aria-pressed={option.value === value} disabled={option.disabled} onClick={() => set(option.value)}>
+        <button key={option.value} type="button" aria-pressed={option.value === value} onClick={() => set(option.value)}>
           {option.name}
         </button>
       ))}

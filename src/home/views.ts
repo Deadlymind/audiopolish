@@ -1,9 +1,37 @@
 // The sample at several positions of the knob, each one really computed. For
 // positions in between the picture glides from one to the next.
-import { clamp, mix, toDecibels, toGain } from "@/audio/pcm";
-import { type Look, levelOfByte } from "@/audio/picture";
+import { clamp, mix, toGain } from "@/audio/pcm";
+import { type Look, levelOfByte, rowOf } from "@/audio/picture";
 import type { Sound } from "@/audio/settings";
+import { clickAt, sampleSeconds } from "@/audio/voice";
 import type { Shape, Weighed } from "@/engine/orders";
+
+/** What the window of the unit shows: the whole sample, from 40 Hz to 16 kHz. */
+export const look: Look = { from: 0, to: sampleSeconds, width: 720, height: 192, low: 40, high: 16_000 };
+/** Part of the window that belongs to the wave. The rest is for the frequencies. */
+export const waveShare = 0.33;
+
+/** What is wrong with the sample, and where in the picture it shows: seconds and Hz. */
+export const faults = [
+  { name: "Hum", gone: "Hum gone", from: 4.7, to: 5.8, low: 90, high: 110, at: 5.25, line: 100 },
+  { name: "Hiss", gone: "Hiss gone", from: 4.7, to: 5.8, low: 4000, high: 8000, at: 5.25, line: 5600 },
+  { name: "Click", gone: "Click gone", from: clickAt - 0.01, to: clickAt + 0.01, low: 8000, high: 12_000, at: clickAt, line: 9800 },
+] as const;
+
+/** How loud one of them is, in dBFS: the loudest row of its place in the picture. */
+export function levelOf(picture: Uint8Array, { from, to, low, high }: (typeof faults)[number]): number {
+  const left = Math.floor((from / sampleSeconds) * look.width);
+  const right = Math.max(left + 1, Math.ceil((to / sampleSeconds) * look.width));
+  const top = Math.floor(rowOf(high, look));
+  const bottom = Math.max(top + 1, Math.ceil(rowOf(low, look)));
+  let highest = 0;
+  for (let row = top; row < bottom; row += 1) {
+    let sum = 0;
+    for (let column = left; column < right; column += 1) sum += picture[row * look.width + column];
+    highest = Math.max(highest, sum / (right - left));
+  }
+  return levelOfByte(highest);
+}
 
 export type View = {
   amount: number;
@@ -69,21 +97,4 @@ export function between(views: readonly View[], amount: number): View | null {
   const picture = new Uint8Array(from.picture.length);
   for (let at = 0; at < picture.length; at += 1) picture[at] = from.picture[at] + (to.picture[at] - from.picture[at]) * part;
   return { amount, picture, gain: mix(from.gain, to.gain, part), wave: blend(from.wave, to.wave), loudness: mix(from.loudness, to.loudness, part), noise: mix(from.noise, to.noise, part), peak: mix(from.peak, to.peak, part) };
-}
-
-/** Loudness of 96 bands from low to high, from 0 to 1. */
-export function spectrumOf(picture: Uint8Array, width: number, height: number, bands = 96): Float32Array {
-  return Float32Array.from({ length: bands }, (_, band) => {
-    const last = Math.ceil(height - (band * height) / bands);
-    const first = Math.max(0, Math.min(last - 1, Math.floor(height - ((band + 1) * height) / bands)));
-    let sum = 0;
-    let count = 0;
-    for (let row = first; row < last; row += 1) {
-      for (let column = 0; column < width; column += 4) {
-        sum += toGain(levelOfByte(picture[row * width + column]));
-        count += 1;
-      }
-    }
-    return clamp((toDecibels(sum / count) + 84) / 60);
-  });
 }

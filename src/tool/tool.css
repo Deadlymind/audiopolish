@@ -30,12 +30,12 @@
   white-space: nowrap;
 }
 .title p {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 1rem;
   color: var(--soft);
   font-size: 0.9375rem;
   line-height: 1.35;
-}
-.title p span:not(:empty) + .kept:not(:empty) {
-  margin-inline-start: 1rem;
 }
 .file-keys {
   display: flex;
@@ -338,16 +338,26 @@
   font-size: 0.9375rem;
   line-height: 1.3;
 }
-.status > p {
+.advice {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+.advice .plain {
+  flex: none;
+}
+.advice p {
   color: var(--glass-soft);
 }
 .marked,
+.marked > div,
 .looks {
   display: flex;
   align-items: center;
   gap: 0.15rem;
 }
-.marked {
+.marked,
+.marked > div {
   flex-wrap: wrap;
 }
 .marked .field {
@@ -608,7 +618,6 @@
 }
 .module.lengths {
   grid-column: 1 / -1;
-  grid-row: 1;
   display: flex;
   flex-wrap: wrap;
   align-items: end;
@@ -646,6 +655,11 @@
   align-items: center;
 }
 
+/* Beside the window there is a second key for this. */
+.key.narrow {
+  display: none;
+}
+
 .more {
   display: flex;
   flex-wrap: wrap;
@@ -677,6 +691,13 @@
     background: none;
     color: inherit;
     overflow: visible;
+  }
+}
+@media (min-width: 38rem) and (max-width: 56rem) {
+  .master {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 2rem;
   }
 }
 @media (max-width: 75rem) {
@@ -715,7 +736,7 @@
     display: block;
   }
   .master {
-    padding-block-start: 0.5rem;
+    padding: 0.5rem 0.35rem 0;
   }
   .file {
     padding-inline: 0.35rem;
@@ -740,31 +761,60 @@
     align-items: stretch;
     gap: 0;
   }
-  .status > p {
-    min-height: 2.75rem;
-    align-content: center;
+  .advice .plain {
+    display: none;
   }
+  .key.narrow {
+    display: inline-flex;
+  }
+  .advice {
+    min-height: 2.75rem;
+  }
+  /* The marked part: its ends in one row, what to do with it as three large keys below. */
   .marked {
-    flex-wrap: nowrap;
-    min-height: 2.75rem;
-    overflow-x: auto;
-    scrollbar-width: none;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.25rem;
+    margin-block-end: 0.3rem;
   }
-  .marked > * {
-    flex: none;
+  .marked .field {
+    flex: 1;
+    max-width: 7rem;
+    height: 2.5rem;
   }
-  .marked .plain,
+  .marked .deeds {
+    grid-area: 2 / 1 / 3 / 3;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    align-items: stretch;
+    gap: 0.35rem;
+  }
+  .marked .deeds .plain {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.15rem;
+    padding: 0.4rem 0.3rem;
+    background: #243140;
+    font-size: 0.9375rem;
+    line-height: 1.15;
+    text-align: center;
+  }
+  .marked .square,
   .looks .plain {
+    width: 2.75rem;
     min-height: 2.75rem;
   }
   .looks {
+    flex-wrap: wrap;
     justify-content: space-between;
   }
   .looks .choice {
-    flex: 1;
+    flex: 1 1 13rem;
   }
   .looks .choice button {
     min-height: 2.5rem;
+    padding-inline: 0.3rem;
+    font-size: 1rem;
   }
   .looks .plain.square {
     width: 2.75rem;
@@ -819,7 +869,8 @@
     display: block;
     margin-block-start: 0.35rem;
   }
-  .module {
+  .module,
+  .module.lengths {
     display: none;
     padding: 0.9rem 1rem 1.2rem;
   }

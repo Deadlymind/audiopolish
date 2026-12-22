@@ -1,8 +1,8 @@
 "use client";
 // The modules of the rack, in the order the sound passes them.
 import { type ReactNode, useMemo } from "react";
-import { type Hum, limits, type Program, polished, type Sound, targets } from "@/audio/settings";
-import { spectrumOf } from "@/home/views";
+import { type Hum, limits, ownMono, type Program, polished, type Sound, targets } from "@/audio/settings";
+import { useNewest } from "@/engine/newest";
 import { plural, t } from "@/i18n";
 import { Choice, Control, Switch } from "@/rack/Controls";
 import { useSize } from "@/rack/frames";
@@ -10,11 +10,11 @@ import { Graph, type Material } from "@/rack/Graph";
 import type { GraphKind } from "@/rack/graphs";
 import { Knob } from "@/rack/Knob";
 import { clock, digits, inDecibels, inLufs } from "@/rack/numbers";
-import { useNewest } from "@/engine/newest";
+import { spectrumOf } from "@/rack/paint";
 import { useLocale } from "@/use-locale";
 import { useBench } from "./bench";
 
-export const panels = ["polish", "lengths", "noise", "cuts", "gate", "level", "limiter"] as const;
+export const panels = ["polish", "noise", "cuts", "gate", "level", "limiter", "lengths"] as const;
 export type Panel = (typeof panels)[number];
 
 function Module({ id, name, on, set, children }: { id: Panel; name: string; on?: boolean; set?: (on: boolean) => void; children: ReactNode }) {
@@ -51,7 +51,12 @@ function Polish() {
   const { take, sound, changeSound } = useBench();
   const { program, amount } = sound;
   const facts = take?.opened.facts;
-  const turn = (next: Program, to: number) => changeSound((now) => ({ ...polished(next, to, facts, now.noise.quiet) }), "polish");
+  const turn = (next: Program, to: number) =>
+    changeSound((now) => {
+      const fresh = polished(next, to, facts, now.noise.quiet);
+      // Mono or stereo is chosen with the file. A choice made there stays.
+      return ownMono(now) ? { ...fresh, mono: now.mono } : fresh;
+    }, "polish");
   return (
     <Module id="polish" name={t("Polish")}>
       <Knob value={amount} set={(to) => turn(program, to)} label={t("Polish")} text={t("{value} percent", { value: amount })} />
@@ -218,14 +223,14 @@ export function Modules({ lengths }: { lengths: ReactNode }) {
   return (
     <>
       <Polish />
-      <section className="module lengths plate" data-panel="lengths" aria-label={t("Length")}>
-        {lengths}
-      </section>
       <Noise />
       <Cuts material={material} />
       <Gate material={material} />
       <Level material={material} />
       <Limiter material={material} />
+      <section className="module lengths plate" data-panel="lengths" aria-label={t("Length")}>
+        {lengths}
+      </section>
     </>
   );
 }

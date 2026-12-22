@@ -1,23 +1,12 @@
 "use client";
 // A pile of recordings that go through the engine one after the other.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { trimmed } from "@/audio/edits";
-import { type Edit, fadesOf, type Output, polished, type Sound, wholeOf } from "@/audio/settings";
 import { mostSamples, sourceOf } from "@/engine/decode";
 import { Engine } from "@/engine/engine";
 import { type Opened, Problem, type SampleName, type Trouble } from "@/engine/orders";
 import { fileName } from "@/kit";
+import { editFor, soundFor, type Treatment } from "./treatment";
 
-export type Treatment = {
-  /** What the editor sent, used as it is except for the place of the noise. null: the knob decides. */
-  exact: Sound | null;
-  program: Sound["program"];
-  amount: number;
-  /** Trim silence at both ends, and the longest pause in seconds, 0 for any. */
-  trim: boolean;
-  pause: number;
-  output: Output;
-};
 export type Reading = { loudness: number; peak: number };
 export type Item = {
   id: number;
@@ -32,20 +21,6 @@ export type Item = {
   after: (Reading & { file: File; sum: number; seconds: number }) | null;
   trouble: Trouble | null;
 };
-
-export function soundFor({ exact, program, amount }: Treatment, { facts }: Opened): Sound {
-  if (!exact) return polished(program, amount, facts);
-  // Every recording has its own noise and its own mains.
-  return { ...exact, noise: { ...exact.noise, quiet: null }, cuts: { ...exact.cuts, hum: exact.cuts.hum ? facts.hum : 0 } };
-}
-
-export function editFor({ trim, pause, exact, program }: Treatment, { seconds, levels }: Opened): Edit {
-  const edit = { ...wholeOf(seconds), pause };
-  const range = trim ? trimmed(levels) : null;
-  if (!range || range.to - range.from < 0.05) return edit;
-  const [fadeIn, fadeOut] = fadesOf(exact?.program ?? program);
-  return { ...edit, start: range.from, end: range.to, fadeIn, fadeOut };
-}
 
 let count = 0;
 export const itemOf = (name: string, stem: string, source: Item["source"]): Item => {

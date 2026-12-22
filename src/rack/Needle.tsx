@@ -36,10 +36,13 @@ type Props = {
 /** An instrument with a needle. It moves the way a real one does: quick, but with some weight. */
 export function Needle({ label, text, unit, low, high, marks, value, live, goal, hot }: Props) {
   const needle = useRef<SVGLineElement>(null);
-  const shown = useRef(low);
+  const begin = Number.isFinite(value) ? Math.max(low, value) : low;
+  const shown = useRef(begin);
   const speed = useRef(0);
   const [settled, setSettled] = useState(false);
   const angle = useCallback((of: number) => -reach + 2 * reach * Math.min(1.03, Math.max(-0.03, (of - low) / (high - low))), [low, high]);
+  // React only sets the first angle. From then on the needle moves by itself.
+  const [firstAngle] = useState(() => angle(begin));
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new value sets the needle in motion again
   useEffect(() => setSettled(false), [value, live]);
   useFrames(!settled || Boolean(live), (elapsed) => {
@@ -82,7 +85,7 @@ export function Needle({ label, text, unit, low, high, marks, value, live, goal,
         <text x={100} y={82}>
           {unit}
         </text>
-        <line ref={needle} className="needle" x1={middle.x} y1={middle.y} x2={middle.x} y2={middle.y - 95} transform={`rotate(${angle(low)} ${middle.x} ${middle.y})`} />
+        <line ref={needle} className="needle" x1={middle.x} y1={middle.y} x2={middle.x} y2={middle.y - 95} transform={`rotate(${firstAngle.toFixed(2)} ${middle.x} ${middle.y})`} />
         <circle className="hub" cx={100} cy={116} r={17} />
       </svg>
       <p>

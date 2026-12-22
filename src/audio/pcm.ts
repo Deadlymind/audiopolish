@@ -10,7 +10,6 @@ export const clamp = (value: number, low = 0, high = 1): number => Math.min(high
 export const mix = (a: number, b: number, part: number): number => a + (b - a) * part;
 export const toGain = (decibels: number): number => 10 ** (decibels / 20);
 export const toDecibels = (gain: number): number => (gain > 0 ? 20 * Math.log10(gain) : Number.NEGATIVE_INFINITY);
-export const lengthOf = (pcm: PCM): number => pcm.channels[0].length / pcm.rate;
 export const silence = (channels: number, frames: number): Samples[] => Array.from({ length: channels }, () => new Float32Array(frames));
 
 /** The value below which the given part of a list lies. Not a number for an empty list. */

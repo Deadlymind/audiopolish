@@ -20,7 +20,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ fil
   const { size, full } = files[(await params).file];
   const svg = await readFile(path.join(process.cwd(), "src/app/icon.svg"), "utf8");
   const background = full ? (svg.match(/<rect[^>]*\sfill="(#[0-9a-f]{3,8})"/i)?.[1] ?? "#ffffff") : "transparent";
-  const inner = Math.round(size * (full ? 0.84 : 1));
+  // Android shows a circle of 80 %. At three quarters even square drawings stay inside it.
+  const inner = Math.round(size * (full ? 0.75 : 1));
   return new ImageResponse(
     <div style={{ display: "flex", width: "100%", height: "100%", alignItems: "center", justifyContent: "center", background }}>
       {/* biome-ignore lint/performance/noImgElement: this is drawn into a picture, not shown on a page */}

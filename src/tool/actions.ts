@@ -84,4 +84,3 @@ export function useActions() {
     },
   };
 }
-export type Actions = ReturnType<typeof useActions>;

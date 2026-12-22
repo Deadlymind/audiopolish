@@ -13,7 +13,7 @@ const questions = [
   ["What does “out of reach” mean?", "A recording with single loud peaks cannot always become as loud as you want without distorting. The limiter takes off up to 12 dB. After that the loudness stays lower than the target, and the meter tells you so."],
   ["Why can I not save an MP3?", "Browsers can play MP3 but not write it. For a small file choose M4A or Opus, if this browser offers them. For everything else FLAC is smaller than WAV and loses nothing."],
   ["Where is my work when I close the page?", "The recording you have open and its settings are kept in this browser until you open another one or clear them on the privacy page. Recordings larger than 300 MB are not kept, and the editor says so."],
-  ["Can I treat many recordings the same way?", "Yes. The page “Many files” applies one treatment to a whole pile, measures the noise in each recording separately and gives you the results one by one or as a ZIP file."],
+  ["Can I treat many recordings the same way?", "Yes. The page “Many files” applies one treatment to a whole pile. It measures the noise in each recording separately, brings them all to the same loudness and gives you the results one by one or as a ZIP file."],
 ] as const;
 
 export default function Page() {

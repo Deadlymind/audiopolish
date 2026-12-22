@@ -22,7 +22,7 @@ export function ClearWork() {
         Clear saved work
       </button>
       <p role="status">
-        {state === "cleared" && "Nothing is kept any more. The editor starts with the sample."}
+        {state === "cleared" && "Your work is no longer kept here. The editor starts with the sample."}
         {state === "refused" && "This browser does not let the page reach its storage. Clear the site data in the settings of the browser."}
       </p>
     </div>

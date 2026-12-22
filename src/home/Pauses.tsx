@@ -1,26 +1,36 @@
 "use client";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { keptParts, lengthOfParts, shortened } from "@/audio/edits";
 import { limits } from "@/audio/settings";
 import { sampleSeconds } from "@/audio/voice";
-import { keptParts, lengthOfParts, shortened } from "@/audio/edits";
 import { t } from "@/i18n";
 import { Control } from "@/rack/Controls";
 import { useSize } from "@/rack/frames";
 import { digits } from "@/rack/numbers";
 import { useLocale } from "@/use-locale";
-import { look, useDemo } from "./demo";
+import { useDemo } from "./demo";
+import { PlaySample } from "./PlaySample";
+import { look } from "./views";
 
 const strip = 74;
 const between = 70;
+const height = strip * 2 + between;
+const [shortest, longest, step] = limits.pause;
 
 /** The recording above, the result below, and bands that show where every part of it went. */
 export function Pauses() {
   useLocale();
   const { edit, setEdit, opened, now } = useDemo();
   const [frame, { width }] = useSize<HTMLDivElement>();
-  const pauses = opened?.pauses ?? [];
-  const parts = useMemo(() => keptParts(edit, opened?.pauses ?? []), [edit, opened]);
-  const cut = shortened(pauses, edit.pause).length;
+  // Shown from the start, but not applied to the sample before someone asks for it here.
+  const [pause, setPause] = useState(0.5);
+  const apply = (next: number) => {
+    setPause(next);
+    setEdit({ pause: next });
+  };
+  const pauses = opened?.pauses;
+  const parts = useMemo(() => keptParts({ ...edit, pause }, pauses ?? []), [edit, pause, pauses]);
+  const cut = shortened(pauses ?? [], pause).length;
   const seconds = lengthOfParts(parts);
   const scale = width / sampleSeconds;
   const wave = now?.wave;
@@ -42,32 +52,32 @@ export function Pauses() {
     at += part.to - part.from;
     return { ...part, shift };
   });
-  const height = strip * 2 + between;
   return (
     <section className="pauses inside" aria-labelledby="pauses-title">
       <header>
         <h2 id="pauses-title">Shorter pauses, the same words</h2>
         <p>A pause longer than you allow loses its middle. The words and the air around them stay.</p>
-        <Control label={t("Longest pause")} value={edit.pause || limits.pause[1]} set={(pause) => setEdit({ pause: pause >= limits.pause[1] ? 0 : pause })} min={limits.pause[0]} max={limits.pause[1]} step={0.05} decimals={2} unit="s" none={{ value: limits.pause[1], word: t("Any") }} />
-        <p className="hint" role="status">
-          {cut ? t("{before} s become {after} s.", { before: digits(sampleSeconds, 1), after: digits(seconds, 1) }) : t("All pauses stay as they are.")}
-        </p>
+        <Control label={t("Longest pause")} value={pause || longest} set={(next) => apply(next >= longest ? 0 : next)} min={shortest} max={longest} step={step} decimals={2} unit="s" none={{ value: longest, word: t("Any") }} />
+        <div className="outcome">
+          <PlaySample name={t("Play")} before={() => setEdit({ pause })} />
+          <p role="status" data-user-content="">
+            {cut ? t("{before} s become {after} s.", { before: digits(sampleSeconds, 1), after: digits(seconds, 1) }) : t("All pauses stay as they are.")}
+          </p>
+        </div>
       </header>
       <div className="strips glass" ref={frame} data-ltr="">
-        {width > 0 && (
-          <svg width={width} height={height} aria-hidden="true">
-            {bands.map((band) => {
-              const x1 = band.from * scale;
-              const x2 = band.to * scale;
-              const middle = strip + between / 2;
-              return <path key={band.from} className="ribbon" d={`M${x1} 0V${strip}C${x1} ${middle} ${x1 + band.shift} ${middle} ${x1 + band.shift} ${strip + between}V${height}H${x2 + band.shift}V${strip + between}C${x2 + band.shift} ${middle} ${x2} ${middle} ${x2} ${strip}V0Z`} />;
-            })}
-            <path className="bars rest" d={bars(0, sampleSeconds, 0, 0)} />
-            {bands.map((band) => (
-              <path key={band.from} className="bars" d={bars(band.from, band.to, band.shift, strip + between)} />
-            ))}
-          </svg>
-        )}
+        <svg width={width} height={height} aria-hidden="true">
+          {bands.map((band) => {
+            const x1 = band.from * scale;
+            const x2 = band.to * scale;
+            const middle = strip + between / 2;
+            return <path key={band.from} className="ribbon" d={`M${x1} 0V${strip}C${x1} ${middle} ${x1 + band.shift} ${middle} ${x1 + band.shift} ${strip + between}V${height}H${x2 + band.shift}V${strip + between}C${x2 + band.shift} ${middle} ${x2} ${middle} ${x2} ${strip}V0Z`} />;
+          })}
+          <path className="bars rest" d={bars(0, sampleSeconds, 0, 0)} />
+          {bands.map((band) => (
+            <path key={band.from} className="bars" d={bars(band.from, band.to, band.shift, strip + between)} />
+          ))}
+        </svg>
       </div>
     </section>
   );

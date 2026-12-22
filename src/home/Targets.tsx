@@ -9,13 +9,15 @@ const names = { broadcast: "Broadcast", podcast: "Podcast", streaming: "Music st
 const low = -36;
 const high = -8;
 const place = (value: number) => `${((Math.min(high, Math.max(low, value)) - low) / (high - low)) * 100}%`;
+/** Puts a word under its place on the scale. Near the ends it shifts, so that it never leaves the scale. */
+const standing = (value: number) => ({ "--at": place(value) }) as React.CSSProperties;
 
 /** The scale of loudness. The sample stands where it was recorded and moves to where it is sent. */
 export function Targets() {
   useLocale();
-  const { sound, change, now, before } = useDemo();
+  const { first, sound, change, now, before } = useDemo();
   const aim = (value: number) => change((settings) => ({ ...settings, byHand: true, level: { ...settings.level, on: true, mode: "loudness", target: value }, limiter: { ...settings.limiter, on: true } }), "level.target");
-  const loudness = now?.loudness ?? low;
+  const { loudness } = now ?? first;
   return (
     <section className="targets inside" aria-labelledby="targets-title">
       <header>
@@ -36,13 +38,11 @@ export function Targets() {
             <span data-user-content="">{digits(value)} LUFS</span>
           </button>
         ))}
-        {before && (
-          <span className="stand was" style={{ left: place(before.loudness) }}>
-            {t("As recorded")}
-          </span>
-        )}
-        <span className="stand is" style={{ left: place(loudness) }} data-user-content="">
-          {inLufs(loudness)}
+        <span className="stand was" style={standing((before ?? first).loudness)}>
+          <span>{t("As recorded")}</span>
+        </span>
+        <span className="stand is" style={standing(loudness)} data-user-content="">
+          <span>{inLufs(loudness)}</span>
         </span>
       </div>
     </section>

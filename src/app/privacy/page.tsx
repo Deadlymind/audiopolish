@@ -15,6 +15,7 @@ export default function Page() {
           <div>
             <ul>
               <li>The recording that is open in the editor and its settings, so that you can go on where you stopped.</li>
+              <li>The settings of the page for many files. The recordings on that page are not kept.</li>
               <li>The language and the theme you chose.</li>
               <li>The pages themselves, so that they open without a connection.</li>
             </ul>

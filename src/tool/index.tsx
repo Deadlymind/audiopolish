@@ -51,12 +51,12 @@ function Workbench() {
   const zoomed = take !== null && view.to - view.from < take.opened.seconds - 0.001;
   const tabs: [Panel, string][] = [
     ["polish", t("Polish")],
-    ["lengths", t("Length")],
     ["noise", t("Noise")],
     ["cuts", t("Cuts")],
     ["gate", t("Gate")],
     ["level", t("Level")],
     ["limiter", t("Limiter")],
+    ["lengths", t("Length")],
   ];
   return (
     <div className="bench">
@@ -96,7 +96,7 @@ function Workbench() {
           </button>
         ))}
       </fieldset>
-      <div className="modules" data-shown={panel}>
+      <div className="modules" data-shown={panel} inert={!take}>
         <Modules lengths={<Lengths />} />
       </div>
       <div className="more">

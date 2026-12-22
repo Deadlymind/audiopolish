@@ -103,6 +103,3 @@ export class Limiter {
     });
   }
 }
-
-/** What comes out for a level that goes in, both in dB. For the curve on the module. */
-export const limited = (level: number, ceiling: number): number => Math.min(level, ceiling);

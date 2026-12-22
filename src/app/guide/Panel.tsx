@@ -42,10 +42,10 @@ export function Panel() {
         <rect x="782" y="200" width="284" height="40" rx="6" />
         <path d="M853 200v40M924 200v40M995 200v40" />
         <rect className="block" x="782" y="262" width="284" height="52" rx="6" />
-        <rect x="10" y="366" width="1080" height="44" rx="7" />
-        <path d="M34 388h76M134 388h76M250 388h60M330 388h60M430 388h90M850 388h90M970 388h90" strokeWidth="9" />
+        <rect x="10" y="506" width="1080" height="44" rx="7" />
+        <path d="M34 528h76M134 528h76M250 528h60M330 528h60M430 528h90M970 528h90" strokeWidth="9" />
         {Array.from({ length: 6 }, (_, index) => (
-          <g key={index} transform={`translate(${10 + index * 181.4} 426)`}>
+          <g key={index} transform={`translate(${10 + index * 181.4} 366)`}>
             <rect width="173" height="124" rx="7" />
             {index === 0 && (
               <>
@@ -71,13 +71,13 @@ export function Panel() {
       <Spot x={1066} y={240}>
         D
       </Spot>
-      <Spot x={26} y={442}>
+      <Spot x={26} y={382}>
         E
       </Spot>
-      <Spot x={600} y={388}>
+      <Spot x={1066} y={382}>
         F
       </Spot>
-      <Spot x={1066} y={442}>
+      <Spot x={740} y={528}>
         G
       </Spot>
     </svg>

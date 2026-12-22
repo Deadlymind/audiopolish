@@ -1,65 +1,63 @@
 "use client";
 // The window of the unit: the sample as a wave, and below it all its
-// frequencies. Hum, hiss and the click are named for as long as they are there.
-import { useCallback, useEffect, useRef, useState } from "react";
+// frequencies. Labels name what is wrong with it, and say how much of that is gone.
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { keptParts, toResult } from "@/audio/edits";
-import { clamp } from "@/audio/pcm";
-import { levelOfByte, rowOf } from "@/audio/picture";
-import { clickAt, sampleSeconds, sampleWords } from "@/audio/voice";
+import { rowOf } from "@/audio/picture";
+import { sampleSeconds, sampleWords } from "@/audio/voice";
 import { t } from "@/i18n";
 import { useFrames, useSize } from "@/rack/frames";
-import { clock, inHertz } from "@/rack/numbers";
+import { clock, inDecibels, inHertz } from "@/rack/numbers";
 import { drawWave, paintSpectrum, palette, ready } from "@/rack/paint";
 import { useLocale } from "@/use-locale";
-import { look, useDemo } from "./demo";
-import type { View } from "./views";
+import { useDemo } from "./demo";
+import { faults, levelOf, look, waveShare } from "./views";
 
-/** Things that are wrong with the sample, and where to see them. */
-const faults = [
-  { name: "Hum", from: 4.7, to: 5.8, low: 90, high: 110, at: 5.25, line: 100 },
-  { name: "Hiss", from: 4.7, to: 5.8, low: 4000, high: 8000, at: 5.25, line: 5600 },
-  { name: "Click", from: clickAt - 0.01, to: clickAt + 0.01, low: 8000, high: 12_000, at: clickAt, line: 9800 },
-] as const;
+/** Height of the line with the spoken words. */
+const wordsHeight = 26;
+const acrossAt = (moment: number) => `${(moment / sampleSeconds) * 100}%`;
+const downAt = (frequency: number) => `${100 * (waveShare + (rowOf(frequency, look) / look.height) * (1 - waveShare))}%`;
 
-/** How visible a part of the picture is, from 0 to 1. */
-function presence(view: View, { from, to, low, high }: (typeof faults)[number]): number {
-  const left = Math.floor((from / sampleSeconds) * look.width);
-  const right = Math.max(left + 1, Math.ceil((to / sampleSeconds) * look.width));
-  const top = Math.floor(rowOf(high, look));
-  const bottom = Math.max(top + 1, Math.ceil(rowOf(low, look)));
-  let highest = 0;
-  for (let row = top; row < bottom; row += 1) {
-    let sum = 0;
-    for (let column = left; column < right; column += 1) sum += view.picture[row * look.width + column];
-    highest = Math.max(highest, sum / (right - left));
-  }
-  return clamp((levelOfByte(highest) + view.gain + 71) / 9);
+/** The names of hum, hiss and click where they are to be seen, with what the knob has taken away so far. */
+function Faults() {
+  const { now, before, playing } = useDemo();
+  const plain = playing.monitor === "original";
+  return faults.map((fault) => {
+    const left = now && before && !plain ? levelOf(now.picture, fault) : 0;
+    const change = now && before && !plain ? left - levelOf(before.picture, fault) : 0;
+    const gone = left < -99;
+    return (
+      <span key={fault.name} className="fault" data-less={change < -9 || undefined} style={{ left: acrossAt(fault.at), top: downAt(fault.line) }}>
+        {gone ? t(fault.gone) : t(fault.name)}
+        {!gone && change < -0.5 && <b data-user-content="">{inDecibels(change)}</b>}
+      </span>
+    );
+  });
 }
-
-const waveHeight = 0.3;
 
 export function Scope() {
   useLocale();
-  const { now, before, playing, player, place, edit, opened, failed } = useDemo();
+  const { first, now, before, playing, player, place, edit, opened, failed } = useDemo();
   const [frame, { width, height }] = useSize<HTMLDivElement>();
   const canvas = useRef<HTMLCanvasElement>(null);
   const needle = useRef<HTMLDivElement>(null);
   const [heard, setHeard] = useState(0);
   const original = playing.monitor === "original";
   const view = original ? before : now;
-  const wave = Math.round(height * waveHeight);
 
-  useEffect(() => {
-    if (!canvas.current || !width || !height) return;
+  // Before the screen is drawn: the recorded picture goes in the same moment.
+  useLayoutEffect(() => {
+    if (!canvas.current || !width || !height || !view) return;
     const context = ready(canvas.current, width, height);
-    if (!context || !view) return;
+    if (!context) return;
+    const wave = Math.round(height * waveShare);
     const columns = (values: Float32Array) => (column: number) => {
       const at = Math.min(look.width - 1, Math.floor((column / width) * look.width));
       return [values[at * 2], values[at * 2 + 1]] as const;
     };
-    const place = { top: 6, height: wave - 12 };
-    if (before && !original) drawWave(context, width, columns(before.wave), { ...place, colour: "#4c6078" });
-    drawWave(context, width, columns(view.wave), { ...place, colour: original ? "#9fb0c3" : "#ff8a3d" });
+    const where = { top: wordsHeight, height: wave - wordsHeight - 6 };
+    if (before && !original) drawWave(context, width, columns(before.wave), { ...where, colour: "#4c6078" });
+    drawWave(context, width, columns(view.wave), { ...where, colour: original ? "#9fb0c3" : "#ff8a3d" });
     const picture = document.createElement("canvas");
     picture.width = look.width;
     picture.height = look.height;
@@ -67,7 +65,7 @@ export function Scope() {
     context.imageSmoothingEnabled = true;
     context.imageSmoothingQuality = "high";
     context.drawImage(picture, 0, wave, width, height - wave);
-  }, [view, before, original, width, height, wave]);
+  }, [view, before, original, width, height]);
 
   const show = useCallback(() => {
     const moment = place();
@@ -86,30 +84,33 @@ export function Scope() {
   const seek = (moment: number) => player.seek(toResult(keptParts(edit, opened?.pauses ?? []), moment, edit.reverse));
   return (
     <figure className="scope glass" ref={frame} data-ltr="">
+      {!view && (
+        <div className="recorded" aria-hidden="true">
+          <svg viewBox="0 0 360 100" preserveAspectRatio="none">
+            <path d={first.wave} />
+          </svg>
+          <img src="/sample.png" alt="" width={look.width} height={look.height} />
+        </div>
+      )}
       <canvas ref={canvas} style={{ width, height }} role="img" aria-label={t("The sample recording as a wave, and all its frequencies below")} />
-      {view &&
-        faults.map((fault) => (
-          <span key={fault.name} className="fault" style={{ left: `${(fault.at / sampleSeconds) * 100}%`, top: wave + (rowOf(fault.line, look) / look.height) * (height - wave), opacity: presence(view, fault) }}>
-            {t(fault.name)}
-          </span>
-        ))}
+      <Faults />
       {[10_000, 1000, 100].map((frequency) => (
-        <span key={frequency} className="pitch" data-user-content="" style={{ top: wave + (rowOf(frequency, look) / look.height) * (height - wave) }}>
+        <span key={frequency} className="pitch" data-user-content="" style={{ top: downAt(frequency) }}>
           {inHertz(frequency)}
         </span>
       ))}
       <span className="words" translate="no" lang="en">
         {sampleWords.map(({ at, text }) => (
-          <span key={at} style={{ left: `${(at / sampleSeconds) * 100}%` }}>
+          <span key={at} style={{ left: acrossAt(at) }}>
             {text}
           </span>
         ))}
       </span>
       <div className="needle-line" ref={needle} />
       <input type="range" className="over" min={0} max={sampleSeconds} step={0.05} value={Math.min(sampleSeconds, heard)} disabled={!opened} aria-label={t("Playback position")} aria-valuetext={clock(heard, 1)} onChange={(event) => seek(Number(event.currentTarget.value))} />
-      {!view && (
-        <p className="waiting" role="status">
-          {failed ? t("The sample could not be made in this browser. The editor may still work.") : t("The unit is warming up.")}
+      {failed && (
+        <p className="failed" role="alert">
+          {t("The sample could not be played in this browser. The editor may still work.")}
         </p>
       )}
     </figure>

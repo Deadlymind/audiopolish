@@ -7,13 +7,14 @@ import { useLocale } from "@/use-locale";
 import { Back } from "./Back";
 import { Chain } from "./Chain";
 import { DemoProvider } from "./demo";
+import type { First } from "./first";
 import { Hero } from "./Hero";
 import { Pauses } from "./Pauses";
 import { Targets } from "./Targets";
 import "@/rack/rack.css";
 import "./home.css";
 
-export function Home() {
+export function Home({ first }: { first: First }) {
   useLocale();
   const onFiles = useCallback(async (files: File[]) => {
     const many = files.length > 1;
@@ -24,7 +25,7 @@ export function Home() {
   const intake = useIntake({ accept: soundFiles, multiple: true, onFiles, dropText: t("Drop to open it in the editor") });
   useCommands([{ id: "open", title: t("Open a recording"), group: t("File"), keys: "mod+o", run: intake.pick }]);
   return (
-    <DemoProvider>
+    <DemoProvider first={first}>
       {intake.field}
       <Hero pick={intake.pick} />
       <Chain />

@@ -93,7 +93,7 @@ export function BenchProvider({ children }: { children: ReactNode }) {
   const [player] = useState(() => new Player(engine, 44_100));
   const playing = useSyncExternalStore(player.subscribe, player.snapshot, player.snapshot);
   const [take, setTake] = useState<Take | null>(null);
-  const [opening, setOpening] = useState<Bench["opening"]>(null);
+  const [opening, setOpening] = useState<Bench["opening"]>({ name: "", part: null });
   const [trouble, setTrouble] = useState<Bench["trouble"]>(null);
   const history = useHistory<Project>(() => ({ sound: polished("voice", 0), edit: wholeOf(1) }));
   const { value: project, set, reset, undo, redo, canUndo, canRedo } = history;

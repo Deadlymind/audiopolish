@@ -98,6 +98,7 @@ const recipes: Record<Program, { reduction: number; clicks: number; low: number;
   soft: { reduction: 10, clicks: 50, low: 55, high: 7500, range: 6, target: -18, ceiling: -3, mono: false, fades: [0.5, 1.1] },
 };
 export const fadesOf = (program: Program): [number, number] => recipes[program].fades;
+export const targetOf = (program: Program): number => recipes[program].target;
 
 const round = (value: number, step: number) => Math.round(value / step) * step;
 
@@ -108,8 +109,9 @@ export function polished(program: Program, amount: number, facts: Facts = noFact
   const some = part > 0;
   const reduction = round(recipe.reduction * part, 0.5);
   const loudness = Number.isFinite(facts.loudness) ? facts.loudness : recipe.target;
-  // The gate sits just above the noise that is left.
-  const threshold = within("threshold", round(facts.noisePeak - reduction * 0.6 + 6, 0.5));
+  // The gate sits just above the noise that is left. Where no noise is known there is nothing to shut out.
+  const floor = facts.quiet ? facts.noisePeak - reduction * 0.6 + 6 : Number.NEGATIVE_INFINITY;
+  const noisy = floor > limits.threshold[0];
   return {
     program,
     amount: Math.round(part * 100),
@@ -121,12 +123,15 @@ export function polished(program: Program, amount: number, facts: Facts = noFact
       high: some && recipe.high ? round(20_000 * (recipe.high / 20_000) ** part, 10) : 0,
       hum: part >= 0.5 && program !== "music" ? facts.hum : 0,
     },
-    gate: { on: some && recipe.range > 0 && threshold > -80, threshold, range: Math.round(recipe.range * part) },
+    gate: { on: some && recipe.range > 0 && noisy, threshold: noisy ? within("threshold", round(floor, 0.5)) : -50, range: Math.round(recipe.range * part) },
     level: { on: some, mode: "loudness", target: round(mix(clamp(loudness, -36, -8), recipe.target, part), 0.1), peak: -1, gain: 0 },
     limiter: { on: some, ceiling: recipe.ceiling },
     mono: some && recipe.mono,
   };
 }
+
+/** True when mono or stereo was chosen by hand and not by the knob. */
+export const ownMono = ({ program, amount, mono }: Sound): boolean => mono !== (amount > 0 && recipes[program].mono);
 
 export const wholeOf = (duration: number): Edit => ({ start: 0, end: duration, gone: [], pause: 0, fadeIn: 0, fadeOut: 0, reverse: false });
 export const defaultOutput: Output = { kind: "wav", bits: 24, bitrate: 128 };

@@ -61,7 +61,7 @@ export function Lengths() {
         {cuts > 0 && <small>{plural(cuts, "{count} pause shortened", "{count} pauses shortened")}</small>}
       </div>
       <div className="length-keys">
-        <button type="button" className="key" onClick={trim} disabled={!take}>
+        <button type="button" className="key narrow" onClick={trim} disabled={!take}>
           <FoldHorizontal size={18} aria-hidden="true" />
           {t("Trim silence")}
         </button>
