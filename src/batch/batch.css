@@ -245,6 +245,10 @@
   main:has(.batch) + .foot {
     padding-block-end: 7.5rem;
   }
+  /* Messages stand above the bar. */
+  body:has(.go) .k-toasts {
+    bottom: calc(5.75rem + env(safe-area-inset-bottom));
+  }
 }
 @media (max-width: 40rem) {
   .pile {

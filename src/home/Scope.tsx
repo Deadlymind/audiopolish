@@ -15,6 +15,8 @@ import { faults, levelOf, look, waveShare } from "./views";
 
 /** Height of the line with the spoken words. */
 const wordsHeight = 26;
+/** Below this, in dBFS, a file with 16 bits has nothing left to say it with. */
+const silent = -96;
 const acrossAt = (moment: number) => `${(moment / sampleSeconds) * 100}%`;
 const downAt = (frequency: number) => `${100 * (waveShare + (rowOf(frequency, look) / look.height) * (1 - waveShare))}%`;
 
@@ -25,7 +27,7 @@ function Faults() {
   return faults.map((fault) => {
     const left = now && before && !plain ? levelOf(now.picture, fault) : 0;
     const change = now && before && !plain ? left - levelOf(before.picture, fault) : 0;
-    const gone = left < -99;
+    const gone = left < silent;
     return (
       <span key={fault.name} className="fault" data-less={change < -9 || undefined} style={{ left: acrossAt(fault.at), top: downAt(fault.line) }}>
         {gone ? t(fault.gone) : t(fault.name)}
@@ -86,7 +88,7 @@ export function Scope() {
     <figure className="scope glass" ref={frame} data-ltr="">
       {!view && (
         <div className="recorded" aria-hidden="true">
-          <svg viewBox="0 0 360 100" preserveAspectRatio="none">
+          <svg viewBox="0 0 360 100" preserveAspectRatio="none" aria-hidden="true">
             <path d={first.wave} />
           </svg>
           <img src="/sample.png" alt="" width={look.width} height={look.height} />

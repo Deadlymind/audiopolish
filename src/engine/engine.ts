@@ -13,6 +13,29 @@ export type Manner = {
   shape?: Waiting["shape"];
 };
 
+/**
+ * Starts the worker. The bundler tells it which files to load in the part of its address behind the "#".
+ * From the second visit on the service worker answers from its store, where that part is missing, and the
+ * worker would stop before it began. So a line of our own remembers the whole address and loads the file.
+ */
+function start(): Worker {
+  const { Worker: Original } = globalThis;
+  globalThis.Worker = class extends Original {
+    constructor(address: string | URL, options?: WorkerOptions) {
+      const { href } = new URL(address, location.href);
+      const [file] = href.split("#");
+      const line = URL.createObjectURL(new Blob([`Object.defineProperty(self,"location",{value:new URL(${JSON.stringify(href)})});importScripts(${JSON.stringify(file)});`], { type: "text/javascript" }));
+      super(line, options);
+      this.addEventListener("message", () => URL.revokeObjectURL(line), { once: true });
+    }
+  };
+  try {
+    return new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
+  } finally {
+    globalThis.Worker = Original;
+  }
+}
+
 export class Engine {
   private worker: Worker | null = null;
   private readonly waiting = new Map<number, Waiting>();
@@ -21,7 +44,7 @@ export class Engine {
   /** The worker starts with the first order. */
   private get line(): Worker {
     if (this.worker) return this.worker;
-    const worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
+    const worker = start();
     worker.onmessage = ({ data }: MessageEvent<Reply>) => this.receive(data);
     worker.onerror = () => {
       for (const { reject } of this.waiting.values()) reject(new Problem("internal"));

@@ -5,6 +5,8 @@ import { digits, inLufs } from "@/rack/numbers";
 import { useLocale } from "@/use-locale";
 import { useDemo } from "./demo";
 
+/** Where a flag stands, it says the number itself. */
+const numbered = (value: number) => value % 4 === 0 && !targets.some((target) => target.value === value);
 const names = { broadcast: "Broadcast", podcast: "Podcast", streaming: "Music streaming" } as const;
 const low = -36;
 const high = -8;
@@ -28,7 +30,7 @@ export function Targets() {
         <div className="ticks" aria-hidden="true">
           {Array.from({ length: high - low + 1 }, (_, index) => low + index).map((value) => (
             <i key={value} data-strong={value % 4 === 0 || undefined} style={{ left: place(value) }}>
-              {value % 4 === 0 && <span>{digits(value)}</span>}
+              {numbered(value) && <span>{digits(value)}</span>}
             </i>
           ))}
         </div>

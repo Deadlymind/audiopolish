@@ -66,10 +66,10 @@ export function Export({ exporter, sheet }: { exporter: Exporter; sheet: RefObje
       <p className="hint" data-user-content="">
         {[size, t("{value} kHz", { value: digits(rate / 1000, rate % 1000 ? 1 : 0) }), channels > 1 ? t("Stereo") : t("Mono")].join(", ")}
       </p>
-      <p className="hint" role="status">
+      <p className="hint proof" role="status">
         {last && (
           <>
-            <span data-user-content="">{t("In {name}: {loudness}, {peak} dBTP", { name: last.name, loudness: inLufs(last.loudness), peak: digits(last.peak, 1) })}</span>
+            <span data-user-content="">{t("Last file written with {loudness}, {peak} dBTP", { loudness: inLufs(last.loudness), peak: digits(last.peak, 1) })}</span>
             {last.clipped > 0 && ` ${plural(last.clipped, "{count} sample was too loud and is cut off. Switch the limiter on.", "{count} samples were too loud and are cut off. Switch the limiter on.")}`}
           </>
         )}

@@ -3,10 +3,13 @@
   height: auto;
   margin-block: 0 2rem;
 }
-.panel .lines * {
+.panel .lines {
   fill: none;
   stroke: var(--ink);
   stroke-width: 2;
+}
+/* Outlines stay sharp at every size. Lines that stand for words shrink with the drawing. */
+.panel .lines :not([stroke-width]) {
   vector-effect: non-scaling-stroke;
 }
 .panel .lines > rect:not(.solid, .block) {
@@ -21,8 +24,8 @@
 .panel .lines .light {
   stroke: var(--live);
 }
-.panel .lines .light.strong {
-  stroke-width: 2.5;
+.panel .lines .dim {
+  stroke: var(--glass-soft);
 }
 .panel .lines .block {
   fill: var(--ink);

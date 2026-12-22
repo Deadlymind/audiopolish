@@ -84,21 +84,23 @@ function Workbench() {
           <Notice />
         </div>
         <Transport />
-        <aside aria-label={t("Meters and export")}>
-          <Master />
-          <Export exporter={exporter} sheet={sheet} />
-        </aside>
       </div>
-      <fieldset className="tabs" aria-label={t("Modules")}>
-        {tabs.map(([id, name]) => (
-          <button key={id} type="button" aria-pressed={panel === id} onClick={() => setPanel(id)}>
-            {name}
-          </button>
-        ))}
-      </fieldset>
-      <div className="modules" data-shown={panel} inert={!take}>
-        <Modules lengths={<Lengths />} />
+      <div className="rack">
+        <fieldset className="tabs" aria-label={t("Modules")}>
+          {tabs.map(([id, name]) => (
+            <button key={id} type="button" aria-pressed={panel === id} onClick={() => setPanel(id)}>
+              {name}
+            </button>
+          ))}
+        </fieldset>
+        <div className="modules" data-shown={panel} inert={!take}>
+          <Modules lengths={<Lengths />} />
+        </div>
       </div>
+      <aside className="side" aria-label={t("Meters and export")}>
+        <Master />
+        <Export exporter={exporter} sheet={sheet} />
+      </aside>
       <div className="more">
         <p>
           {t("Nothing at hand?")}{" "}
@@ -116,7 +118,7 @@ function Workbench() {
       <div className="dock">
         <PlayKey />
         <p data-user-content="">
-          <strong className="number">{inLufs(weighed?.after.loudness ?? -100)}</strong>
+          <strong className="number">{weighed ? inLufs(weighed.after.loudness) : "– LUFS"}</strong>
         </p>
         <button type="button" className="key main" disabled={!take} onClick={() => sheet.current?.showPopover()}>
           <ArrowDownToLine size={20} aria-hidden="true" />

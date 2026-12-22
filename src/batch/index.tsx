@@ -220,7 +220,7 @@ export default function Batch() {
               </button>
             ) : open.length > 0 || !done.length ? (
               <button type="button" className="key main big" disabled={!open.length} onClick={start}>
-                {plural(open.length, "Polish {count} recording", "Polish {count} recordings")}
+                {open.length ? plural(open.length, "Polish {count} recording", "Polish {count} recordings") : t("Polish the recordings")}
               </button>
             ) : (
               <button type="button" className="key main big" disabled={packing} onClick={() => void pack()}>
@@ -230,7 +230,7 @@ export default function Batch() {
             )}
           </div>
           <p className="hint" role="status" data-user-content="">
-            {done.length > 0 && !running ? summary(done) : ""}
+            {running ? "" : done.length ? summary(done) : open.length ? "" : items.length ? t("None of these can be used. Add other recordings.") : t("Add recordings first.")}
           </p>
           {!running && items.length > 0 && (
             <button type="button" className="plain" onClick={() => add([], true)}>

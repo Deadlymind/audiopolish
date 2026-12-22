@@ -374,14 +374,31 @@
   translate: calc(-1 * var(--at)) 0;
   white-space: nowrap;
 }
+/* The words about the recording hang one line lower, so that the two never meet. */
 .stand.was {
   color: var(--soft);
 }
 .stand.was::before {
   border-block-end-color: var(--soft);
 }
+.stand.was::after {
+  content: "";
+  position: absolute;
+  top: 1rem;
+  left: var(--at);
+  width: 2px;
+  height: 2.1rem;
+  margin-left: -1px;
+  background: var(--soft);
+}
+.stand.was > span {
+  top: 3.1rem;
+}
 .stand.is {
   font-size: 1.375rem;
+}
+.stand.is > span {
+  background: var(--ground);
 }
 .stand.is::before {
   border-block-end-color: var(--orange);
@@ -390,7 +407,7 @@
 /* Pauses */
 .pauses {
   display: grid;
-  grid-template-columns: minmax(0, 24rem) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   align-items: center;
   gap: 2rem 4rem;
   padding-block: 3.5rem 5.5rem;

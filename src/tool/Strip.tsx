@@ -1,5 +1,6 @@
 "use client";
 // The whole recording in small, while the window shows only a part of it.
+import { UnfoldHorizontal } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { clamp, toGain } from "@/audio/pcm";
 import { t } from "@/i18n";
@@ -42,41 +43,46 @@ export function Strip() {
     setView({ from: to, to: to + span });
   };
   return (
-    <div
-      className="strip"
-      ref={frame}
-      data-ltr=""
-      onPointerDown={(event) => {
-        const box = event.currentTarget.getBoundingClientRect();
-        const moment = ((event.clientX - box.left) / box.width) * duration;
-        const inside = moment >= view.from && moment <= view.to;
-        const from = inside ? view.from : clamp(moment - span / 2, 0, duration - span);
-        if (!inside) go(from);
-        start.current = { x: event.clientX, from };
-        drag(event);
-      }}
-    >
-      <canvas ref={canvas} style={{ width, height }} />
-      <button
-        type="button"
-        role="slider"
-        className="pane-frame"
-        aria-label={t("Visible part")}
-        aria-valuemin={0}
-        aria-valuemax={Number((duration - span).toFixed(2))}
-        aria-valuenow={Number(view.from.toFixed(2))}
-        aria-valuetext={t("{from} to {to}", { from: clock(view.from), to: clock(view.to) })}
-        style={{ left: `${(view.from / duration) * 100}%`, width: `${(span / duration) * 100}%` }}
-        onKeyDown={(event) => {
-          const by = { ArrowRight: 0.1, ArrowLeft: -0.1, PageUp: 1, PageDown: -1 }[event.key];
-          if (by) go(view.from + by * span);
-          else if (event.key === "Home") go(0);
-          else if (event.key === "End") go(duration - span);
-          else return;
-          event.preventDefault();
-          event.stopPropagation();
+    <div className="overview">
+      <div
+        className="strip"
+        ref={frame}
+        data-ltr=""
+        onPointerDown={(event) => {
+          const box = event.currentTarget.getBoundingClientRect();
+          const moment = ((event.clientX - box.left) / box.width) * duration;
+          const inside = moment >= view.from && moment <= view.to;
+          const from = inside ? view.from : clamp(moment - span / 2, 0, duration - span);
+          if (!inside) go(from);
+          start.current = { x: event.clientX, from };
+          drag(event);
         }}
-      />
+      >
+        <canvas ref={canvas} style={{ width, height }} />
+        <button
+          type="button"
+          role="slider"
+          className="pane-frame"
+          aria-label={t("Visible part")}
+          aria-valuemin={0}
+          aria-valuemax={Number((duration - span).toFixed(2))}
+          aria-valuenow={Number(view.from.toFixed(2))}
+          aria-valuetext={t("{from} to {to}", { from: clock(view.from), to: clock(view.to) })}
+          style={{ left: `${(view.from / duration) * 100}%`, width: `${(span / duration) * 100}%` }}
+          onKeyDown={(event) => {
+            const by = { ArrowRight: 0.1, ArrowLeft: -0.1, PageUp: 1, PageDown: -1 }[event.key];
+            if (by) go(view.from + by * span);
+            else if (event.key === "Home") go(0);
+            else if (event.key === "End") go(duration - span);
+            else return;
+            event.preventDefault();
+            event.stopPropagation();
+          }}
+        />
+      </div>
+      <button type="button" className="plain square" aria-label={t("Show the whole recording")} title={t("Show the whole recording")} onClick={() => setView({ from: 0, to: duration })}>
+        <UnfoldHorizontal size={20} aria-hidden="true" />
+      </button>
     </div>
   );
 }

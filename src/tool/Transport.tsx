@@ -1,5 +1,6 @@
 "use client";
-import { Pause, Play, Repeat, Square } from "lucide-react";
+// The row of keys under the window: playback, what is heard, and how the sound is shown.
+import { Pause, Play, Repeat, Square, ZoomIn, ZoomOut } from "lucide-react";
 import { useCallback, useEffect, useRef } from "react";
 import { t } from "@/i18n";
 import { Choice, Switch } from "@/rack/Controls";
@@ -36,6 +37,31 @@ function Clock() {
   );
 }
 
+/** The two ways of looking at the sound, and the zoom. */
+function Looks() {
+  const { take, view, zoom, mode, setMode } = useBench();
+  const whole = view.to - view.from >= (take?.opened.seconds ?? 1) - 0.001;
+  return (
+    <div className="looks">
+      <Choice
+        label={t("View")}
+        value={mode}
+        set={setMode}
+        options={[
+          { value: "wave", name: t("Waveform") },
+          { value: "spectrum", name: t("Spectrogram") },
+        ]}
+      />
+      <button type="button" className="key square" aria-label={t("Zoom out")} title={t("Zoom out")} disabled={whole} onClick={() => zoom(0.5)}>
+        <ZoomOut size={20} aria-hidden="true" />
+      </button>
+      <button type="button" className="key square" aria-label={t("Zoom in")} title={t("Zoom in")} disabled={!take} onClick={() => zoom(2)}>
+        <ZoomIn size={20} aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
+
 export function Transport() {
   useLocale();
   const { take, player, playing, sound, weighed } = useBench();
@@ -53,7 +79,8 @@ export function Transport() {
         </button>
         <Clock />
       </div>
-      <div className="listening">
+      <Looks />
+      <div className="listening" data-monitor={monitor}>
         <Choice
           label={t("What you hear")}
           value={monitor}

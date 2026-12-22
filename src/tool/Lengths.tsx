@@ -1,5 +1,5 @@
 "use client";
-import { ArrowLeftRight, FoldHorizontal } from "lucide-react";
+import { ArrowLeftRight } from "lucide-react";
 import { shortened } from "@/audio/edits";
 import { limits } from "@/audio/settings";
 import { plural, t } from "@/i18n";
@@ -20,7 +20,7 @@ const Cell = ({ label, children }: { label: string; children: React.ReactNode })
 export function Lengths() {
   useLocale();
   const { take, edit, changeEdit, seconds } = useBench();
-  const { trim, wholeLength } = useActions();
+  const { wholeLength } = useActions();
   const duration = take?.opened.seconds ?? 1;
   const time = (value: number) => clock(value, 3);
   const cuts = shortened(take?.opened.pauses ?? [], edit.pause).filter(({ from, to }) => from >= edit.start && to <= edit.end).length;
@@ -61,10 +61,6 @@ export function Lengths() {
         {cuts > 0 && <small>{plural(cuts, "{count} pause shortened", "{count} pauses shortened")}</small>}
       </div>
       <div className="length-keys">
-        <button type="button" className="key narrow" onClick={trim} disabled={!take}>
-          <FoldHorizontal size={18} aria-hidden="true" />
-          {t("Trim silence")}
-        </button>
         <button type="button" className="key" aria-pressed={edit.reverse} onClick={() => changeEdit({ reverse: !edit.reverse })} disabled={!take}>
           <ArrowLeftRight size={18} aria-hidden="true" />
           {t("Reverse")}

@@ -1,17 +1,36 @@
-/* The editor: one deck with the window, and a row of modules below it. */
+/* The editor: one deck with the window, a row of modules below it, and beside
+   the window the meters and the export. On small screens those come last. */
 .bench {
+  --beside: 22.6rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--beside);
   max-width: 112rem;
   margin-inline: auto;
   padding: 0 var(--side) 1.5rem;
 }
 .deck {
+  grid-area: 1 / 1 / 2 / -1;
   display: grid;
   grid-template:
-    "file file" auto
-    "window side" minmax(17rem, 1fr)
-    "transport side" auto / minmax(0, 1fr) 21.5rem;
-  gap: 0.8rem 1.4rem;
-  padding: 0.8rem 1.1rem 1.1rem;
+    "file" auto
+    "window" minmax(17rem, 1fr)
+    "transport" auto / minmax(0, 1fr);
+  gap: 0.8rem;
+  padding-block: 0.8rem 1.1rem;
+  padding-inline: 1.1rem calc(var(--beside) + 1.4rem);
+}
+.side {
+  grid-area: 1 / 2;
+  position: relative;
+  display: grid;
+  align-content: space-between;
+  gap: 0.9rem;
+  padding-block: 1.1rem;
+  padding-inline-end: 1.1rem;
+}
+.rack,
+.more {
+  grid-column: 1 / -1;
 }
 .file {
   grid-area: file;
@@ -42,21 +61,14 @@
   flex: none;
   gap: 0.6rem;
 }
-.deck aside {
-  grid-area: side;
-  display: grid;
-  align-content: space-between;
-  gap: 0.9rem;
-}
-
 /* The window */
 .window {
   grid-area: window;
+  container: window / inline-size;
   position: relative;
   display: flex;
   flex-direction: column;
-  height: clamp(18.5rem, 100vh - 37rem, 38rem);
-  min-height: 100%;
+  min-height: clamp(18.5rem, 100vh - 37rem, 38rem);
   overflow: clip;
 }
 .screen {
@@ -94,7 +106,8 @@
 }
 .screen .pitch {
   position: absolute;
-  left: 0.4rem;
+  /* Beside the handle that stands at the beginning. */
+  left: 1.5rem;
   translate: 0 -50%;
   padding-inline: 0.25rem;
   border-radius: 2px;
@@ -196,6 +209,9 @@
   margin-left: -1.5px;
   background: var(--live);
 }
+.handle:is([data-kind="start"], [data-kind="end"])::before {
+  box-shadow: 0 0 0 1.5px var(--glass);
+}
 .handle:is([data-kind="start"], [data-kind="end"])::after {
   content: "";
   position: absolute;
@@ -205,6 +221,7 @@
   height: 3rem;
   border-radius: 0 4px 4px 0;
   background: linear-gradient(to right, transparent 5px, #7a3205 5px 6.5px, transparent 6.5px 9px, #7a3205 9px 10.5px, transparent 10.5px), var(--live);
+  box-shadow: 0 0 0 1.5px var(--glass);
 }
 .handle[data-kind="end"]::after {
   left: auto;
@@ -303,11 +320,17 @@
   }
 }
 
+.overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.25rem;
+  flex: none;
+  border-block-start: 1px solid var(--glass-line);
+}
 .strip {
   position: relative;
-  flex: none;
   height: 2.5rem;
-  border-block-start: 1px solid var(--glass-line);
   cursor: grab;
   touch-action: none;
 }
@@ -326,39 +349,42 @@
   cursor: grab;
 }
 
+/* The lower edge: always as high, whether a part is marked or not */
 .status {
   display: flex;
   flex: none;
   align-items: center;
   justify-content: space-between;
-  gap: 0.25rem 1rem;
-  min-height: 3.1rem;
-  padding: 0.3rem 0.6rem;
+  gap: 0 1rem;
+  min-height: 3.3rem;
+  padding: 0.3rem 0.4rem;
   border-block-start: 1px solid var(--glass-line);
   font-size: 0.9375rem;
   line-height: 1.3;
 }
-.advice {
+.deeds {
   display: flex;
-  align-items: center;
-  gap: 0.9rem;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
 }
-.advice .plain {
-  flex: none;
+.deeds .plain {
+  padding-inline: 0.5rem;
 }
-.advice p {
+.deeds .plain[aria-disabled] {
   color: var(--glass-soft);
 }
-.marked,
-.marked > div,
-.looks {
-  display: flex;
-  align-items: center;
-  gap: 0.15rem;
+/* Both take the same room, so that nothing moves when one follows the other. */
+.advice {
+  flex: 1 0 17rem;
+  color: var(--glass-soft);
+  text-wrap: balance;
 }
-.marked,
-.marked > div {
-  flex-wrap: wrap;
+.marked {
+  display: flex;
+  flex: 0 0 17rem;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.15rem;
 }
 .marked .field {
   width: 5.25rem;
@@ -366,16 +392,60 @@
   margin-inline-end: 0.35rem;
   box-shadow: 0 0 0 1px #5c6c7f;
 }
-.looks {
-  flex: none;
+@container window (max-width: 54rem) {
+  .status {
+    flex-direction: column;
+    align-items: stretch;
+    padding-block-end: 0.15rem;
+  }
+  .advice,
+  .marked {
+    flex: none;
+    min-height: 2.6rem;
+  }
+  .advice {
+    display: grid;
+    align-items: center;
+    padding-inline: 0.5rem;
+  }
+  .marked {
+    justify-content: flex-start;
+    padding-inline-start: 0.5rem;
+  }
+  .marked .field:nth-child(2) {
+    margin-inline-end: auto;
+  }
 }
-.looks .choice {
-  margin-inline-end: 0.35rem;
-  padding: 2px;
-  box-shadow: 0 0 0 1px #46566a;
-}
-.looks .choice button {
-  min-height: 1.95rem;
+/* Four large keys with their names below the pictures */
+@container window (max-width: 36rem) {
+  .deeds {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.25rem;
+  }
+  .deeds .plain {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.2rem;
+    min-height: 3.9rem;
+    padding: 0.4rem 0.2rem;
+    background: #1c2733;
+    line-height: 1.15;
+    text-align: center;
+    hyphens: auto;
+  }
+  .advice,
+  .marked {
+    min-height: 3rem;
+  }
+  .marked .field {
+    width: 6rem;
+    height: 2.5rem;
+  }
+  .marked .square {
+    width: 2.75rem;
+    min-height: 2.75rem;
+  }
 }
 
 .notice {
@@ -441,14 +511,23 @@
   padding-block-end: 4px;
 }
 .transport .keys,
-.listening {
+.listening,
+.looks {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.6rem;
 }
 .listening {
+  flex: 1 0 100%;
   gap: 0.5rem 1.1rem;
+}
+.looks {
+  flex-wrap: nowrap;
+  gap: 0.45rem;
+}
+.looks .key {
+  flex: none;
 }
 .transport .key.big {
   min-height: 3.1rem;
@@ -539,8 +618,9 @@
   flex: 1 1 auto;
   padding-inline: 1rem;
 }
-.export .hint:empty {
-  display: none;
+/* There is always room for the line about the last file. */
+.proof {
+  min-height: 1.4em;
 }
 
 /* The modules */
@@ -575,8 +655,11 @@
   width: min(100%, 12.5rem);
   margin: -0.25rem auto -0.6rem;
 }
+.module .control label {
+  font-size: 1rem;
+}
 .module .control .field {
-  width: 6.1rem;
+  width: 5.75rem;
   height: 2.1rem;
 }
 .module .fader {
@@ -590,7 +673,8 @@
   font-weight: 600;
 }
 .module .choice button {
-  padding-inline: 0.4rem;
+  padding-inline: 0.25rem;
+  font-size: 1rem;
 }
 .module .row {
   display: grid;
@@ -655,11 +739,6 @@
   align-items: center;
 }
 
-/* Beside the window there is a second key for this. */
-.key.narrow {
-  display: none;
-}
-
 .more {
   display: flex;
   flex-wrap: wrap;
@@ -669,17 +748,26 @@
   color: var(--soft);
 }
 .more .plain {
+  margin-inline-end: 1.25rem;
+  padding-inline: 0;
   color: var(--ink);
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.2em;
+}
+.more .plain:hover:not(:disabled) {
+  background: none;
+  text-decoration-thickness: 2px;
+}
+.more > .plain {
+  margin-inline-end: 0;
 }
 .tabs,
 .dock {
   display: none;
 }
 
-@media (min-width: 56.001rem) {
+@media (min-width: 62.001rem) {
   .export {
     position: static;
     display: grid;
@@ -693,54 +781,106 @@
     overflow: visible;
   }
 }
-@media (min-width: 38rem) and (max-width: 56rem) {
+@media (max-width: 85rem) {
+  .modules {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 75rem) {
+  .bench {
+    --beside: 20.5rem;
+  }
+}
+
+/* No room beside the window: the meters move below the modules, and the bar
+   at the lower edge of the screen holds what has to be at hand. */
+@media (max-width: 62rem) {
+  .bench {
+    display: block;
+    padding-inline: 0.5rem;
+  }
+  .deck {
+    grid-template-rows: auto auto auto;
+    gap: 0.6rem;
+    padding: 0.5rem 0.55rem 0.8rem;
+  }
+  .window {
+    height: clamp(22rem, 50vh, 30rem);
+    min-height: 0;
+  }
+  .file {
+    padding-inline: 0.35rem;
+  }
+  .side {
+    display: block;
+    margin-block-start: 1.5rem;
+    padding: 0 0.5rem;
+  }
   .master {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     align-items: center;
     gap: 2rem;
   }
-}
-@media (max-width: 75rem) {
-  .deck {
-    grid-template:
-      "file" auto
-      "window" minmax(20rem, 1fr)
-      "transport" auto
-      "side" auto / minmax(0, 1fr);
+  .more {
+    padding-inline: 0.5rem;
   }
-  .deck aside {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    align-items: start;
-    gap: 2rem;
+  .more .plain {
+    min-height: 2.75rem;
   }
-  .modules {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .dock {
+    position: fixed;
+    z-index: 10;
+    inset: auto 0 0;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 0.9rem;
+    padding: 0.55rem 0.75rem calc(0.75rem + env(safe-area-inset-bottom));
+    border-block-start: 1px solid var(--edge);
+    background: var(--panel);
+    box-shadow: 0 -5px 0 var(--lip);
+  }
+  .dock .key {
+    min-height: 3rem;
+  }
+  .dock .play {
+    width: 3.75rem;
+  }
+  .dock strong {
+    font-size: 1.1875rem;
+  }
+  main:has(.dock) + .foot {
+    padding-block-end: 7.5rem;
+  }
+  /* Messages stand above the bar. */
+  body:has(.dock) .k-toasts {
+    bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  }
+  .export:popover-open {
+    position: fixed;
+    inset: auto 0 0;
+    display: grid;
+    width: 100%;
+    max-width: 34rem;
+    max-height: 88dvh;
+    margin: 0 auto;
+    padding: 1.2rem 1rem calc(1.25rem + env(safe-area-inset-bottom));
+    border: 0;
+    border-radius: 12px 12px 0 0;
+    background: var(--panel);
+    color: var(--ink);
+    gap: 0.8rem;
+  }
+  .export::backdrop {
+    background: #0b1016b3;
+  }
+  .export .choice button {
+    min-height: 2.75rem;
   }
 }
 
-/* A phone: window, transport, one module at a time, and a bar that stays */
-@media (max-width: 56rem) {
-  .bench {
-    padding-inline: 0.5rem;
-  }
-  .deck {
-    grid-template:
-      "file" auto
-      "window" auto
-      "transport" auto
-      "side" auto / minmax(0, 1fr);
-    gap: 0.6rem;
-    padding: 0.5rem 0.55rem 0.8rem;
-  }
-  .deck aside {
-    display: block;
-  }
-  .master {
-    padding: 0.5rem 0.35rem 0;
-  }
-  .file {
-    padding-inline: 0.35rem;
-  }
+/* A phone: one module at a time */
+@media (max-width: 48rem) {
   .file-keys .key:last-child {
     width: 2.75rem;
     padding: 0;
@@ -753,71 +893,9 @@
   .title p {
     font-size: 0.875rem;
   }
-  .window {
-    height: clamp(19rem, 44vh, 26rem);
-  }
-  .status {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0;
-  }
-  .advice .plain {
-    display: none;
-  }
-  .key.narrow {
-    display: inline-flex;
-  }
-  .advice {
-    min-height: 2.75rem;
-  }
-  /* The marked part: its ends in one row, what to do with it as three large keys below. */
-  .marked {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 0.25rem;
-    margin-block-end: 0.3rem;
-  }
-  .marked .field {
-    flex: 1;
-    max-width: 7rem;
-    height: 2.5rem;
-  }
-  .marked .deeds {
-    grid-area: 2 / 1 / 3 / 3;
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    align-items: stretch;
-    gap: 0.35rem;
-  }
-  .marked .deeds .plain {
-    flex-direction: column;
-    justify-content: center;
-    gap: 0.15rem;
-    padding: 0.4rem 0.3rem;
-    background: #243140;
-    font-size: 0.9375rem;
-    line-height: 1.15;
-    text-align: center;
-  }
-  .marked .square,
-  .looks .plain {
-    width: 2.75rem;
-    min-height: 2.75rem;
-  }
-  .looks {
-    flex-wrap: wrap;
-    justify-content: space-between;
-  }
-  .looks .choice {
-    flex: 1 1 13rem;
-  }
-  .looks .choice button {
-    min-height: 2.5rem;
-    padding-inline: 0.3rem;
-    font-size: 1rem;
-  }
-  .looks .plain.square {
-    width: 2.75rem;
+  .master {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
   }
   .transport .play {
     padding-inline: 1.4rem;
@@ -833,12 +911,20 @@
     font-size: 0.9375rem;
   }
   .transport .keys,
-  .listening,
+  .transport .looks,
   .listening .choice {
     width: 100%;
   }
-  .listening .choice button {
-    min-height: 2.6rem;
+  .transport .choice {
+    flex: 1;
+  }
+  .transport .choice button {
+    min-height: 2.5rem;
+    padding-inline: 0.3rem;
+    font-size: 1rem;
+  }
+  .listening:not([data-monitor="original"]) .switch {
+    display: none;
   }
   .tabs {
     position: sticky;
@@ -891,7 +977,11 @@
     width: 100%;
     height: 2.75rem;
   }
+  .module .control label {
+    font-size: inherit;
+  }
   .module .control .field {
+    width: 6.4rem;
     height: 2.5rem;
   }
   .module .fader {
@@ -908,59 +998,26 @@
   .length-keys {
     grid-column: 1 / -1;
   }
+  .length-keys .plain {
+    min-height: 2.75rem;
+  }
   .module .knob {
     width: min(100%, 16rem);
   }
-  .more {
-    padding-inline: 0.5rem;
+}
+/* A tablet shows all modules, but is used with fingers as well. */
+@media (pointer: coarse) {
+  .module .control .field,
+  .cell .field {
+    height: 2.6rem;
   }
-  .more .plain {
-    min-height: 2.75rem;
+  .module .fader {
+    height: 2.4rem;
   }
-  .dock {
-    position: fixed;
-    z-index: 10;
-    inset: auto 0 0;
-    display: grid;
-    grid-template-columns: auto 1fr auto;
-    align-items: center;
-    gap: 0.9rem;
-    padding: 0.55rem 0.75rem calc(0.75rem + env(safe-area-inset-bottom));
-    border-block-start: 1px solid var(--edge);
-    background: var(--panel);
-    box-shadow: 0 -5px 0 var(--lip);
-  }
-  .dock .key {
-    min-height: 3rem;
-  }
-  .dock .play {
-    width: 3.75rem;
-  }
-  .dock strong {
-    font-size: 1.1875rem;
-  }
-  main:has(.dock) + .foot {
-    padding-block-end: 7.5rem;
-  }
-  .export:popover-open {
-    position: fixed;
-    inset: auto 0 0;
-    display: grid;
-    width: 100%;
-    max-width: none;
-    max-height: 88dvh;
-    margin: 0;
-    padding: 1.2rem 1rem calc(1.25rem + env(safe-area-inset-bottom));
-    border: 0;
-    border-radius: 12px 12px 0 0;
-    background: var(--panel);
-    color: var(--ink);
-    gap: 0.8rem;
-  }
-  .export::backdrop {
-    background: #0b1016b3;
-  }
-  .export .choice button {
+  .module .choice button,
+  .aims button,
+  .deeds .plain,
+  .transport .choice button {
     min-height: 2.75rem;
   }
 }

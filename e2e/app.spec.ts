@@ -1,6 +1,7 @@
 // The journeys of a visitor: turn the knob, open the sample in the editor, cut,
 // undo, export, come back later. Files are taken apart again to see what is in them.
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
 import { crc32 } from "node:zlib";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
@@ -87,6 +88,7 @@ test.describe("the unit on the home page", () => {
     await expect(knob(page)).toHaveValue("100");
     await expect(meter(page, "Loudness")).toHaveAttribute("aria-valuetext", "−16.0 LUFS");
     await expect(page.getByText("Hiss gone")).toBeVisible();
+    await expect(page.getByText("Click gone")).toBeVisible();
     await shoot(page, "audiopolish-knob-at-100");
     await page.keyboard.press("Home");
     await expect(meter(page, "Loudness")).toHaveAttribute("aria-valuetext", "−31.2 LUFS");
@@ -201,7 +203,7 @@ test.describe("the editor", () => {
     // Between the second and the third sentence only noise was recorded, at −39 dBFS.
     const start = Number(((await page.locator(".cell input").first().inputValue()) ?? "").split(":")[1]);
     expect(levelOf(sound, 4.8 - start, 5.6 - start)).toBeLessThan(-60);
-    await expect(page.getByText(/In one-two-polished\.wav: −16\.0 LUFS, −\d\.\d dBTP/)).toBeVisible();
+    await expect(page.getByText(/^Last file written with −16\.0 LUFS, −\d\.\d dBTP$/)).toBeVisible();
 
     await expect(page.getByText("Kept in this browser")).toBeVisible();
     await page.waitForTimeout(900);
@@ -214,8 +216,15 @@ test.describe("the editor", () => {
   test("marks a part, cuts it out, puts it back and learns the noise from it", async ({ page }) => {
     const problems = watch(page);
     await openEditor(page);
+    // Without a marked part the keys say what they wait for.
+    await button(page, "Cut it out").click({ force: true });
+    await expect(page.getByText("Mark a part first.")).toBeVisible();
+    await expect(length(page)).toHaveText("0:08.600");
+    const room = await page.locator(".screen").boundingBox();
     await drag(page, 0.55, 0.65);
     await expect(page.getByRole("group", { name: "Marked part" })).toBeVisible();
+    // Nothing moves under the hand that marks.
+    expect(await page.locator(".screen").boundingBox()).toEqual(room);
     await shoot(page, "audiopolish-marked");
     expect(await serious(new AxeBuilder({ page }).include(".bench"))).toEqual([]);
     await button(page, "Cut it out").click();
@@ -437,8 +446,10 @@ test.describe("on a phone", () => {
 
   test("marks a part with a finger", async ({ page }) => {
     await openEditor(page);
+    const room = await page.locator(".screen").boundingBox();
     await drag(page, 0.56, 0.7);
     await expect(page.getByRole("group", { name: "Marked part" })).toBeVisible();
+    expect(await page.locator(".screen").boundingBox()).toEqual(room);
     await shoot(page, "audiopolish-phone-marked");
     expect(await overflow(page)).toEqual([]);
     expect(await serious(new AxeBuilder({ page }).include(".window"))).toEqual([]);
@@ -505,4 +516,74 @@ test.describe("many files", () => {
     await expect(page.getByText("These are the settings from the editor.")).toBeVisible();
     await expect(page.getByRole("spinbutton", { name: "Target loudness" })).toHaveValue("−20.0");
   });
+});
+
+test.describe("without a connection", () => {
+  test.use({ serviceWorkers: "allow" });
+  test("the editor measures and exports from the second visit on", async ({ page, context }) => {
+    await page.goto("/editor/");
+    await page.waitForFunction(() => document.documentElement.dataset.offline === "ready", undefined, { timeout: 50_000 });
+    await context.setOffline(true);
+    await openEditor(page);
+    await knob(page).focus();
+    await page.keyboard.press("End");
+    await expect(meter(page, "Loudness")).toHaveAttribute("aria-valuetext", "−16.0 LUFS");
+    const file = await saved(page, () => button(page, "Download WAV").click());
+    expect(Math.abs(loudnessOf(unpack(file.bytes)) + 16)).toBeLessThan(0.1);
+  });
+});
+
+/** Every text in the source, with words that are 40 % longer: about what German and Finnish make of English. */
+function longWords(): Record<string, string> {
+  const words: Record<string, string> = {};
+  const add = (text: string) => {
+    const key = text.replace(/\s+/g, " ").trim();
+    if (/\p{L}{2}/u.test(key) && !/^[a-z0-9-./@:_]+$/.test(key)) words[key] = key.replace(/(\{\w+\})|\p{L}{3,}/gu, (word, slot) => (slot ? word : word + word.slice(0, Math.round(word.length * 0.4)).toLowerCase()));
+  };
+  const walk = (folder: string) => {
+    for (const entry of readdirSync(folder, { withFileTypes: true })) {
+      const file = path.join(folder, entry.name);
+      if (entry.isDirectory()) walk(file);
+      else if (/\.tsx?$/.test(entry.name) && !entry.name.includes(".test.")) {
+        const source = readFileSync(file, "utf8");
+        for (const [, text] of source.matchAll(/"((?:[^"\\\n]|\\.)+)"/g)) add(text);
+        for (const [, text] of source.matchAll(/>([^<>{}]+)</g)) add(text);
+      }
+    }
+  };
+  walk("src");
+  return words;
+}
+
+test.describe("holds its shape", () => {
+  const widths = { wide: [1920, 1080], laptop: [1280, 720], small: [1024, 768], upright: [768, 1024], narrow: [360, 740] } as const;
+  for (const [name, [width, height]] of Object.entries(widths)) {
+    test(`at ${width} pixels`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      for (const [route, called] of [["/", "home"], ["/editor/", "editor"], ["/batch/", "batch"]] as const) {
+        await page.goto(route);
+        await settle(page, 2500);
+        await shoot(page, `audiopolish-${called}-${name}`, true);
+        expect.soft(await overflow(page), `${route} at ${width}`).toEqual([]);
+      }
+    });
+  }
+
+  for (const lang of ["de", "ar"]) {
+    test(`with long words, ${lang === "ar" ? "from right to left" : "from left to right"}`, async ({ page }) => {
+      test.setTimeout(120_000);
+      await page.route(`**/locales/${lang}.json*`, (route) => route.fulfill({ json: longWords() }));
+      await page.addInitScript((code) => localStorage.setItem("loadout.language", code), lang);
+      for (const [size, width, height] of [["desktop", 1440, 900], ["small", 1024, 768], ["phone", 390, 844]] as const) {
+        await page.setViewportSize({ width, height });
+        for (const [route, called] of [["/", "home"], ["/editor/", "editor"], ["/batch/", "batch"], ["/guide/", "guide"]] as const) {
+          await page.goto(route);
+          await expect(page.locator("html")).toHaveAttribute("lang", lang);
+          await settle(page, 1800);
+          await shoot(page, `audiopolish-${called}-long-${lang}-${size}`, true);
+          expect.soft(await overflow(page), `${route} at ${width}`).toEqual([]);
+        }
+      }
+    });
+  }
 });

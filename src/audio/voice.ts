@@ -87,8 +87,10 @@ function between<Row extends readonly number[]>(rows: readonly Row[], at: number
 function dice(seed: number): () => number {
   let state = seed;
   return () => {
-    state = (state * 48271) % 2147483647;
-    return (state / 2147483647) * 2 - 1;
+    // 48271 times the state, modulo 2^31 - 1, in steps that all fit into whole numbers of 32 bits.
+    state = 48_271 * (state % 44_488) - 3399 * ((state / 44_488) | 0);
+    if (state < 0) state += 2_147_483_647;
+    return (state / 2_147_483_647) * 2 - 1;
   };
 }
 
@@ -175,15 +177,14 @@ export function speak(): Samples {
 export function makeVoice(): PCM {
   const samples = speak();
   const chance = dice(7);
-  const hiss = Float32Array.from({ length: samples.length }, () => chance());
+  const hiss = new Float32Array(samples.length);
+  for (let index = 0; index < hiss.length; index += 1) hiss[index] = chance();
   new FilterBank([highPass(sampleRate, 500, 0.6), lowPass(sampleRate, 15_000, 0.7)], 1).process([hiss]);
-  const hum = [[1, -39], [2, -43], [3, -44], [4, -52], [5, -49], [7, -55], [9, -60]].map(([partial, level]) => [2 * Math.PI * 50 * partial, toGain(level), partial * 1.7]);
-  for (let index = 0; index < samples.length; index += 1) {
-    const time = index / sampleRate;
-    let value = samples[index] + hiss[index] * 0.0085;
-    for (const [speed, level, turn] of hum) value += level * Math.sin(speed * time + turn);
-    samples[index] = value;
-  }
+  // The mains swing 50 times a second. One swing with its overtones is worked out and then repeated.
+  const hum = new Float64Array(sampleRate / 50);
+  for (const [partial, level] of [[1, -39], [2, -43], [3, -44], [4, -52], [5, -49], [7, -55], [9, -60]])
+    for (let index = 0; index < hum.length; index += 1) hum[index] += toGain(level) * Math.sin(2 * Math.PI * partial * (index / hum.length) + partial * 1.7);
+  for (let index = 0; index < samples.length; index += 1) samples[index] += hiss[index] * 0.0085 + hum[index % hum.length];
   // Someone touches the plug: a crack of less than a millisecond.
   const crack = Math.round(clickAt * sampleRate);
   for (let index = 0; index < 34; index += 1) samples[crack + index] += 0.62 * Math.cos(index * 1.9) * Math.exp(-index / 7);

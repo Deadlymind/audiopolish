@@ -6,8 +6,8 @@ import "./guide.css";
 export const metadata = pageMetadata("/guide/", "How it works", "The parts of the AudioPolish editor, a clean voice recording in four steps, and what each module does to the sound.");
 
 const parts = [
-  ["A", "Window", "The recording in grey, the result in front of it in orange. Drag across it to mark a part, pull the orange handles to trim, pull the white dots for a fade."],
-  ["B", "Playback", "Plays the result, the original at the same place, or only what was removed. A marked part plays by itself, in a loop if you like."],
+  ["A", "Window", "The recording in grey, the result in front of it in orange. Drag across it to mark a part and choose below it what to do with that. Pull the orange handles to trim, and the white dots for a fade."],
+  ["B", "Playback", "Plays the result, the original at the same place, or only what was removed. A marked part plays by itself, in a loop if you like. The keys on the right zoom, and show all the frequencies instead of the wave."],
   ["C", "Meters", "Loudness and true peak: of this moment while something plays, of the whole recording when it stops."],
   ["D", "Export", "Name, kind of file and the button that writes it. The original file is never changed."],
   ["E", "Polish", "One knob that turns all modules together, for a voice, for music, or softly. This is where to begin."],
