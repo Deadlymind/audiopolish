@@ -119,7 +119,7 @@ export function BenchProvider({ first, children }: { /** The sample as it was me
   // Where something of one's own opens, the sample does not show first.
   useLayoutEffect(() => {
     delete document.documentElement.dataset.own;
-    if (!expectsOwn()) return;
+    if (!expectsOwn("editor")) return;
     setTake(null);
     setWholeView({ from: 0, to: 1 });
     reset({ sound: polished("voice", 0), edit: wholeOf(1) });
@@ -244,7 +244,7 @@ export function BenchProvider({ first, children }: { /** The sample as it was me
   const untouched = useMemo(() => take?.source.sample === "voice" && same(project, first.project), [take, project, first]);
   const own = settings !== null && !draft.refused && !(untouched && mode === "wave");
   useEffect(() => {
-    if (live) expectOwn(own);
+    if (live) expectOwn("editor", own);
   }, [live, own]);
 
   // What the settings make of the recording.

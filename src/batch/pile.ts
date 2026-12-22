@@ -45,9 +45,10 @@ export type Pile = {
   stop: () => void;
 };
 
-export function usePile(): Pile {
+/** Work begins when `settled` says that the first items are here to stay. */
+export function usePile(first: () => Item[], settled: boolean): Pile {
   const [engine] = useState(() => new Engine());
-  const [items, setItems] = useState<readonly Item[]>([]);
+  const [items, setItems] = useState<readonly Item[]>(first);
   const [running, setRunning] = useState(false);
   const latest = useRef(items);
   useEffect(() => {
@@ -92,8 +93,8 @@ export function usePile(): Pile {
     reading.current = false;
   }, [open, change]);
   useEffect(() => {
-    if (!running && items.some(({ state }) => state === "waiting")) void read();
-  }, [items, running, read]);
+    if (settled && !running && items.some(({ state }) => state === "waiting")) void read();
+  }, [items, settled, running, read]);
 
   const run = useCallback(
     async (treatment: Treatment) => {

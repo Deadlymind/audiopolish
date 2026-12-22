@@ -29,12 +29,19 @@ function Title() {
   const { take, draft, keeps } = useBench();
   const opened = take?.opened;
   const facts = opened ? [opened.had > 2 ? t("{count} channels, mixed to stereo", { count: opened.had }) : opened.channels > 1 ? t("Stereo") : t("Mono"), t("{value} kHz", { value: digits(opened.rate / 1000, opened.rate % 1000 ? 1 : 0) })] : [];
-  const kept = keeps === "large" ? t("Too large to be kept in this browser. Download the result before you leave.") : keeps === "refused" || draft.refused ? t("This browser keeps nothing. Download the result before you leave.") : draft.savedAt ? t("Kept in this browser") : "";
+  const lost = keeps === "large" ? t("Too large to be kept in this browser. Download the result before you leave.") : keeps === "refused" || draft.refused ? t("This browser keeps nothing. Download the result before you leave.") : null;
+  // These words hold their place from the start: the window below must not move when they appear.
+  const unsaid = lost || draft.savedAt ? undefined : ({ visibility: "hidden" } as const);
   return (
     <div className="title">
-      <h1 data-user-content="" dir="auto">{take ? nameOf(take.source) : t("Editor")}</h1>
+      <h1 data-user-content="" dir="auto">
+        {take ? nameOf(take.source) : t("Editor")}
+      </h1>
       <p>
-        <span data-user-content=""><Facts of={facts} /></span> <span className="kept">{kept}</span>
+        <span data-user-content="">
+          <Facts of={facts} />
+        </span>{" "}
+        <span style={unsaid}>{lost ?? t("Kept in this browser")}</span>
       </p>
     </div>
   );

@@ -30,11 +30,14 @@ const collect = async <T>(key: string): Promise<T | null> => {
 };
 
 export function leaveForEditor(what: Incoming): Promise<boolean> {
-  expectOwn(true);
+  expectOwn("editor", true);
   return leave(editor, what);
 }
 export const collectForEditor = (): Promise<Incoming | null> => collect<Incoming>(editor);
-export const leaveForBatch = (files: File[]): Promise<boolean> => leave(batch, files);
+export function leaveForBatch(files: File[]): Promise<boolean> {
+  expectOwn("batch", true);
+  return leave(batch, files);
+}
 export const collectForBatch = (): Promise<File[] | null> => collect<File[]>(batch);
 
 /** File types for the picker, the drop area and "Open with". */

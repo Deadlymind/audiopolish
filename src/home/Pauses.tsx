@@ -61,7 +61,7 @@ export function Pauses() {
         <div className="outcome">
           <PlaySample name={t("Play")} before={() => setEdit({ pause })} />
           <p role="status" data-user-content="">
-            {cut ? t("{before} s become {after} s.", { before: digits(sampleSeconds, 1), after: digits(seconds, 1) }) : t("All pauses stay as they are.")}
+            {pauses && (cut ? t("{before} s become {after} s.", { before: digits(sampleSeconds, 1), after: digits(seconds, 1) }) : t("All pauses stay as they are."))}
           </p>
         </div>
       </header>

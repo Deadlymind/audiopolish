@@ -4,6 +4,10 @@
   margin-inline: auto;
   padding: 0 var(--side) 3rem;
 }
+/* Files from another page are about to arrive: the samples keep out of sight. */
+[data-own] .batch :is(ul, .pile .hint, .go) {
+  visibility: hidden;
+}
 .batch .deck {
   display: grid;
   grid-template:

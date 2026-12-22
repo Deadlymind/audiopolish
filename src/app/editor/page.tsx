@@ -8,7 +8,7 @@ export const metadata = pageMetadata("/editor/", "Editor", "Trim a recording, re
 export default function Page() {
   return (
     <>
-      <script>{beforeScripts}</script>
+      <script>{beforeScripts("editor")}</script>
       <Editor first={firstTake()} />
     </>
   );

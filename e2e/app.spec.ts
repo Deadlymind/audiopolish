@@ -494,7 +494,8 @@ test.describe("on a phone", () => {
     const room = await page.locator(".screen").boundingBox();
     await drag(page, 0.56, 0.7);
     await expect(page.getByRole("group", { name: "Marked part" })).toBeVisible();
-    expect(await page.locator(".screen").boundingBox()).toEqual(room);
+    await expect(page.getByText("Kept in this browser")).toBeVisible();
+    expect(await page.locator(".screen").boundingBox(), "nothing above the window grew").toEqual(room);
     await shoot(page, "audiopolish-phone-marked");
     expect(await overflow(page)).toEqual([]);
     expect(await serious(new AxeBuilder({ page }).include(".window"))).toEqual([]);
@@ -505,6 +506,26 @@ test.describe("on a phone", () => {
 });
 
 test.describe("many files", () => {
+  test("come from the home page without a glimpse of the samples", async ({ page }) => {
+    await page.addInitScript(() => {
+      const seen = new Set<string>();
+      Object.assign(window, { seen });
+      const look = () => {
+        for (const name of document.querySelectorAll(".who strong")) if (getComputedStyle(name).visibility === "visible") seen.add(name.textContent ?? "");
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
+    await page.goto("/");
+    await pickFile(page, [{ ...wav(1), name: "monday.wav" }, { ...wav(1, 2), name: "tuesday.wav" }]);
+    await page.waitForURL("**/batch/");
+    await expect(page.locator(".pile li[data-state=ready]")).toHaveCount(2, { timeout: 30_000 });
+    expect(await page.evaluate(() => [...(window as unknown as { seen: Set<string> }).seen])).toEqual(["monday.wav", "tuesday.wav"]);
+    // The next visit begins with the samples again.
+    await page.reload();
+    await expect(page.locator(".who strong").first()).toHaveText("Take 1, far away");
+  });
+
   test("get one treatment and one loudness", async ({ page }) => {
     test.setTimeout(120_000);
     const problems = watch(page);
@@ -600,6 +621,20 @@ function longWords(): Record<string, string> {
   return words;
 }
 
+/** What moved by itself while a page loaded: how much, by the browser's own measure, and which parts. */
+type Jump = { size: number; parts: string[] };
+const watchJumps = (page: Page) =>
+  page.addInitScript(() => {
+    const jumps: Jump[] = [];
+    Object.assign(window, { jumps });
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries() as (PerformanceEntry & { value: number; sources?: { node: Node | null }[] })[]) {
+        jumps.push({ size: entry.value, parts: (entry.sources ?? []).map(({ node }) => (node instanceof Element ? `${node.tagName} ${node.getAttribute("class") ?? ""}` : (node?.textContent ?? "")).slice(0, 60)) });
+      }
+    }).observe({ type: "layout-shift", buffered: true });
+  });
+const jumped = async (page: Page) => (await page.evaluate(() => (window as unknown as { jumps: Jump[] }).jumps)).filter(({ size }) => size > 0.01);
+
 /** Words on the scale of loudness that lie on top of each other. */
 const crowded = (page: Page) =>
   page.locator(".flag :is(strong, span)").evaluateAll((words) => {
@@ -615,9 +650,11 @@ test.describe("holds its shape", () => {
   for (const [name, [width, height]] of Object.entries(widths)) {
     test(`at ${width} pixels`, async ({ page }) => {
       await page.setViewportSize({ width, height });
+      await watchJumps(page);
       for (const [route, called] of [["/", "home"], ["/editor/", "editor"], ["/batch/", "batch"]] as const) {
         await page.goto(route);
         await settle(page, 2500);
+        expect.soft(await jumped(page), `${route} at ${width} stands still while it loads`).toEqual([]);
         await shoot(page, `audiopolish-${called}-${name}`, true);
         expect.soft(await overflow(page), `${route} at ${width}`).toEqual([]);
         expect.soft(await crowded(page), `${route} at ${width}`).toEqual([]);

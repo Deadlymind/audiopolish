@@ -1,9 +1,10 @@
 "use client";
 import { Archive, Download, FolderOpen, Trash2, X } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { limits, targetOf } from "@/audio/settings";
 import { mostZipped, zip } from "@/audio/zip";
 import { Engine } from "@/engine/engine";
+import { expectOwn } from "@/engine/expects";
 import { collectForBatch, collectTreatment, soundFiles } from "@/engine/incoming";
 import { batchKey } from "@/engine/kept";
 import { reasonFor } from "@/engine/troubles";
@@ -65,8 +66,8 @@ function summary(done: readonly Item[]): string {
 
 export default function Batch() {
   useLocale();
-  const pile = usePile();
-  const { items, running, add, remove, outdate, run, stop } = pile;
+  const [settled, setSettled] = useState(false);
+  const { items, running, add, remove, outdate, run, stop } = usePile(samples, settled);
   const [treatment, setTreatment] = useState<Treatment>(firstTreatment);
   const [kinds, setKinds] = useState<readonly ("wav" | "flac" | "opus" | "aac")[]>(["wav", "flac"]);
   const [packing, setPacking] = useState(false);
@@ -93,10 +94,15 @@ export default function Batch() {
     const start = async () => {
       const [files, sound] = await Promise.all([collectForBatch(), collectTreatment()]);
       if (sound) setTreatment((now) => withSound(now, sound));
-      add(files?.length ? itemsOf(files) : samples());
+      if (files?.length) add(itemsOf(files), true);
+      expectOwn("batch", false);
+      setSettled(true);
     };
     void start();
   }, [ready, add]);
+  useLayoutEffect(() => {
+    if (settled) delete document.documentElement.dataset.own;
+  }, [settled]);
   useEffect(() => {
     // A second engine, only to ask what this browser can write.
     const engine = new Engine();

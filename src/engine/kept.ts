@@ -10,6 +10,6 @@ export const batchKey = "many-treatment";
 export const mostKept = 300_000_000;
 
 export async function forgetWork(): Promise<void> {
-  expectOwn(false);
+  expectOwn("editor", false);
   for (const key of [recordingKey, settingsKey, batchKey, "incoming", "incoming-many", "incoming-treatment"]) await removeKey(key);
 }
