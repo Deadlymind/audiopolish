@@ -95,7 +95,7 @@ body:has(.bench) {
 .screen canvas {
   position: absolute;
   inset: 0;
-  font-family: var(--text);
+  font-family: var(--figures);
 }
 .screen .over {
   position: absolute;
@@ -297,7 +297,7 @@ body:has(.bench) {
   border-radius: 4px;
   background: #f2f5f9;
   color: #18202b;
-  font: 600 0.875rem/1.4 var(--text);
+  font: 600 0.875rem/1.4 var(--figures);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   opacity: 0;

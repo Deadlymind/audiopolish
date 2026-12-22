@@ -162,7 +162,9 @@ export default function Batch() {
             {items.map((item) => (
               <li key={item.id} data-state={item.state}>
                 <div className="who">
-                  <strong data-user-content="">{nameOf(item)}</strong>
+                  <strong data-user-content="" dir="auto">
+                    {nameOf(item)}
+                  </strong>
                   <small data-user-content="">
                     <Facts of={item.state === "failed" ? [stateOf(item)] : [item.after ? clock(item.after.seconds, 1) : item.seconds ? clock(item.seconds, 1) : "", item.after ? readableSize(item.after.file.size) : "", stateOf(item)].filter(Boolean)} />
                   </small>

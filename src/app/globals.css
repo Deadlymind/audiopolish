@@ -35,6 +35,8 @@
 
   --text: var(--titillium), system-ui, sans-serif;
   --engraved: var(--michroma), var(--titillium), system-ui, sans-serif;
+  /* Scales and values: the same digits in every language. */
+  --figures: var(--titillium), "Loadout Script", system-ui, sans-serif;
   --side: clamp(1rem, 3vw, 2.5rem);
   --wide: 94rem;
 
@@ -200,7 +202,7 @@ canvas {
 .clock *,
 .figures td,
 .meter p span:last-child {
-  font-family: var(--titillium), "Loadout Script", system-ui, sans-serif !important;
+  font-family: var(--figures) !important;
 }
 
 .skip {
@@ -271,7 +273,7 @@ canvas {
   padding: 0;
 }
 .key:is(:disabled, [aria-disabled="true"]) {
-  color: color-mix(in srgb, var(--key-ink) 62%, var(--key));
+  color: color-mix(in srgb, var(--key-ink) 66%, var(--key));
 }
 .key.main:is(:disabled, [aria-disabled="true"]) {
   color: color-mix(in srgb, var(--main-ink) 72%, var(--main));
@@ -293,8 +295,9 @@ canvas {
 .plain:hover:not(:disabled) {
   background: color-mix(in srgb, currentColor 11%, transparent);
 }
+/* Paler, but still easy to read: some of them only wait for the engine. */
 .plain:disabled {
-  opacity: 0.55;
+  opacity: 0.72;
 }
 .plain.square {
   justify-content: center;

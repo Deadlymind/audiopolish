@@ -241,7 +241,11 @@
 [dir="rtl"] .switch[aria-checked="true"] i::before {
   translate: -1.5rem 0;
 }
+/* The word stays readable while the switch waits for something. */
 .switch:disabled {
+  color: var(--soft);
+}
+.switch:disabled i {
   opacity: 0.6;
 }
 .switch.small i {
@@ -337,7 +341,7 @@
 }
 .knob text {
   fill: var(--ink);
-  font: 600 11px/1 var(--text);
+  font: 600 11px/1 var(--figures);
   text-anchor: middle;
 }
 @container knob (max-width: 18rem) {
@@ -415,7 +419,7 @@
 }
 .meter text {
   fill: var(--face-ink);
-  font: 600 10px/1 var(--text);
+  font: 600 10px/1 var(--figures);
   text-anchor: middle;
   font-variant-numeric: tabular-nums;
 }
