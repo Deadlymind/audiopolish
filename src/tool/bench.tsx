@@ -191,6 +191,9 @@ export function BenchProvider({ first, children }: { /** The sample as it was me
   const open = useCallback(
     (source: Source) => {
       const before = latest.current;
+      // What happens next happens in the window, and a file saved before is about the old recording.
+      window.scrollTo({ top: 0 });
+      toast.dismiss("saved");
       void load(source).then((done) => {
         if (!done || !before.take?.source.file) return;
         const { take: old, project: settings, title: name } = before;

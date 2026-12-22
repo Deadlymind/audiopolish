@@ -98,7 +98,10 @@ export class Player {
     const old = this.programme;
     this.programme = programme;
     if (!old) return;
-    if (this.playing.state !== "stopped") return this.restart();
+    if (this.playing.state !== "stopped") {
+      this.restart();
+      return;
+    }
     const position = Math.min(this.move(old, this.playing.position), programme.seconds);
     if (position !== this.playing.position) this.set({ position });
   }
@@ -179,7 +182,10 @@ export class Player {
       return;
     }
     const { run } = this;
-    if (!run) return this.begin(this.playing.position, 0);
+    if (!run) {
+      this.begin(this.playing.position, 0);
+      return;
+    }
     const lead = 0.1;
     // Where the old run would be by then: a loop may have started over in the meantime.
     const { from } = passageFrom(this.position() + lead, run.programme.seconds, run.range, this.playing.loop, true);

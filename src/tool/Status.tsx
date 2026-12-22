@@ -4,20 +4,12 @@ import { Ear, FoldHorizontal, ScanSearch, Scissors, SquareDashedMousePointer, Un
 import { useId } from "react";
 import { t } from "@/i18n";
 import { NumberField } from "@/rack/Controls";
+import { LittleKnob } from "@/rack/Knob";
 import { clock } from "@/rack/numbers";
 import { useLocale } from "@/use-locale";
 import { useActions } from "./actions";
 import { useBench } from "./bench";
 import { usePolish } from "./polish";
-
-/** The knob in small: what the key turns. */
-const LittleKnob = () => (
-  <svg width={22} height={22} viewBox="0 0 22 22" aria-hidden="true">
-    <circle cx="11" cy="11" r="10.5" fill="#18202b" />
-    <circle cx="11" cy="11" r="7.5" fill="#e25a14" />
-    <path d="M12.2 9.8 16 6" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" />
-  </svg>
-);
 
 export function Status() {
   useLocale();

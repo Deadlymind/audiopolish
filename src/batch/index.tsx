@@ -12,7 +12,7 @@ import { fileName, save, toast, useCommands, useDraft, useIntake } from "@/kit";
 import { Control, Switch } from "@/rack/Controls";
 import { Format } from "@/rack/Format";
 import { aboutKind, Kinds } from "@/rack/Kinds";
-import { Dial } from "@/rack/Knob";
+import { Dial, LittleKnob } from "@/rack/Knob";
 import { clock, digits, inLufs } from "@/rack/numbers";
 import { useLocale } from "@/use-locale";
 import { atStake, isFresh, isOpen, isSample, type Item, itemOf, markOf, nameOf } from "./items";
@@ -30,6 +30,9 @@ const samples = () => [
   itemOf({ sample: "voice", gain: 11 }, "Take 3, up close", "take-3"),
 ];
 const itemsOf = (files: readonly File[]) => files.map((file) => itemOf({ file }, file.name));
+
+/** How long removed recordings can be put back, in milliseconds. */
+const reprieve = 20_000;
 
 /** How many are ready, and how loud they are now. */
 function summary(done: readonly Item[]): string {
@@ -118,13 +121,26 @@ export default function Batch() {
     save(result.file, result.file.name);
     saved([id]);
   };
-  const drop = (gone: readonly Item[]) => {
-    const back = remove(gone.map(({ id }) => id));
+  /** What was taken out while the message about it can be seen. */
+  const lately = useRef<{ until: number; gone: readonly Item[]; back: readonly (() => void)[] }>({ until: 0, gone: [], back: [] });
+  const drop = (more: readonly Item[]) => {
+    const now = performance.now();
+    const former = now < lately.current.until ? lately.current : null;
+    const gone = [...(former?.gone ?? []), ...more];
+    const back = [remove(more.map(({ id }) => id)), ...(former?.back ?? [])];
+    // Together they may be the work of an hour, so there is time to change one's mind.
+    lately.current = { until: now + reprieve, gone, back };
     const [first] = gone;
-    // Both together may be the work of an hour, so there is time to change one's mind.
     toast(gone.length === 1 ? t("Removed {name}", { name: nameOf(first) }) : plural(gone.length, "Removed {count} recording", "Removed {count} recordings"), {
-      duration: 20_000,
-      action: { label: gone.length === 1 ? t("Put it back") : t("Put them back"), onClick: back },
+      id: "removed",
+      duration: reprieve,
+      action: {
+        label: gone.length === 1 ? t("Put it back") : t("Put them back"),
+        onClick: () => {
+          lately.current = { until: 0, gone: [], back: [] };
+          for (const one of back) one();
+        },
+      },
     });
   };
   const start = () => void run(treatment);
@@ -209,6 +225,10 @@ export default function Batch() {
           <p role="status" data-user-content="">
             {say()}
           </p>
+          {/* On a small screen the knob stands below the list, which may be long. */}
+          <a className="key big to-knob" href="#treatment" aria-label={t("Treatment")} title={t("Treatment")}>
+            <LittleKnob size={28} />
+          </a>
           {running === null && open.length > 0 && made.length > 0 && (
             <button key="zip" type="button" className="key big zip" disabled={packing} onClick={() => void pack()}>
               {zipped}
@@ -233,7 +253,7 @@ export default function Batch() {
       </div>
 
       {/* One run, one treatment: while it lasts the settings stay as they are. */}
-      <aside className="treatment plate" aria-label={t("Treatment")} inert={running !== null}>
+      <aside id="treatment" className="treatment plate" aria-label={t("Treatment")} inert={running !== null}>
         <Dial value={amount} set={(next) => change({ exact: null, amount: next })} />
         <div className="choices">
           <Kinds value={program} set={(next) => setTreatment((now) => ofProgram(now, next))} />

@@ -104,7 +104,7 @@ body:has(.bench) {
 .screen {
   position: relative;
   flex: 1;
-  min-height: 0;
+  min-height: 9rem;
   overflow: clip;
   cursor: text;
   touch-action: pan-y;
@@ -730,6 +730,10 @@ body:has(.bench) {
   position: absolute;
   inset: 0;
 }
+/* A short sentence goes to the next line as a whole. */
+.hint .whole {
+  display: inline-block;
+}
 .hint.warn {
   color: var(--red);
   font-weight: 600;
@@ -871,6 +875,12 @@ body:has(.bench) {
   display: none;
 }
 
+/* Six in a row: long words in the table take their room from the others. */
+@media (min-width: 88.001rem) {
+  .readings {
+    min-width: min-content;
+  }
+}
 @media (min-width: 62.001rem) {
   .export {
     position: relative;
@@ -903,8 +913,17 @@ body:has(.bench) {
   .bench {
     --beside: 19rem;
   }
+  /* The switch stands beside the looks where its words have room, otherwise on a line of its own. */
   .transport {
-    grid-template: "keys keys" auto "listening listening" auto "matching looks" auto / minmax(0, 1fr) auto;
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .keys,
+  .listening {
+    flex: 1 0 100%;
+  }
+  .matching {
+    flex: 1 1 13rem;
   }
   .listening {
     justify-content: flex-start;
@@ -931,8 +950,7 @@ body:has(.bench) {
     padding: 0.5rem 0.55rem 0.8rem;
   }
   .window {
-    height: clamp(15rem, 36svh, 28rem);
-    min-height: 0;
+    min-height: clamp(15rem, 36svh, 28rem);
   }
   .file {
     padding-inline: 0.35rem;
@@ -970,6 +988,7 @@ body:has(.bench) {
     flex: none;
   }
   .transport {
+    display: grid;
     grid-template: "listening looks" auto "matching matching" auto / minmax(0, 1fr) auto;
     gap: 0.6rem;
   }
@@ -1141,6 +1160,10 @@ body:has(.bench) {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 0.9rem 1rem;
+  }
+  /* What was chosen above comes first. */
+  .readings {
+    order: 1;
   }
   .modules .cell .field {
     width: 100%;

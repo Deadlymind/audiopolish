@@ -312,18 +312,29 @@
   font-variant-numeric: tabular-nums;
 }
 .flag {
+  --down: 0rem;
   position: absolute;
   z-index: 1;
-  inset-block-start: 0;
-  left: calc(var(--at) - 1.5px);
+  top: var(--down);
+  left: var(--at);
   display: grid;
   align-content: start;
-  height: var(--line);
+  min-height: 2.75rem;
   padding: 0 0.7rem;
   border: 0;
-  border-inline-start: 3px solid var(--ink);
   background: none;
   text-align: start;
+}
+/* The pole reaches down to the scale. It is not part of the key: it would lie over the names below. */
+.flag::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -1.5px;
+  width: 3px;
+  height: calc(var(--line) - var(--down));
+  background: var(--ink);
+  pointer-events: none;
 }
 /* Here and not in the key itself: some languages give all keys taller lines. */
 .flag :is(strong, span) {
@@ -339,13 +350,15 @@
 /* Its name stands before it. */
 .flag[data-id="podcast"] {
   left: auto;
-  right: calc(100% - var(--at) - 1.5px);
-  border-inline-start: 0;
-  border-inline-end: 3px solid var(--ink);
+  right: calc(100% - var(--at));
   text-align: end;
 }
-.ruler .flag[aria-pressed="true"] {
-  border-color: var(--orange);
+.flag[data-id="podcast"]::before {
+  left: auto;
+  right: -1.5px;
+}
+.flag[aria-pressed="true"]::before {
+  background: var(--orange);
 }
 .flag[aria-pressed="true"] strong {
   text-decoration: underline;
@@ -524,20 +537,20 @@
   .ruler {
     --line: 12rem;
   }
-  .ruler .flag {
+  .flag {
     left: auto;
-    right: calc(100% - var(--at) - 1.5px);
-    border-inline: 0;
-    border-inline-end: 3px solid var(--ink);
+    right: calc(100% - var(--at));
     text-align: end;
   }
-  .ruler .flag[data-id="podcast"] {
-    top: 3.1rem;
-    height: calc(var(--line) - 3.1rem);
+  .flag::before {
+    left: auto;
+    right: -1.5px;
   }
-  .ruler .flag[data-id="broadcast"] {
-    top: 6.2rem;
-    height: calc(var(--line) - 6.2rem);
+  .flag[data-id="podcast"] {
+    --down: 3.1rem;
+  }
+  .flag[data-id="broadcast"] {
+    --down: 6.2rem;
   }
 }
 @media (max-width: 64rem) {

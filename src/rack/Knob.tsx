@@ -104,6 +104,15 @@ export function Knob({ value, set, label, text, step = 1 }: Props) {
   );
 }
 
+/** In small, on keys that have to do with it. */
+export const LittleKnob = ({ size = 22 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 22 22" aria-hidden="true">
+    <circle cx="11" cy="11" r="10.5" fill="#18202b" />
+    <circle cx="11" cy="11" r="7.5" fill="#e25a14" />
+    <path d="M12.2 9.8 16 6" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" />
+  </svg>
+);
+
 /** The Polish knob with its name below, as on the front of the unit. */
 export function Dial({ value, set }: Pick<Props, "value" | "set">) {
   useLocale();

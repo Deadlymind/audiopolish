@@ -55,7 +55,7 @@ export function Hero({ pick }: { pick: () => void }) {
         </div>
         <div className="needles">
           <Needle label={t("Loudness")} text={inLufs(loudness)} unit="LUFS" low={-42} high={-4} marks={[-40, -30, -20, -10]} goal={level.own ? level.target : targetOf("voice", true)} value={loudness} live={moving ? live : null} />
-          <Needle label={t("Noise")} text={inLufs(noise)} unit="LUFS" low={-82} high={-22} marks={[-80, -60, -40]} value={noise} />
+          <Needle label={t("Noise")} text={inLufs(noise, -100)} unit="LUFS" low={-82} high={-22} marks={[-80, -60, -40]} value={noise} />
         </div>
         <div className="polish">
           <Dial value={amount} set={turn} />

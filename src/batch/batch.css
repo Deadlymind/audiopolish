@@ -56,7 +56,12 @@
 }
 .axis .unit {
   position: absolute;
-  inset-inline-end: calc(100% + 0.4rem);
+  right: calc(100% + 0.4rem);
+}
+/* On the side of the names, where there is room. */
+[dir="rtl"] .axis .unit {
+  right: auto;
+  left: calc(100% + 0.4rem);
 }
 .scale .versions {
   gap: 0.35rem;
@@ -138,10 +143,14 @@
   inset-block: calc(50% - 1px);
   background: #6a7c91;
 }
+/* As high as its keys, which only come once a recording is measured. */
 .versions {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0.35rem;
+}
+.pile li .versions {
+  min-height: 2.5rem;
 }
 /* Both versions can be heard. The one that plays is held down. */
 .versions button {
@@ -189,8 +198,9 @@
   background: var(--orange);
 }
 .pile .hint {
-  max-width: 46rem;
+  max-width: 60rem;
   margin-block-start: 0.8rem;
+  text-wrap: balance;
 }
 @container pile (max-width: 42rem) {
   .scale {
@@ -228,6 +238,7 @@
   .track {
     height: 1.5rem;
   }
+  .pile li .versions,
   .versions button {
     min-height: 2.75rem;
   }
@@ -296,6 +307,9 @@
 .ship .key.big {
   min-height: 3.1rem;
 }
+.ship .to-knob {
+  display: none;
+}
 
 /* The treatment */
 .treatment {
@@ -352,6 +366,15 @@
     border-block-start: 1px solid var(--edge);
     box-shadow: 0 -5px 0 var(--lip);
   }
+  .ship .to-knob {
+    display: inline-flex;
+    flex: none;
+    width: 3.1rem;
+    padding: 0;
+  }
+  .treatment {
+    scroll-margin-block-start: 0.5rem;
+  }
   main:has(.batch) + .foot {
     padding-block-end: 10rem;
   }
@@ -374,9 +397,12 @@
     flex-basis: 100%;
     font-size: 0.9375rem;
   }
-  .ship .key {
+  .ship .key:not(.to-knob) {
     flex: 1 1 0;
     padding-inline: 0.75rem;
+  }
+  .ship .zip svg {
+    display: none;
   }
   body:has(.ship) {
     --k-toast-bottom: calc(7.75rem + env(safe-area-inset-bottom));

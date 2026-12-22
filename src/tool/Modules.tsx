@@ -63,8 +63,13 @@ function Noise() {
       <Control label={t("Sensitivity")} value={noise.sensitivity} set={(sensitivity) => set("noise", { sensitivity, on: true })} min={limits.sensitivity[0]} max={limits.sensitivity[1]} step={limits.sensitivity[2]} decimals={1} unit="dB" />
       <Control label={t("Click repair")} value={noise.clicks} set={(clicks) => set("noise", { clicks, on: true })} min={0} max={100} none={{ value: 0, word: t("Off") }} />
       <p className="hint">
-        {quiet ? t("Learned from {from} to {to}.", { from: clock(quiet.from, 1), to: clock(quiet.to, 1) }) : t("No quiet stretch was found. Mark one on the wave, then choose “Learn the noise here”.")}
-        {count > 0 && ` ${plural(count, "{count} click repaired.", "{count} clicks repaired.")}`}
+        <span>{quiet ? t("Learned from {from} to {to}.", { from: clock(quiet.from, 1), to: clock(quiet.to, 1) }) : t("No quiet stretch was found. Mark one on the wave, then choose “Learn the noise here”.")}</span>
+        {count > 0 && (
+          <>
+            {" "}
+            <span className="whole">{plural(count, "{count} click repaired.", "{count} clicks repaired.")}</span>
+          </>
+        )}
       </p>
       {noise.quiet && found && (
         <button type="button" className="plain" onClick={() => changeSound((now) => ({ ...now, noise: { ...now.noise, quiet: null } }), "noise.quiet")}>

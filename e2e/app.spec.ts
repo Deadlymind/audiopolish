@@ -22,6 +22,8 @@ const heard = async (page: Page) => Number(((await page.locator(".clock .time > 
 /** The recordings of the pile that have been measured, and the results that can be listened to. */
 const measured = (page: Page) => page.locator(".pile li[data-state=ready]");
 const results = (page: Page) => page.locator(".pile button[data-side=result]");
+/** The key that plays one of the two versions. Its name ends with the loudness. */
+const listenTo = (page: Page, side: "original" | "result", name: string) => page.getByRole("button", { name: `Listen to the ${side} of ${name}` });
 
 /** The same sound on both sides, one of them upside down. Mixed together nothing is left of it. */
 function upsideDown(): Sample {
@@ -105,6 +107,7 @@ test.describe("the unit on the home page", () => {
     await expect(meter(page, "Loudness")).toHaveAttribute("aria-valuetext", "−19.0 LUFS");
     await expect(page.getByText("Hiss gone")).toBeVisible();
     await expect(page.getByText("Click gone")).toBeVisible();
+    await expect(meter(page, "Noise")).toHaveAttribute("aria-valuetext", /^−7\d\.\d LUFS$/);
     await shoot(page, "audiopolish-knob-at-100");
     await page.keyboard.press("Home");
     await expect(meter(page, "Loudness")).toHaveAttribute("aria-valuetext", "−31.2 LUFS");
@@ -527,6 +530,9 @@ test.describe("the editor", () => {
     silent.buffer.fill(0, 44);
     await pickFile(page, { ...silent, name: "nothing.wav" });
     await expect(page.getByText("There is no sound in this recording.").first()).toBeVisible();
+    // What was said about the file before is no longer true for this one.
+    await expect(page.getByText(/^Last file written/)).toHaveCount(0);
+    await expect(page.getByText("Saved two microphones-polished.wav")).toHaveCount(0);
     await shoot(page, "audiopolish-silence");
     expect(problems).toEqual([]);
   });
@@ -537,6 +543,8 @@ test.describe("the editor", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("tone.wav");
     await button(page, "Open the sample with music").click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Amber keys");
+    // The button is at the end of the page, what it opens is at the top.
+    await expect(page.locator(".screen")).toBeInViewport();
     await shoot(page, "audiopolish-music");
     await page.getByRole("button", { name: "Back to tone.wav" }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("tone.wav");
@@ -704,6 +712,15 @@ test.describe("many files", () => {
     await expect(page.getByText("3 recordings done, −19.0 LUFS")).toBeVisible();
     await shoot(page, "audiopolish-batch-done");
     expect(await serious(new AxeBuilder({ page }).include(".batch"))).toEqual([]);
+    await page.setViewportSize(sizes.phone);
+    await shoot(page, "audiopolish-batch-done-phone", true);
+    expect(await overflow(page)).toEqual([]);
+    // The knob is below the list, and the bar leads there.
+    await expect(knob(page)).not.toBeInViewport();
+    await page.getByRole("link", { name: "Treatment" }).click();
+    await expect(knob(page)).toBeInViewport({ ratio: 0.95 });
+    await shoot(page, "audiopolish-batch-treatment-phone");
+    await page.setViewportSize({ width: 1280, height: 720 });
     const archive = await saved(page, () => button(page, "Download all as a ZIP file").click());
     expect(archive.name).toBe("polished-recordings.zip");
     const names: string[] = [];
@@ -737,8 +754,12 @@ test.describe("many files", () => {
     expect(unpack(one.bytes).bits).toBe(16);
     await button(page, "Empty the list").click();
     await expect(page.locator(".pile li")).toHaveCount(0);
+    // One message for all that went, and one way back.
+    await expect(page.getByText("Removed 3 recordings")).toBeVisible();
+    await expect(page.getByText("Removed broken.flac")).toHaveCount(0);
     await shoot(page, "audiopolish-batch-empty");
     await button(page, "Put them back").click();
+    await expect(page.locator(".who strong")).toHaveText(["monday.wav", "broken.flac", "tuesday.wav"]);
     await expect(results(page)).toHaveCount(2);
   });
 
@@ -776,10 +797,10 @@ test.describe("many files", () => {
     await expect(results(page)).toHaveCount(2);
 
     // The same moment in both versions.
-    await button(page, "Listen to the original of monday.wav").click();
+    await listenTo(page, "original", "monday.wav").click();
     const place = page.getByRole("slider", { name: "Playback position" });
     await expect.poll(async () => Number(await place.inputValue()), { timeout: 15_000 }).toBeGreaterThan(0.6);
-    await button(page, "Listen to the result of monday.wav").click();
+    await listenTo(page, "result", "monday.wav").click();
     await expect(page.locator(".versions [data-side=result][aria-pressed=true]")).toHaveCount(1);
     await expect.poll(async () => Number(await place.inputValue())).toBeGreaterThan(0.6);
     await shoot(page, "audiopolish-batch-listening");

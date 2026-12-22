@@ -241,7 +241,7 @@ export function Screen() {
             {inHertz(frequency)}
           </span>
         ))}
-      {lines.map((line) => (
+      {lines.filter(({ named }) => named).map((line) => (
         <span key={line.ceiling ? "ceiling" : line.level} className={line.ceiling ? "pitch ceiling" : "pitch"} data-user-content="" style={{ top: line.y }}>
           {line.ceiling ? t("Ceiling") : inDecibels(line.level)}
         </span>

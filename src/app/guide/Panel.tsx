@@ -134,7 +134,7 @@ export function Panel() {
       <Spot x={490} y={384}>
         E
       </Spot>
-      <Spot x={550} y={426}>
+      <Spot x={369} y={426}>
         F
       </Spot>
       <Spot x={740} y={578}>

@@ -49,6 +49,7 @@ export function clock(seconds: number, fraction = 2): string {
 }
 
 export const inDecibels = (value: number, count = 0): string => t("{value} dB", { value: Number.isFinite(value) ? digits(value, count) : "−∞" });
-export const inLufs = (value: number): string => (Number.isFinite(value) && value > -70 ? `${digits(value, 1)} LUFS` : "−∞ LUFS");
+/** The standard knows no loudness below -70. Noise is measured without that limit. */
+export const inLufs = (value: number, lowest = -70): string => (Number.isFinite(value) && value > lowest ? `${digits(value, 1)} LUFS` : "−∞ LUFS");
 export const inHertz = (value: number): string => (value >= 1000 ? t("{value} kHz", { value: digits(value / 1000, value % 1000 && value < 10_000 ? 1 : 0) }) : t("{value} Hz", { value: digits(value) }));
 export const inSeconds = (value: number, count = 1): string => t("{value} s", { value: digits(value, count) });

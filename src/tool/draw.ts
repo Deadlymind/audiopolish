@@ -81,17 +81,26 @@ export function gainsFor({ view }: Plot, count: number, parts: readonly Stretch[
   return gains;
 }
 
+export type LevelLine = { level: number; y: number; /** Whether there is room for the number. */ named: boolean; ceiling?: true };
 /** Levels worth a line, in dBFS, and where the limiter begins. Those outside the window and those too close to the middle are left out. */
-export function levelLines(height: number, lift: number, ceiling: number | null): { level: number; y: number; ceiling?: true }[] {
+export function levelLines(height: number, lift: number, ceiling: number | null): LevelLine[] {
   const { middle, half } = middleOf(height);
-  const lines = [-6, -12, -24].map((level) => ({ level, y: middle - toGain(level) * lift * half }));
-  const seen = lines.filter(({ y }) => y >= rulerHeight + 10 && y <= middle - 16);
+  const lines: LevelLine[] = [];
+  let above = Number.NEGATIVE_INFINITY;
+  for (const level of [-6, -12, -24]) {
+    const y = middle - toGain(level) * lift * half;
+    if (y < rulerHeight + 10 || y > middle - 16) continue;
+    const named = y - above >= 30;
+    if (named) above = y;
+    lines.push({ level, y, named });
+  }
   const top = ceiling === null ? -1 : middle - toGain(ceiling) * lift * half;
-  return ceiling !== null && top >= rulerHeight ? [...seen, { level: ceiling, y: top, ceiling: true }] : seen;
+  if (ceiling !== null && top >= rulerHeight) lines.push({ level: ceiling, y: top, named: true, ceiling: true });
+  return lines;
 }
 
 /** The same distance above and below the middle. */
-export function drawLevels(context: CanvasRenderingContext2D, { width, height }: Plot, lines: ReturnType<typeof levelLines>): void {
+export function drawLevels(context: CanvasRenderingContext2D, { width, height }: Plot, lines: readonly LevelLine[]): void {
   const { middle } = middleOf(height);
   for (const line of lines) {
     context.fillStyle = line.ceiling ? "#8d5a3a" : "#26333f";

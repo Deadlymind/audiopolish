@@ -13,8 +13,8 @@ const endings: Record<FileKind, [ending: string, type: string]> = { wav: ["wav",
 export type Exporter = {
   /** From 0 to 1 while a file is written. */
   part: number | null;
-  /** What was measured in the file written last. */
-  last: (Written & { name: string }) | null;
+  /** What was measured in the last file of this recording. */
+  last: Written | null;
   name: string;
   like: { name: string; type: string };
   size: string;
@@ -26,7 +26,7 @@ export type Exporter = {
 export function useExporter(): Exporter {
   const { engine, take, live, sound, edit, output, title, seconds, weighed } = useBench();
   const [part, setPart] = useState<number | null>(null);
-  const [last, setLast] = useState<Exporter["last"]>(null);
+  const [last, setLast] = useState<{ take: number; written: Written } | null>(null);
   const { kind, bits, bitrate } = output;
   const [ending, type] = endings[kind];
   const stem = take ? stemOf(take.source) : "";
@@ -42,7 +42,7 @@ export function useExporter(): Exporter {
     try {
       const written = await engine.ask("write", { sound, edit, output }, { lane: "write", urgent: 2, progress: setPart });
       if (!written) return null;
-      setLast({ ...written, parts: [], name });
+      setLast({ take: take?.id ?? 0, written: { ...written, parts: [] } });
       return new File(written.parts, name, { type: written.type });
     } catch (error) {
       const encoder = error instanceof Problem && error.reason === "encoder";
@@ -51,7 +51,7 @@ export function useExporter(): Exporter {
     } finally {
       setPart(null);
     }
-  }, [engine, live, sound, edit, output, name, kind]);
+  }, [engine, take, live, sound, edit, output, name, kind]);
   const download = useCallback(async () => {
     const file = await make();
     if (!file) return false;
@@ -60,5 +60,5 @@ export function useExporter(): Exporter {
   }, [make]);
   // A cheap order in the same lane takes the place of the long one.
   const cancel = useCallback(() => void engine.ask("kinds", {}, { lane: "write" }), [engine]);
-  return { part, last: live && weighed ? last : null, name, like: { name, type }, size, make, download, cancel };
+  return { part, last: live && weighed && last?.take === take?.id ? (last?.written ?? null) : null, name, like: { name, type }, size, make, download, cancel };
 }
