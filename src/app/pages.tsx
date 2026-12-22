@@ -80,7 +80,7 @@ const privacy = [
   ["Files stay on your device", "Your files are processed in this tab."],
   [
     "Browser storage",
-    "This browser remembers your language and theme. Clear site data to remove saved preferences and local drafts.",
+    "This browser remembers your language and theme. Clear site data to reset these preferences.",
   ],
   [
     "Downloads",

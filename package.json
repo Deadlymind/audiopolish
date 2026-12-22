@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "postbuild": "node scripts/fix-export.mjs",
+    "postbuild": "node scripts/fix-export.mjs && node scripts/social.mjs",
     "typecheck": "next typegen && tsc --noEmit",
     "lint": "biome lint src --diagnostic-level=error",
     "test": "vitest run",

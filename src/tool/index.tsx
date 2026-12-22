@@ -12,7 +12,7 @@ import {
   Square,
   Upload,
 } from "lucide-react";
-import { plural, t } from "@/i18n";
+import { plural, rtl, t } from "@/i18n";
 import { useLocale } from "@/use-locale";
 import { decode } from "./decode";
 import {
@@ -42,6 +42,12 @@ import {
 } from "./polish";
 import "./studio.css";
 import "./wave.css";
+
+// Keep the minus sign next to the threshold in RTL text and native tooltips.
+function trimText(key: string) {
+  const text = t(key);
+  return rtl() ? text.replace("−45 dBFS", "\u2066−45 dBFS\u2069") : text;
+}
 
 // Keep timecodes and editable numeric inputs exact. Only format readouts.
 function audioDisplay(lang: string) {
@@ -386,7 +392,7 @@ export default function AudioPolish() {
     const range = trimSilence(pcm, start, end);
     if (!range) setNotice("No audio above −45 dBFS in the selection.");
     else if (range.start === start && range.end === end)
-      setNotice("No edge silence to trim.");
+      setNotice("No silence to trim at either end.");
     else setRange(range.start, range.end);
   }
   function replace(next: Item) {
@@ -719,10 +725,11 @@ export default function AudioPolish() {
                   <button
                     type="button"
                     className="cut-action"
-                    title="Trim edges below −45 dBFS"
+                    translate="no"
+                    title={trimText("Trim edges below −45 dBFS")}
                     onClick={trim}
                   >
-                    Trim silence
+                    {t("Trim silence")}
                   </button>
                   <button
                     type="button"
@@ -735,7 +742,7 @@ export default function AudioPolish() {
               </h2>
               {notice && (
                 <p className="cut-small" role="status" translate="no">
-                  {t(notice)}
+                  {trimText(notice)}
                 </p>
               )}
               <div className="ap-three">
@@ -787,8 +794,8 @@ export default function AudioPolish() {
               </label>
             </div>
             <p className="cut-hint">
-              Open mono or stereo files supported by your browser, up to 5
-              minutes and 65 MB. The sample rate shown is the decoded rate.
+              You can open mono or stereo files your browser supports, up to 5
+              minutes and 65 MB. The sample rate shown is for the decoded audio.
             </p>
           </section>
           <div className="cut-controls">
@@ -845,8 +852,8 @@ export default function AudioPolish() {
                 onChange={(gate) => update({ gate })}
               />
               <p className="cut-small">
-                Low cut reduces rumble. High cut softens hiss. The gate fades
-                quiet passages below the threshold.
+                Low cut reduces rumble. High cut softens hiss. The noise gate
+                gradually lowers the volume when the signal falls below the threshold.
               </p>
             </section>
             <section>

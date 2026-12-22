@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { usePathname } from "next/navigation";
 import { Languages } from "lucide-react";
 import { normalizeKey, t, setDictionary } from "@/i18n";
 import { useLocale } from "@/use-locale";
@@ -79,11 +80,6 @@ function request(lang: Locale) {
   try {
     localStorage.setItem(key, lang);
   } catch {}
-  const url = new URL(location.href);
-  if (url.searchParams.has("lang")) {
-    url.searchParams.set("lang", lang);
-    history.replaceState(history.state, "", url);
-  }
   window.dispatchEvent(new CustomEvent("loadout-select", { detail: lang }));
 }
 export function LanguageMenu() {
@@ -201,7 +197,62 @@ export function useFieldLabel() {
   return t;
 }
 type Copy = { source: string; rendered: string };
+function syncAddress(lang: Locale) {
+  const url = new URL(location.href);
+  const selected = url.searchParams.get("lang");
+  if (selected === lang || (lang === "en" && selected === null)) return;
+  url.searchParams.set("lang", lang);
+  history.replaceState(history.state, "", url);
+}
+const regions: Record<Locale, string> = {
+  en: "US", fr: "FR", ar: "SA", tr: "TR", es: "ES", de: "DE", it: "IT",
+  pt: "BR", nl: "NL", pl: "PL", ru: "RU", uk: "UA", hi: "IN", bn: "BD",
+  id: "ID", vi: "VN", ja: "JP", ko: "KR", zh: "CN", ur: "PK",
+};
+function social(lang: Locale) {
+  const data = (window as Window & {
+    __loadoutSocial?: { name: string; copy: Record<Locale, string> };
+  }).__loadoutSocial;
+  if (!data) return;
+  const canonical = new URL(location.origin);
+  canonical.pathname = location.pathname;
+  if (lang !== "en") canonical.searchParams.set("lang", lang);
+  let link = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+  if (!link) {
+    link = document.createElement("link");
+    link.rel = "canonical";
+    document.head.appendChild(link);
+  }
+  if (link.href !== canonical.href) link.href = canonical.href;
+
+  // Keep editor data, fragments and tokens out of public preview URLs.
+  const description = document.head.querySelector<HTMLMetaElement>('meta[name="description"]')?.content || data.copy[lang];
+  const image = new URL("/social/" + lang + ".png", location.origin).href;
+  const alt = data.name + " — " + data.copy[lang];
+  for (const [key, value] of Object.entries({
+    "og:locale": lang + "_" + regions[lang],
+    "og:site_name": data.name, "og:type": "website", "og:url": canonical.href,
+    "og:title": document.title, "og:description": description,
+    "og:image": image, "og:image:alt": alt, "og:image:type": "image/png",
+    "og:image:width": "1200", "og:image:height": "630",
+    "twitter:card": "summary_large_image", "twitter:title": document.title,
+    "twitter:description": description, "twitter:image": image, "twitter:image:alt": alt,
+  })) {
+    const attr = key.startsWith("og:") ? "property" : "name";
+    let tag = document.head.querySelector<HTMLMetaElement>('meta[' + attr + '="' + key + '"]');
+    if (!tag) {
+      tag = document.createElement("meta");
+      tag.setAttribute(attr, key);
+      document.head.appendChild(tag);
+    }
+    if (tag.content !== value) tag.content = value;
+  }
+}
 export function LanguageRuntime() {
+  const pathname = usePathname();
+  useEffect(() => {
+    window.dispatchEvent(new Event("loadout-route"));
+  }, [pathname]);
   const [failed, setFailed] = useState<Locale | null>(null);
   useEffect(() => {
     let ticket = 0,
@@ -268,7 +319,7 @@ export function LanguageRuntime() {
     function head() {
       if (document.documentElement.hasAttribute("data-print-title")) return;
       for (const element of document.head.querySelectorAll(
-        'title,meta[name="description"],meta[name="twitter:title"],meta[name="twitter:description"],meta[property="og:title"],meta[property="og:description"]',
+        'title,meta[name="description"]',
       )) {
         const meta = element instanceof HTMLMetaElement;
         const value = meta ? element.content : element.textContent || "";
@@ -302,6 +353,7 @@ export function LanguageRuntime() {
         if (meta) element.content = next;
         else element.textContent = next;
       }
+      social(current);
     }
     const observer = new MutationObserver((events) => {
       const added = new Set<Node>();
@@ -332,8 +384,8 @@ export function LanguageRuntime() {
       }
     });
     function listen() {
-      if (!active || current === "en") return;
-      observer.observe(document.body, {
+      if (!active) return;
+      if (current !== "en") observer.observe(document.body, {
         attributes: true,
         attributeFilter: attrs,
         childList: true,
@@ -354,7 +406,7 @@ export function LanguageRuntime() {
       if (lang !== "en") {
         try {
           const response = await fetch(
-            "/locales/" + lang + ".json?v=20261221-3",
+            "/locales/" + lang + ".json?v=20261222-4",
             { credentials: "omit" },
           );
           if (!response.ok) throw Error();
@@ -367,11 +419,7 @@ export function LanguageRuntime() {
           try {
             localStorage.setItem(key, current);
           } catch {}
-          const url = new URL(location.href);
-          if (url.searchParams.has("lang")) {
-            url.searchParams.set("lang", current);
-            history.replaceState(history.state, "", url);
-          }
+          syncAddress(current);
           notify(current);
           return;
         }
@@ -383,6 +431,7 @@ export function LanguageRuntime() {
         words = Object.assign(Object.create(null), map);
         setDictionary(lang, words);
         current = lang;
+        syncAddress(lang);
         notify(lang);
         head();
         walk(document.body);
@@ -397,6 +446,16 @@ export function LanguageRuntime() {
     const onStorage = (e: StorageEvent) => {
       if (e.key === key) void set(code(e.newValue) || "en");
     };
+    const onRoute = () => {
+      const query = code(new URLSearchParams(location.search).get("lang"));
+      if (query && query !== current) {
+        void set(query);
+        return;
+      }
+      syncAddress(current);
+      head();
+    };
+    window.addEventListener("loadout-route", onRoute);
     window.addEventListener("loadout-select", onSelect);
     window.addEventListener("storage", onStorage);
     const start = preference();
@@ -409,6 +468,7 @@ export function LanguageRuntime() {
       active = false;
       setDictionary("en", {});
       observer.disconnect();
+      window.removeEventListener("loadout-route", onRoute);
       window.removeEventListener("loadout-select", onSelect);
       window.removeEventListener("storage", onStorage);
     };
