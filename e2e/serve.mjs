@@ -59,6 +59,11 @@ export function answer(root, request, response) {
   } catch {
     // Keep the front page for an address that cannot be read.
   }
+  // A worker that only tells its own address, for the test in kit.spec.ts.
+  if (pathname === "/_next/static/where-am-i.js") {
+    response.writeHead(200, { "content-type": types[".js"] }).end("postMessage(self.location.href)");
+    return;
+  }
   let file;
   try {
     file = resolveFile(root, pathname);

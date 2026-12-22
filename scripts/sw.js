@@ -69,10 +69,12 @@ async function openPage(request, url) {
 /** Files under /_next/static/ are named after their content, so a kept copy is always right. */
 async function openHashed(request) {
   const kept = await caches.match(request);
-  if (kept) return kept;
-  const response = await fetch(request);
-  if (response.ok) (await caches.open(cacheName)).put(request, response.clone());
-  return response;
+  const response = kept ?? (await fetch(request));
+  if (!kept && response.ok) (await caches.open(cacheName)).put(request, response.clone());
+  // The bundler writes what a worker has to load behind the "#" of its address. The worker takes
+  // its address from the answer, and a kept answer has lost that part. A new answer has no
+  // address of its own, so the one that was asked for counts.
+  return request.destination === "worker" || request.destination === "sharedworker" ? new Response(response.body, response) : response;
 }
 
 /** Everything else may change between releases: ask first, fall back to the kept copy. */

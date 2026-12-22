@@ -1,9 +1,11 @@
 "use client";
 import { Send } from "lucide-react";
-import { useId, useRef } from "react";
+import { useId, useRef, useSyncExternalStore } from "react";
 import { takersOf } from "./apps";
 import { useKitText } from "./i18n";
 import { currentApp, deliver } from "./save";
+
+const never = () => () => undefined;
 
 /**
  * A "Send to…" button with the apps that can take the next step with this file.
@@ -14,8 +16,15 @@ export function SendMenu({ like, make, className = "", disabled = false }: { lik
   const id = useId();
   const menu = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
-  const takers = takersOf(like, currentApp());
-  if (!takers.length) return null;
+  // Which app this is only becomes known in the browser. Until then the button is there with an empty
+  // menu, so the first markup and the first render agree.
+  const known = useSyncExternalStore(
+    never,
+    () => true,
+    () => false,
+  );
+  const takers = known ? takersOf(like, currentApp()) : [];
+  if (known && !takers.length) return null;
 
   // Below the button when there is room, above it when there is not, and never outside the window.
   const place = () => {

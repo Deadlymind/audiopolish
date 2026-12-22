@@ -457,7 +457,8 @@ html:has(.k-sheet[open]) {
   position: fixed;
   z-index: 2147483000;
   inset-inline: 0;
-  bottom: max(16px, env(safe-area-inset-bottom));
+  /* An app with a bar at the bottom sets --k-toast-bottom to its height plus a little air. */
+  bottom: max(var(--k-toast-bottom, 16px), env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   align-items: center;
