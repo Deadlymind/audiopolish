@@ -555,6 +555,10 @@
     left: auto;
     right: -1.5px;
   }
+  /* Between the edge of the screen and the pole there is no room for more. */
+  .flag strong {
+    overflow-wrap: anywhere;
+  }
   .flag[data-id="podcast"] {
     --down: 3.1rem;
   }
