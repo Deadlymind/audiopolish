@@ -2,6 +2,7 @@
 // after every single press of a button: words stay whole and inside their buttons, nothing hangs out of its row or lies
 // over its neighbour, no page grows wider than the screen, and every button can be reached. What English does the same
 // way does not count, because this is about the longer words. Runs on side branches: see .github/workflows/words.yml.
+// The last look is one with real scroll bars, as on Windows: no page can be pushed sideways.
 //
 // An app may name things that are right as they are in e2e/states-allowed.txt: one regular expression per line.
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
@@ -14,6 +15,8 @@ const tongues = ["de", "nl", "ru", "pt", "fr"];
 const widths = [320, 360, 768, 900, 1024, 1280];
 /** Here a button counts as hidden when something lies on it, in English, too. The home page and the tool are tried at more widths. */
 const reach = { tongues: ["en", "de", "ru", "ar"], widths: [320, 360, 540, 640, 700, 820, 870, 900, 960, 1024, 1100, 1280], few: [320, 360, 768, 1024, 1280] };
+/** With scroll bars: windows of a desktop, from the narrowest one. Pages beside the home page and the tool are tried at a few. */
+const bars = { tongues: ["en", "de", "ru", "ar"], widths: [500, 560, 640, 700, 768, 820, 861, 900, 960, 1000, 1024, 1100, 1180, 1240, 1280, 1366, 1440, 1536, 1920], few: [500, 768, 1024, 1366] };
 const shares = 4;
 const patience = 9 * 60_000;
 const most = 45;
@@ -70,6 +73,26 @@ function measure(): Seen {
         if (rows.length > 1 && rows[rows.length - 1].top - r.top > r.height * 0.4) torn.push(word[0]);
         else if (isButton && !isCut && box.width > 12 && (r.right > box.right + 1 || r.left < box.left - 1 || r.bottom > box.bottom + 3 || r.top < box.top - 3)) over.push(word[0]);
       }
+    }
+  }
+  // Running text may part a word of ten letters at a syllable, but only visitors' browsers know where. A shorter word is torn
+  // when its column is narrower than the word, and so is any word where the page does not allow syllables.
+  const running = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let text = running.nextNode() as Text | null; text; text = running.nextNode() as Text | null) {
+    const holder = text.parentElement as Element;
+    if (!text.data.trim() || holder.closest("script, style, noscript, svg, code, pre, kbd, textarea, [contenteditable], [data-user-content], [translate=no], .sr-only, .ld-lang")) continue;
+    if ((holder.closest(parts) && !holder.closest("p")) || holder.getBoundingClientRect().width < 3 || !holder.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
+    const canPart = getComputedStyle(holder).hyphens === "auto";
+    for (const token of text.data.matchAll(/\S+/gu)) {
+      const word = token[0].replace(/^[^\p{L}]+|[^\p{L}]+$/gu, "");
+      if (!/^[\p{L}\p{M}]{3,40}$/u.test(word) || (canPart && word.length > 9)) continue;
+      const range = document.createRange();
+      // Only the letters: a line may well end after the hyphen of "UTF-8".
+      const from = token.index + token[0].indexOf(word);
+      range.setStart(text, from);
+      range.setEnd(text, from + word.length);
+      const rows = [...range.getClientRects()].filter((r) => r.width > 0);
+      if (rows.length > 1 && rows[0].height >= 6 && rows[rows.length - 1].top - rows[0].top > rows[0].height * 0.4) torn.push(word);
     }
   }
   // A comma or a full stop at the start of a line belongs to the line before it.
@@ -129,7 +152,9 @@ function covered(): string[] {
   };
   /** Nothing when it can be pressed, a question mark when it is not on the screen, else what lies on it. */
   const test = (e: Element): string => {
-    const r = e.getBoundingClientRect();
+    // A link may stand in pieces: over two lines, or among Arabic words. Then its widest piece counts, not the box around all.
+    const pieces = [...e.getClientRects()].sort((one, other) => other.width - one.width);
+    const r = pieces.length > 1 && pieces[0].width > 6 ? pieces[0] : e.getBoundingClientRect();
     const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
     if (x < -2 || x > innerWidth + 2) return "stands outside the page";
     if (y < 0 || y > innerHeight) return "?";
@@ -361,3 +386,61 @@ for (const design of ["classic", "new"] as const) {
         expect([...found]).toEqual([]);
       });
 }
+
+/** Runs in the page: how far it can be pushed to the side. From right to left it goes the other way. */
+function pushed(): number {
+  const [from, top] = [scrollX, scrollY];
+  scrollTo({ left: document.documentElement.dir === "rtl" ? -9999 : 9999, top, behavior: "instant" });
+  const by = Math.round(Math.abs(scrollX));
+  scrollTo({ left: from, top, behavior: "instant" });
+  return by;
+}
+
+// The browsers of all other tests hide their scroll bars. On Windows they take 15 px from the page, and what reckons
+// with the whole window (100vw) is too wide by as much.
+for (const design of ["classic", "new"] as const)
+  test(`${design}: beside real scroll bars no page can be pushed sideways`, async ({ playwright }) => {
+    test.setTimeout(patience + 120_000);
+    const end = Date.now() + patience;
+    const found = new Set<string>();
+    let [done, left] = [0, 0];
+    const browser = await playwright.chromium.launch({ ignoreDefaultArgs: ["--hide-scrollbars"] });
+    for (const route of pages[design]) {
+      if (Date.now() > end) {
+        left += 1;
+        continue;
+      }
+      const { context, page } = await visit(browser, route, design);
+      if (!done) {
+        // This look is only worth something when the bars are there and a line of the whole window is noticed.
+        await size(page, 1024);
+        const by = await page.evaluate(() => {
+          const line = Object.assign(document.createElement("div"), { id: "too-wide" });
+          line.style.cssText = "position: absolute; top: 0; left: 0; width: 100vw; height: 4000px;";
+          document.body.append(line);
+          return innerWidth - document.documentElement.clientWidth;
+        });
+        expect(by).toBeGreaterThan(0);
+        expect(await page.evaluate(() => (document.querySelector("#too-wide") as Element).getBoundingClientRect().width - document.documentElement.clientWidth)).toBe(by);
+        await page.evaluate(() => document.querySelector("#too-wide")?.remove());
+      }
+      for (const language of bars.tongues) {
+        await speak(page, language);
+        for (const width of route === "/" || route === tool ? bars.widths : bars.few) {
+          await size(page, width);
+          let by = await page.evaluate(pushed);
+          // Something may still be on its way.
+          if (by) {
+            await page.waitForTimeout(500);
+            by = await page.evaluate(pushed);
+          }
+          if (by) tell(found, `${design} ${route} ${language}`, width, `can be pushed sideways by ${by} px`);
+        }
+      }
+      await context.close();
+      done += 1;
+    }
+    await browser.close();
+    note(`= ${design} scroll bars: ${done} looked at, ${left} left, ${found.size} finds`);
+    expect([...found]).toEqual([]);
+  });
