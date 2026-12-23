@@ -93,7 +93,7 @@
   "The browser could not process that file.": "Der Browser konnte diese Datei nicht verarbeiten.",
   "The browser returned an empty file. Try another format.": "Der Browser hat eine leere Datei zurückgegeben. Probiere ein anderes Format aus.",
   "This browser remembers your language and theme. Clear site data to reset these preferences.": "Dein Browser speichert deine Sprach- und Designeinstellungen. Lösche die Websitedaten, um diese Einstellungen zurückzusetzen.",
-  "Toggle theme": "Design wechseln",
+  "Toggle theme": "Farbschema wechseln",
   "Trim a recording, soften background noise and shape the final mix.": "Schneide eine Aufnahme zu, reduziere Hintergrundgeräusche und passe den Mix an.",
   "Trim edges below −45 dBFS": "Passagen unter −45 dBFS am Anfang und Ende entfernen",
   "Trim silence": "Stille entfernen",
