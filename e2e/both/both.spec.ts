@@ -1,27 +1,13 @@
 // Two designs at one address, and the button that changes between them. Runs against the packed site behind
 // the real web server, right before it is published: see .github/workflows/publish.yml on the branch main.
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { type Browser, expect, type Page, test } from "@playwright/test";
+import { inBoth, onlyIn, pages, site, tool } from "./pages";
 import { button, cookie, type Design, home, listen, open, other, press, shows, stored } from "./steps";
 
-const site = path.resolve(process.env.SITE_FOLDER ?? "../site");
 const beside = process.env.OTHER_URL ?? "";
 const languages = "en fr ar tr es de it pt nl pl ru uk hi bn id vi ja ko zh ur".split(" ");
-
-/** Every page of a design, by its folder. */
-function pagesOf(folder: string, at = "/"): string[] {
-  return readdirSync(path.join(folder, at), { withFileTypes: true }).flatMap((entry) => {
-    if (entry.isFile()) return entry.name === "index.html" ? [at] : /^(?!404|_)[^.]+\.html$/.test(entry.name) ? [`${at}${entry.name.slice(0, -5)}`] : [];
-    return entry.isDirectory() && !entry.name.startsWith("_") && entry.name !== "404" ? pagesOf(folder, `${at}${entry.name}/`) : [];
-  });
-}
-const plain = (route: string) => (route === "/" ? route : route.replace(/\/$/, ""));
-const pages = { classic: pagesOf(site), new: pagesOf(path.join(site, "_new")) };
-const inBoth = pages.new.filter((route) => pages.classic.some((one) => plain(one) === plain(route)));
-const onlyIn = (design: Design) => pages[design].filter((route) => !pages[other(design)].some((one) => plain(one) === plain(route)));
-/** The page where people work, if it is not the home page. */
-const tool = inBoth.find((route) => /^\/(editor|generator|app|lab|compress|viewer|builder|calculator|optimize|tester|bulk|merge-pdf|tools\/[^/]+)\/?$/.test(route)) ?? "/";
 
 test("a visitor sees the classic design first", async ({ page, context }) => {
   const faults = listen(page);
