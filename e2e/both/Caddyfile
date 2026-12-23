@@ -42,7 +42,11 @@
 	header @pages +Vary Cookie
 	@kept query look=new-kept
 	header @kept +Set-Cookie "loadout-look=new; Path=/; Domain=deadlymind.com; Max-Age=31536000; SameSite=Lax; Secure"
-	@visit query look=new
+	# Files such as pictures carry ?look=new, too. Only a page (no dot in its address) sets the cookie.
+	@visit {
+		query look=new
+		not path *.*
+	}
 	header @visit +Set-Cookie "loadout-look=new-visit; Path=/; SameSite=Lax; Secure"
 	@classic query look=classic
 	header @classic {

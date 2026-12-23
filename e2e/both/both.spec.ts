@@ -203,6 +203,17 @@ test("a page that one design does not have gives way to the one above it", async
   }
 });
 
+test("a picture or a word file sets no cookie, whatever its address says", async ({ page, context }) => {
+  await page.goto("/");
+  await shows(page, "classic");
+  // With cookies allowed, as for a picture on a page.
+  const answers = await page.evaluate(async () => Promise.all(["/icon.svg?look=new", "/locales/de.json?look=new"].map(async (address) => (await fetch(address)).status)));
+  expect(answers).toEqual([200, 200]);
+  expect(await cookie(context)).toEqual([]);
+  await page.reload();
+  await shows(page, "classic");
+});
+
 test("every page answers in the design that was asked for", async ({ request }) => {
   test.setTimeout(180_000);
   const wrong: string[] = [];
