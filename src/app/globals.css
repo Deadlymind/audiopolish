@@ -434,16 +434,20 @@ canvas {
     display: inline-flex;
   }
 }
-/* In these three the links fill the row. They stand closer, and the design button keeps to its icon. */
+/* Long words, and the letters of the device run wider than ours: a little smaller and closer, they leave room for the design button. */
 html:is([lang="ru"], [lang="uk"], [lang="vi"]) .top .pages a {
-  padding-inline: 0.5rem;
+  padding-inline: 0.45rem;
+  font-size: 0.9375rem;
 }
-html:is([lang="ru"], [lang="uk"], [lang="vi"]) .tools .ld-design {
-  padding-inline: 7px;
-  border: 0;
-}
-html:is([lang="ru"], [lang="uk"], [lang="vi"]) .tools .ld-design span {
-  display: none;
+/* The longest name of all. On narrower windows its icon has to do. */
+@media (max-width: 1499px) {
+  html[lang="ru"] .tools .ld-design {
+    padding-inline: 7px;
+    border: 0;
+  }
+  html[lang="ru"] .tools .ld-design span {
+    display: none;
+  }
 }
 /* On a phone the design button is a row in the menu, after the pages. */
 @media (max-width: 45rem) {
