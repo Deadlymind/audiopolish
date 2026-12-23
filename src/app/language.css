@@ -235,12 +235,12 @@ html:not([lang="en"]) header:has(.ld-lang) [data-slot="button"][data-size="lg"]:
   display: inline;
 }
 
-/* Words in buttons and tabs stay whole in every language: a button is as wide as its longest word, and a tab in a row has its name on one line, as in English. Names that may be cut are left out. */
+/* Words in buttons and tabs stay whole in every language: a button does not shrink below its longest word, and a tab in a row has its name on one line, as in English. Names that may be cut are left out. */
 html:not([lang="en"]) :where(
-    :is(button, .btn, [data-slot="button"], [data-slot="tabs-trigger"]):not([aria-label], .min-w-0, .truncate),
-    [data-slot="toggle-group-item"]:not([aria-label])
+    :is(button, .btn, [data-slot="button"], [data-slot="tabs-trigger"]):not([aria-label], .min-w-0, .truncate, :has(.truncate)),
+    :is([data-slot="toggle-group-item"], button.min-w-0.flex-1.whitespace-normal):not([aria-label])
   ) {
-  min-width: min-content;
+  min-width: auto;
   overflow-wrap: break-word;
 }
 html:not([lang="en"]) [data-slot="tabs-list"]:not(.grid) > [data-slot="tabs-trigger"] {
@@ -272,5 +272,13 @@ html:not([lang="en"]) :where(a[data-slot="button"]:not([aria-label])) {
 @media (max-width: 440px) {
   html:is([lang="ru"], [lang="uk"]) .site-article h1 {
     font-size: clamp(29px, 9.2vw, 40px);
+  }
+  html:is([lang="de"], [lang="ru"], [lang="uk"]) h1.mt-2:is(.text-4xl, .text-5xl) {
+    font-size: clamp(24px, 7.9vw, 36px);
+  }
+}
+@media (max-width: 345px) {
+  html:not([lang="en"], [lang="de"], [lang="ru"], [lang="uk"]) h1.mt-2:is(.text-4xl, .text-5xl) {
+    font-size: 31px;
   }
 }

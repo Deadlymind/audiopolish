@@ -1,0 +1,112 @@
+# Looks at both designs the way visitors in other languages see them: every page, and the home page and the
+# tool after every single press of a button. Words stay whole and inside their buttons, nothing lies over its
+# neighbour, no page is wider than the screen, and every button can be reached.
+# Runs beside "Publish" on the side branch. It publishes nothing and holds nothing back.
+name: Words
+
+on:
+  push:
+    branches: [two-designs]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: words-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SITE_URL: https://audiopolish.deadlymind.com
+  NEXT_PUBLIC_SITE_URL: https://audiopolish.deadlymind.com
+  NEXT_TELEMETRY_DISABLED: 1
+  STATIC_EXPORT: 1
+
+jobs:
+  words:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: classic
+
+      - uses: actions/checkout@v7
+        with:
+          ref: new-design
+          path: new
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: "*/package-lock.json"
+
+      - name: Build the classic design
+        working-directory: classic
+        run: npm ci --no-audit --no-fund && npm run build
+
+      - name: Build the new design
+        working-directory: new
+        run: npm ci --no-audit --no-fund && npm run build
+
+      - name: Put both together
+        run: |
+          test -f classic/out/index.html
+          test -f new/out/index.html
+          mv classic/out site
+          mv new/out site/_new
+
+      # The rules of the live server, at the real address: this machine is told that the address is its own.
+      - name: Start the web server they will live on
+        working-directory: new/e2e/both
+        env:
+          SITE_FOLDER: ${{ github.workspace }}/site
+          OTHER_URL: https://another-app.deadlymind.com
+        run: |
+          for try in 1 2 3; do docker pull -q caddy:2.11.9-alpine && break; sleep 10; done
+          echo "127.0.0.1 ${SITE_URL#https://} ${OTHER_URL#https://}" | sudo tee -a /etc/hosts
+          sudo systemctl stop nginx apache2 2> /dev/null || true
+          # Some of these machines run a program of their own on port 443 of 127.0.0.2. So only the one address that is needed.
+          sudo ss -Hltnp 'sport = :443' || true
+          docker run -d --name web -p 127.0.0.1:443:8443 -e "HOST=${SITE_URL#https://}" -e "OTHER=${OTHER_URL#https://}" \
+            -v "$SITE_FOLDER:/srv/sites/app/current:ro" -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2.11.9-alpine || { sudo ss -ltnp; exit 1; }
+          for try in $(seq 30); do curl -ksf "$SITE_URL/" > /dev/null && break; sleep 1; done
+
+      # For the pictures and widths in Japanese, Korean and Chinese, which this machine cannot draw by itself.
+      # What was fetched once is kept, because the package server sometimes hangs.
+      - uses: actions/cache@v6.1.0
+        continue-on-error: true
+        with:
+          path: ~/typefaces
+          key: typefaces-noto-1
+      - name: Fonts for the tests
+        run: |
+          mkdir -p ~/typefaces && cd ~/typefaces
+          for try in 1 2 3; do
+            ls *cjk*.deb *emoji*.deb > /dev/null 2>&1 && break
+            [ $try = 1 ] || timeout 60 sudo apt-get update -qq || true
+            timeout 90 apt-get download -qq fonts-noto-color-emoji fonts-noto-cjk || rm -f *.deb
+          done
+          sudo dpkg -i *.deb > /dev/null || true
+          ls *.deb > /dev/null 2>&1 || rm -rf ~/typefaces
+          fc-list :lang=ja family | head -n 1
+
+      - name: Look at every page and every press
+        working-directory: new/e2e/both
+        env:
+          SITE_FOLDER: ${{ github.workspace }}/site
+          OTHER_URL: https://another-app.deadlymind.com
+        run: npx playwright test -c states.config.ts || { cat ../.report/states.txt; exit 1; }
+
+      - name: Keep what was found
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: words
+          path: |
+            new/e2e/.report
+            new/e2e/.results
+          include-hidden-files: true
+          retention-days: 10
+          if-no-files-found: ignore
