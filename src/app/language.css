@@ -185,6 +185,13 @@ html:not([lang="en"]) header:has(.ld-lang) :is(a, button):not([aria-label]) {
   overflow-wrap: anywhere;
   height: auto;
 }
+/* The header's button keeps its height. Only a label that needs two lines makes it taller. */
+html:not([lang="en"]) header:has(.ld-lang) [data-slot="button"]:not([aria-label]) {
+  min-height: 32px;
+}
+html:not([lang="en"]) header:has(.ld-lang) [data-slot="button"][data-size="lg"]:not([aria-label]) {
+  min-height: 36px;
+}
 @media (max-width: 1050px) {
   header:has(.ld-lang) > div.flex {
     column-gap: 10px;

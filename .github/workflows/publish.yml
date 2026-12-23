@@ -1,56 +1,106 @@
-# Builds the site on every push to main and publishes the result as the
-# "live" release of this repository. The server behind SITE_URL fetches that
-# release by itself, so this workflow holds no secret and signs in nowhere.
+# Builds both designs of the site on every push to main and publishes them together as the "live"
+# release of this repository. The server behind SITE_URL fetches that release by itself, so this
+# workflow holds no secret and signs in nowhere.
+#
+# main holds the classic design, new-design the new one. The archive has the classic site at its top
+# and the new one in the folder _new: the server reads a cookie and answers from one of the two.
+# A push to two-designs does everything except publishing.
 name: Publish
 
 on:
   push:
-    branches: [main]
+    branches: [main, two-designs]
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: publish
+  group: publish-${{ github.ref }}
   cancel-in-progress: false
 
 env:
   SITE_URL: https://audiopolish.deadlymind.com
+  NEXT_PUBLIC_SITE_URL: https://audiopolish.deadlymind.com
+  NEXT_TELEMETRY_DISABLED: 1
+  STATIC_EXPORT: 1
 
 jobs:
   publish:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v7.0.1
-
-      - uses: actions/setup-node@v7.2.0
+      - uses: actions/checkout@v7
         with:
-          node-version: 26.15.1
+          path: classic
+
+      - uses: actions/checkout@v7
+        with:
+          ref: new-design
+          path: new
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
           cache: npm
+          cache-dependency-path: "*/package-lock.json"
 
-      - run: npm install --global npm@12.2.3
-      - run: npm ci --no-audit --no-fund
+      - name: Build the classic design
+        working-directory: classic
+        run: npm ci --no-audit --no-fund && npm run build
 
-      - name: Build the static site
-        run: npm run check
+      - name: Build the new design
+        working-directory: new
+        run: npm ci --no-audit --no-fund && npm run build
+
+      - name: Put both together
+        run: |
+          test -f classic/out/index.html
+          test -f new/out/index.html
+          mv classic/out site
+          mv new/out site/_new
+
+      # The rules of the live server, at the real address: this machine is told that the address is its own.
+      - name: Start the web server they will live on
+        working-directory: new/e2e/both
         env:
-          NEXT_PUBLIC_SITE_URL: ${{ env.SITE_URL }}
-          NEXT_TELEMETRY_DISABLED: 1
+          SITE_FOLDER: ${{ github.workspace }}/site
+          OTHER_URL: https://another-app.deadlymind.com
+        run: |
+          for try in 1 2 3; do docker pull -q caddy:2.11.9-alpine && break; sleep 10; done
+          echo "127.0.0.1 ${SITE_URL#https://} ${OTHER_URL#https://}" | sudo tee -a /etc/hosts
+          sudo systemctl stop nginx apache2 2> /dev/null || true
+          docker run -d --name web -p 443:8443 -e "HOST=${SITE_URL#https://}" -e "OTHER=${OTHER_URL#https://}" \
+            -v "$SITE_FOLDER:/srv/sites/app/current:ro" -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2.11.9-alpine || { sudo ss -ltnp; exit 1; }
+          for try in $(seq 30); do curl -ksf "$SITE_URL/" > /dev/null && break; sleep 1; done
+
+      # For the pictures and widths in Japanese, Korean and Chinese, which this machine cannot draw by itself.
+      - name: Fonts for the tests
+        if: github.ref != 'refs/heads/main'
+        run: for try in 1 2; do timeout 90 sudo apt-get install -y -qq --no-install-recommends fonts-noto-cjk > /dev/null && break; done || true
+
+      - name: Try both designs
+        working-directory: new/e2e/both
+        env:
+          SITE_FOLDER: ${{ github.workspace }}/site
+          OTHER_URL: https://another-app.deadlymind.com
+        run: npx playwright test -c both.config.ts || { docker logs web | tail -20; exit 1; }
 
       - name: Pack the built site
         run: |
-          test -f out/index.html
-          tar -C out -czf site.tar.gz .
+          tar -C site -czf site.tar.gz .
           sha256sum site.tar.gz | cut -d' ' -f1 > site.sha256
+          ls -l site.tar.gz
 
       # The archive goes up before its checksum: the server reads the checksum
       # first, so it never fetches an archive that is only half replaced.
       - name: Publish as the live release
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          notes="The built site, replaced on every push to main and served at $SITE_URL. Built from $GITHUB_SHA."
+          notes="The built site with both designs, replaced on every push to main and served at $SITE_URL. Built from $GITHUB_SHA and $(git -C new rev-parse HEAD)."
           if gh release view live >/dev/null 2>&1; then
             gh release edit live --notes "$notes"
           else
@@ -58,3 +108,31 @@ jobs:
           fi
           gh release upload live site.tar.gz --clobber
           gh release upload live site.sha256 --clobber
+
+      - name: Keep the pictures and results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: both
+          path: |
+            new/e2e/.shots
+            new/e2e/.report
+            new/e2e/.results
+          include-hidden-files: true
+          retention-days: 10
+          if-no-files-found: ignore
+
+      - name: Keep the built site for a look
+        if: always() && github.ref != 'refs/heads/main'
+        uses: actions/upload-artifact@v7
+        with:
+          name: site
+          path: |
+            site
+            !site/_localized
+            !site/social
+            !site/_new/_localized
+            !site/_new/social
+          include-hidden-files: true
+          retention-days: 10
+          if-no-files-found: ignore
