@@ -6,7 +6,7 @@ import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
 import { expect, type Page, test } from "@playwright/test";
-import { calm, clashes, covered, cut, nameOf, overflow, report, routes, settle, sizes, torn, watch } from "./site";
+import { calm, clashes, covered, cut, nameOf, overflow, ownWords, report, routes, settle, sizes, torn, watch } from "./site";
 import { answer, resolveFile } from "./serve.mjs";
 
 const pages = routes().slice(0, 12);
@@ -167,12 +167,16 @@ test("keeps its words in one piece in every language", async ({ page }) => {
   const found = new Map<string, Set<string>>();
   // What is cut in English is meant to be, such as the end of a long list behind an edge.
   const meant = new Set<string>();
+  // Words that are the same in every language, such as the name of a file: they may break.
+  const names = new Map<string, string[]>();
   const look = async (lang = "", at = "") => {
     const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     const edges = at ? await cut(page) : [];
     if (lang === "en") for (const { mark } of edges) meant.add(`${at} ${mark}`);
     const lost = edges.filter(({ mark }) => !meant.has(`${at} ${mark}`)).map(({ what }) => what);
-    return [...(await torn(page)), ...(await clashes(page)), ...lost, ...(over > 0 ? [`the page is ${over} px wider than the screen`] : [])];
+    const route = new URL(page.url()).pathname;
+    if (lang === "en" && !names.has(route)) names.set(route, await ownWords(page));
+    return [...(await torn(page, names.get(route))), ...(await clashes(page)), ...lost, ...(over > 0 ? [`the page is ${over} px wider than the screen`] : [])];
   };
   const note = (what: string, where: string) => found.set(what, (found.get(what) ?? new Set()).add(where));
   for (const route of pages) {

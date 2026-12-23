@@ -262,7 +262,7 @@ test("it also does when the worker of the new design takes the page over a momen
   // As when somebody goes back while the worker is still being installed: it is ready only after the page has cleared up.
   await page.evaluate(() => navigator.serviceWorker.register("/sw.js?look=new"));
   await expect.poll(kept, { intervals: [50] }).toEqual([1, 1]);
-  await expect.poll(kept, { timeout: 15_000 }).toEqual([0, 0]);
+  await expect.poll(kept, { timeout: 40_000 }).toEqual([0, 0]);
   await context.close();
 });
 

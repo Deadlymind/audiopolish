@@ -173,29 +173,34 @@ export async function overflow(page: Page): Promise<string[]> {
  * Words on buttons, links, tabs, labels and headlines that are torn in two, because a longer language needs more room
  * than English. The browser of these tests has not learned to hyphenate, and neither have most phones. A headline
  * outside English becomes smaller until its longest word fits: see kit/whole.ts. Japanese and Chinese may break between signs.
- * On pages wider than a phone only large headlines are looked at.
+ * On pages wider than a phone headlines are only looked at where they are large.
+ * What the page itself does not translate, such as the name of a file, may break anywhere. But many apps translate such
+ * a place on their own: there a word counts unless it stands on the English page as well. Those words come in `names`.
  */
-export async function torn(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
+export async function torn(page: Page, names?: Iterable<string>): Promise<string[]> {
+  return page.evaluate((known) => {
     const found = new Set<string>();
     const wide = window.innerWidth > 520;
-    const controls = wide ? "h1, h2, h3, h4" : "h1, h2, h3, h4, button, a, label, summary, legend, th, dt, [role=button], [role=tab], [role=menuitem], [role=option], [role=radio], [role=switch]";
+    const heads = "h1, h2, h3, h4";
+    const presses = "button, label, [role=button], [role=tab], [role=menuitem], [role=option], [role=radio], [role=switch]";
+    const controls = wide ? `${heads}, ${presses}` : `${heads}, ${presses}, a, summary, legend, th, dt`;
     const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let text = walk.nextNode() as Text | null; text; text = walk.nextNode() as Text | null) {
       const holder = text.parentElement;
       const control = holder?.closest<HTMLElement>(controls);
       if (!holder || !control || !text.data.trim() || holder.closest("code, pre, kbd, svg, script, style, textarea, .ld-lang")) continue;
       if (!holder.checkVisibility({ opacityProperty: true, visibilityProperty: true } as CheckVisibilityOptions)) continue;
-      if (wide && Number.parseFloat(getComputedStyle(control).fontSize) < 32) continue;
+      if (wide && control.matches(heads) && Number.parseFloat(getComputedStyle(control).fontSize) < 32) continue;
       // Words for screen readers only stand in a box of one pixel.
       const box = holder.getBoundingClientRect();
       if (getComputedStyle(holder).display !== "inline" && (box.width <= 2 || box.height <= 2)) continue;
       const own = holder.closest("[data-user-content], [translate=no]:not(html)");
       for (const word of text.data.matchAll(/[\p{L}\p{M}\p{N}]{2,}[.,:;!?…»”’)\]؟،؛۔।]*/gu)) {
         // Names of files and the like may break anywhere, a number may not.
-        if (/[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]/.test(word[0]) || (own && !/^[\p{N}\p{P}]+$/u.test(word[0]))) continue;
+        if (/[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]/.test(word[0]) || (own && (known?.includes(word[0]) ?? true) && !/^[\p{N}\p{P}]+$/u.test(word[0]))) continue;
         const range = document.createRange();
-        range.setStart(text, word.index);
+        // A piece behind a soft hyphen begins where the hyphen stands: at the end of the line before.
+        range.setStart(text, word.index + (text.data[word.index - 1] === "\u00ad" ? 1 : 0));
         range.setEnd(text, word.index + word[0].length);
         const boxes = [...range.getClientRects()].filter((box) => box.width > 0);
         const tops = boxes.map((box) => box.top);
@@ -206,6 +211,17 @@ export async function torn(page: Page): Promise<string[]> {
       }
     }
     return [...found];
+  }, names && [...names]);
+}
+
+/** The words of an English page that it does not translate: names, and what an app translates on its own. */
+export async function ownWords(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const words = new Set<string>();
+    for (const place of document.querySelectorAll("[data-user-content], [translate=no]:not(html)")) {
+      for (const [word] of (place.textContent ?? "").matchAll(/[\p{L}\p{M}\p{N}]{2,}[.,:;!?…»”’)\]؟،؛۔।]*/gu)) words.add(word);
+    }
+    return [...words];
   });
 }
 

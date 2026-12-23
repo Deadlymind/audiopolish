@@ -11,8 +11,9 @@ export default defineConfig({
   workers: 4,
   // One stumble of the browser must not keep a fix from going online. The summary still names it.
   retries: 1,
-  timeout: 90_000,
-  expect: { timeout: 15_000 },
+  // GitHub's machines draw 3D pages with the processor alone, and one of them can stand still for half a minute.
+  timeout: 180_000,
+  expect: { timeout: 40_000 },
   reporter: [["line"], ["json", { outputFile: "../.report/both.json" }]],
   use: {
     baseURL: process.env.SITE_URL,
