@@ -1,12 +1,10 @@
 export const product = {
   name: "AudioPolish",
   id: "audiopolish",
-  /** One sentence for search engines and previews. */
-  description: "Remove hum, hiss and clicks from a recording, set its loudness, shorten the pauses and save it as WAV, FLAC or Opus. Everything happens in your browser.",
+  headline: "Trim, clean and normalize audio in your browser.",
+  guide:
+    "Open a recording, select the part to keep and adjust the effects. Listen to the result, then save it as a WAV file.",
   url: "https://audiopolish.deadlymind.com",
+  color: "#036e87",
 } as const;
-
-export function pageMetadata(path: string, title: string, description: string = product.description) {
-  const full = `${title} · ${product.name}`;
-  return { title: full, description, alternates: { canonical: path }, openGraph: { title: full, description, url: path, siteName: product.name, type: "website" as const, images: [{ url: "/social/en.png", width: 1200, height: 630 }] } };
-}
+export { Waves as Mark } from "lucide-react";

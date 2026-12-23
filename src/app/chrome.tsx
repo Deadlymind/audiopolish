@@ -1,100 +1,186 @@
 "use client";
-import { LockKeyhole, Menu, Moon, Sun, X } from "lucide-react";
-import { usePathname } from "next/navigation";
 import { ThemeProvider, useTheme } from "next-themes";
 import { useRef } from "react";
-import { Kit, LoadoutButton } from "@/kit";
+import { usePathname } from "next/navigation";
+import {
+  Moon,
+  Sun,
+  ArrowUpRight,
+  LockKeyhole,
+  CircleHelp,
+  X,
+  Menu,
+} from "lucide-react";
+import { product as p, Mark } from "./product";
+import { guide as g } from "./guide-data";
 import { LanguageMenu } from "./language";
-import { product } from "./product";
+import "./site.css";
 
-const pages = [
-  { href: "/editor/", title: "Editor" },
-  { href: "/batch/", title: "Many files" },
-  { href: "/guide/", title: "How it works" },
-  { href: "/faq/", title: "FAQ" },
-  { href: "/privacy/", title: "Privacy" },
+const navigation = [
+  ["/", "Home"],
+  ["/editor/", "Editor"],
+  ["/guide/", "How it works"],
+  ["/faq/", "FAQ"],
+  ["/privacy/", "Privacy"],
 ] as const;
-
-function ThemeButton() {
-  const { resolvedTheme, setTheme } = useTheme();
-  return (
-    <button type="button" className="plain square" aria-label="Toggle theme" title="Toggle theme" onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}>
-      <Sun className="sun" size={20} aria-hidden="true" />
-      <Moon className="moon" size={20} aria-hidden="true" />
-    </button>
-  );
-}
-
 function Frame({ children }: { children: React.ReactNode }) {
-  const drawer = useRef<HTMLDialogElement>(null);
+  const help = useRef<HTMLDialogElement>(null),
+    drawer = useRef<HTMLDialogElement>(null);
+  const { resolvedTheme, setTheme } = useTheme();
   const route = usePathname().replace(/\/?$/, "/");
-  const links = pages.map(({ href, title }) => (
-    <a key={href} href={href} aria-current={route === href ? "page" : undefined}>
+  const editing = route === "/editor/";
+  const links = navigation.map(([href, title]) => (
+    <a
+      key={href}
+      aria-current={route === href ? "page" : undefined}
+      href={href}
+      target={editing && href !== route ? "_blank" : undefined}
+      rel="noreferrer"
+      onClick={(e) => {
+        if (href === route) e.preventDefault();
+        drawer.current?.close();
+      }}
+    >
       {title}
     </a>
   ));
   return (
     <>
-      <a href="#main" className="skip">
-        Skip to content
+      <a href="#workspace" className="skip-tool">
+        Skip to workspace
       </a>
-      <header className="top">
-        <div>
-          <a href="/" className="brand" translate="no">
-            <img src="/icon.svg" alt="" width={34} height={34} />
-            {product.name}
+      <header className="site-top">
+        <div className="site-width row">
+          <a
+            href="/"
+            translate="no"
+            className="site-logo"
+            target={editing ? "_blank" : undefined}
+            rel="noreferrer"
+          >
+            <span>
+              <Mark size={21} strokeWidth={2.1} />
+            </span>
+            {p.name}
           </a>
-          <nav className="pages" aria-label="Pages">
-            {links}
-          </nav>
-          <div className="tools">
+          <nav className="site-nav">{links.slice(1)}</nav>
+          <div className="site-actions">
+            {editing && (
+              <button
+                type="button"
+                className="site-guide"
+                aria-label="How to use"
+                onClick={() => help.current?.showModal()}
+              >
+                <CircleHelp size={18} />
+                <span>How to use</span>
+              </button>
+            )}
             <LanguageMenu />
-            <ThemeButton />
-            <button type="button" className="plain square burger" aria-label="Menu" aria-haspopup="dialog" onClick={() => drawer.current?.showModal()}>
-              <Menu size={22} aria-hidden="true" />
+            <button
+              type="button"
+              aria-label="Toggle theme"
+              className="site-mode"
+              onClick={() =>
+                setTheme(resolvedTheme === "dark" ? "light" : "dark")
+              }
+            >
+              <Sun size={18} />
+              <Moon size={18} />
             </button>
-            <LoadoutButton className="plain square" />
+            <button
+              type="button"
+              className="site-menu"
+              aria-label="Menu"
+              aria-haspopup="dialog"
+              onClick={() => drawer.current?.showModal()}
+            >
+              <Menu size={20} />
+            </button>
           </div>
         </div>
       </header>
-      <main id="main" tabIndex={-1} data-page={route === "/" ? "home" : route.split("/")[1]} className={route === "/" ? "home" : undefined}>
+      <main id="workspace" className="site-width" tabIndex={-1}>
         {children}
       </main>
-      <footer className="foot">
+      <footer className="site-width site-foot row">
         <span>
-          <LockKeyhole size={18} aria-hidden="true" />
+          <LockKeyhole size={14} />
           Files stay on your device
         </span>
-        <a href="/privacy/">Privacy</a>
-        <a href="/faq/">FAQ</a>
-        <a href={`https://github.com/Deadlymind/${product.id}`}>View source</a>
-        <a href="https://deadlymind.com/en/loadout" translate="no">
-          Loadout
+        <a
+          href="/privacy/"
+          target={editing ? "_blank" : undefined}
+          rel="noreferrer"
+        >
+          Privacy
+        </a>
+        <a
+          href={"https://github.com/Deadlymind/" + p.id}
+          target="_blank"
+          rel="noreferrer"
+        >
+          View source <ArrowUpRight size={14} />
+        </a>
+        <a
+          href="https://deadlymind.com/en/loadout"
+          target="_blank"
+          rel="noreferrer"
+          translate="no"
+        >
+          Loadout <ArrowUpRight size={14} />
         </a>
       </footer>
-      <dialog ref={drawer} className="drawer" aria-label="Menu" onClick={(event) => event.target === event.currentTarget && drawer.current?.close()}>
-        <div className="drawer-top">
-          <strong translate="no">{product.name}</strong>
-          <button type="button" className="plain square" aria-label="Close" onClick={() => drawer.current?.close()}>
-            <X size={22} aria-hidden="true" />
+      <dialog ref={drawer} className="site-help" aria-label="Menu">
+        <div className="row">
+          <strong translate="no">{p.name}</strong>
+          <button
+            type="button"
+            className="btn"
+            aria-label="Close"
+            onClick={() => drawer.current?.close()}
+          >
+            <X size={18} />
           </button>
         </div>
-        <nav aria-label="Pages">
-          <a href="/" aria-current={route === "/" ? "page" : undefined}>
-            Home
-          </a>
-          {links}
-        </nav>
+        <nav className="site-list">{links}</nav>
       </dialog>
+      {editing && (
+        <dialog ref={help} className="site-help" aria-labelledby="guide-title">
+          <div className="row">
+            <span className="eyebrow">{g.kind}</span>
+            <button
+              type="button"
+              className="btn"
+              aria-label="Close guide"
+              onClick={() => help.current?.close()}
+            >
+              <X size={17} />
+            </button>
+          </div>
+          <h2 id="guide-title">{p.headline}</h2>
+          <ol className="site-quick">
+            {g.steps.map((s) => (
+              <li key={s}>{s}</li>
+            ))}
+          </ol>
+          <hr />
+          <a className="btn" href="/guide/" target="_blank" rel="noreferrer">
+            How it works <ArrowUpRight size={15} />
+          </a>
+        </dialog>
+      )}
     </>
   );
 }
-
 export function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <ThemeProvider attribute="class" defaultTheme="system" disableTransitionOnChange>
+    <ThemeProvider
+      attribute="class"
+      defaultTheme="system"
+      disableTransitionOnChange
+    >
       <Frame>{children}</Frame>
-      <Kit app={product.id} pages={[{ href: "/", title: "Home" }, ...pages]} />
     </ThemeProvider>
   );
 }

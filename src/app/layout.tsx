@@ -1,36 +1,27 @@
-import type { Metadata, Viewport } from "next";
-import { Michroma, Titillium_Web } from "next/font/google";
-import { Arrive } from "@/kit/Arrive";
-import "./globals.css";
-import { Shell } from "./chrome";
 import { LanguageRuntime } from "./language";
-import { product } from "./product";
-
-const engraved = Michroma({ weight: "400", subsets: ["latin"], variable: "--michroma", display: "swap" });
-const text = Titillium_Web({ weight: ["400", "600", "700"], subsets: ["latin"], variable: "--titillium", display: "swap" });
-
-const title = `${product.name} — Trim, clean and normalize audio in your browser`;
+import type { Metadata } from "next";
+import "@fontsource-variable/dm-sans/index.css";
+import "@fontsource-variable/space-grotesk/index.css";
+import "./globals.css";
+import { product as p } from "./product";
+import { Shell } from "./chrome";
 export const metadata: Metadata = {
-  metadataBase: new URL(product.url),
-  title,
-  description: product.description,
+  metadataBase: new URL(p.url),
+  title: p.name + " — " + p.headline.replace(/\.$/, ""),
+  description: p.guide,
   alternates: { canonical: "/" },
-  openGraph: { title: product.name, description: product.description, url: product.url, siteName: product.name, type: "website", images: [{ url: "/social/en.png", width: 1200, height: 630 }] },
-  twitter: { card: "summary_large_image", images: ["/social/en.png"] },
-  icons: { icon: [{ url: "/icon.svg", type: "image/svg+xml", sizes: "any" }], apple: "/icons/apple.png" },
+  openGraph: {
+    title: p.name,
+    description: p.headline,
+    url: p.url,
+    type: "website",
+  },
+  twitter: { card: "summary_large_image" },
 };
-export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#dde2e9" },
-    { media: "(prefers-color-scheme: dark)", color: "#171c23" },
-  ],
-};
-
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${engraved.variable} ${text.variable}`} suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning>
       <body>
-        <Arrive />
         <Shell>{children}</Shell>
         <LanguageRuntime />
       </body>

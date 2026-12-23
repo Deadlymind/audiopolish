@@ -39,8 +39,3 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
-
-# browser tests
-/e2e/.report
-/e2e/.results
-/e2e/.shots
