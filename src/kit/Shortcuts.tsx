@@ -1,8 +1,7 @@
 "use client";
 import { X } from "lucide-react";
-import { t } from "../i18n";
 import { keysOf, type Listed, useKeyList } from "./commands";
-import { useKitText } from "./i18n";
+import { said, useKitText } from "./i18n";
 import { Keys, usePaletteKey } from "./Palette";
 import { Sheet, showPanel } from "./panels";
 
@@ -16,8 +15,8 @@ function Contents() {
   const list = useKeyList().filter((command) => command.title && keysOf(command).length);
   const sections = new Map<string, Listed[]>();
   for (const command of list) {
-    const group = command.group ? t(command.group) : k("In this app");
-    sections.set(group, [...(sections.get(group) ?? []), { ...command, title: t(command.title) }]);
+    const group = command.group ? said(command.group) : k("In this app");
+    sections.set(group, [...(sections.get(group) ?? []), { ...command, title: said(command.title) }]);
   }
   sections.set(k("Everywhere"), own);
   return (

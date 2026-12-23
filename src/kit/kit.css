@@ -37,6 +37,28 @@
 :where(html[lang="ja"]) :where(h1, h2, h3, h4) {
   word-break: auto-phrase;
 }
+/* Beside long words a drawing keeps its size, and the words take another line. */
+:where(button, a, summary, label, p, li, h2, h3, h4, [role="tab"], [role="menuitem"]) > :where(svg) {
+  flex-shrink: 0;
+}
+/* A headline outside English, as large as its longest word allows: see whole.ts. */
+[data-whole-size] {
+  font-size: var(--whole-size) !important;
+}
+[data-whole-room] {
+  max-width: var(--whole-room) !important;
+}
+/* Three times, because an app may have an important line height of its own for Arabic or Hindi. */
+:root [data-whole-line][data-whole-line][data-whole-line] {
+  line-height: var(--whole-line) !important;
+}
+html[data-whole] :is(h1, h2, h3, h4, h1 *, h2 *, h3 *, h4 *) {
+  overflow-wrap: normal !important;
+  hyphens: manual !important;
+}
+html[data-whole-still] :is(h1, h2, h3, h4) {
+  transition: none !important;
+}
 /* The words of the visitor's language are on their way, for 800 ms at most: see early.ts. */
 html[data-arriving] body {
   opacity: 0;
@@ -670,6 +692,13 @@ html[data-k-scrolls]:has(.k-sheet[open]) {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  /* None at all. With a very short duration, as many style sheets have it, every change of style is still a transition,
+     and whoever measures something right after a change gets the size it had before. */
+  *,
+  *::before,
+  *::after {
+    transition-property: none !important;
+  }
   .k-sheet[open],
   .k-toast {
     animation: none;
@@ -690,5 +719,9 @@ html[data-k-scrolls]:has(.k-sheet[open]) {
   .k-veil,
   .k-waiting {
     display: none;
+  }
+  /* A link for the keyboard is of no use on paper, and a fixed one would stand on every sheet. */
+  a.skip {
+    display: none !important;
   }
 }

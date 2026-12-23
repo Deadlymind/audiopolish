@@ -2,7 +2,7 @@
 // Every way a file can reach an app, in one place: the file picker, a drop
 // anywhere on the page, a paste, "Open with" on the device, the share menu of
 // a phone, and another Loadout app.
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { App } from "./apps";
 import { receive } from "./handoff";
 import { useKitText } from "./i18n";
@@ -97,7 +97,8 @@ export function useIntake({ accept, multiple = false, onFiles, dropText, paste =
   const [waiting, setWaiting] = useState<App | null>(null);
   const take = useRef<(files: File[], how: How, from?: App) => void>(() => undefined);
 
-  useEffect(() => {
+  // Set as soon as the page answers to anybody: a file chosen a moment before the other effects have run would be lost.
+  useLayoutEffect(() => {
     take.current = (all, how, from) => {
       if (!enabled || !all.length) return;
       const good = all.filter((file) => accepts(accept, file));

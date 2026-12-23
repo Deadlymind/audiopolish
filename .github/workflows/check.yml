@@ -50,8 +50,22 @@ jobs:
           NEXT_PUBLIC_SITE_URL: https://audiopolish.deadlymind.com
           STATIC_EXPORT: 1
       # Fonts for the languages whose letters the runner cannot draw.
-      # The package server sometimes hangs, so it gets two short tries.
-      - run: for try in 1 2; do timeout 90 sudo apt-get install -y -qq --no-install-recommends fonts-noto-color-emoji fonts-noto-cjk > /dev/null && break; done || true
+      # The package server sometimes hangs, so what was fetched once is kept. Without them the share pictures are refused.
+      - uses: actions/cache@v6.1.0
+        continue-on-error: true
+        with:
+          path: ~/typefaces
+          key: typefaces-noto-1
+      - run: |
+          mkdir -p ~/typefaces && cd ~/typefaces
+          for try in 1 2 3; do
+            ls *cjk*.deb *emoji*.deb > /dev/null 2>&1 && break
+            [ $try = 1 ] || timeout 60 sudo apt-get update -qq || true
+            timeout 90 apt-get download -qq fonts-noto-color-emoji fonts-noto-cjk || rm -f *.deb
+          done
+          sudo dpkg -i *.deb > /dev/null || true
+          ls *.deb > /dev/null 2>&1 || rm -rf ~/typefaces
+          fc-list :lang=ja family | head -n 1
       # A picture that fails does not stop the tests, but it is reported.
       - run: npx playwright test shots social || true; cp e2e/.report/results.json e2e/.report/pictures.json
         continue-on-error: true

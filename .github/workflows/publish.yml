@@ -77,9 +77,25 @@ jobs:
           for try in $(seq 30); do curl -ksf "$SITE_URL/" > /dev/null && break; sleep 1; done
 
       # For the pictures and widths in Japanese, Korean and Chinese, which this machine cannot draw by itself.
+      # What was fetched once is kept, because the package server sometimes hangs.
+      - uses: actions/cache@v6.1.0
+        if: github.ref != 'refs/heads/main'
+        continue-on-error: true
+        with:
+          path: ~/typefaces
+          key: typefaces-noto-1
       - name: Fonts for the tests
         if: github.ref != 'refs/heads/main'
-        run: for try in 1 2; do timeout 90 sudo apt-get install -y -qq --no-install-recommends fonts-noto-cjk > /dev/null && break; done || true
+        run: |
+          mkdir -p ~/typefaces && cd ~/typefaces
+          for try in 1 2 3; do
+            ls *cjk*.deb *emoji*.deb > /dev/null 2>&1 && break
+            [ $try = 1 ] || timeout 60 sudo apt-get update -qq || true
+            timeout 90 apt-get download -qq fonts-noto-color-emoji fonts-noto-cjk || rm -f *.deb
+          done
+          sudo dpkg -i *.deb > /dev/null || true
+          ls *.deb > /dev/null 2>&1 || rm -rf ~/typefaces
+          fc-list :lang=ja family | head -n 1
 
       - name: Try both designs
         working-directory: new/e2e/both

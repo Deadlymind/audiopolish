@@ -66,6 +66,30 @@ export async function settle(page: Page, extra = 250): Promise<void> {
   await page.waitForTimeout(extra);
 }
 
+/** Waits until the words on the page have stopped changing and their typeface is there, for instance after another language was chosen. */
+export async function calm(page: Page): Promise<void> {
+  await page.evaluate(
+    () =>
+      new Promise<void>((done) => {
+        const end = () => {
+          watcher.disconnect();
+          done();
+        };
+        let timer = setTimeout(end, 120);
+        const watcher = new MutationObserver(() => {
+          clearTimeout(timer);
+          timer = setTimeout(end, 120);
+        });
+        watcher.observe(document.body, { subtree: true, childList: true, characterData: true });
+        setTimeout(end, 1000);
+      }).then(async () => {
+        // The letters of another script are only fetched when the first of them is drawn.
+        document.body.getBoundingClientRect();
+        await document.fonts.ready;
+      }),
+  );
+}
+
 /**
  * Buttons, links and fields that something else lies over, so that a click there does nothing.
  * Often it is a layer nobody sees. Each one is scrolled to the middle first, as a person would do.
@@ -146,28 +170,30 @@ export async function overflow(page: Page): Promise<string[]> {
 }
 
 /**
- * Words on buttons, links, tabs, labels and small headings that are torn in two, because a longer language needs more
- * room than English. The browser of these tests has not learned to hyphenate, others set a hyphen there: fine in a
- * large headline, which is left out here, but not on a button. Japanese and Chinese may break between signs.
+ * Words on buttons, links, tabs, labels and headlines that are torn in two, because a longer language needs more room
+ * than English. The browser of these tests has not learned to hyphenate, and neither have most phones. A headline
+ * outside English becomes smaller until its longest word fits: see kit/whole.ts. Japanese and Chinese may break between signs.
+ * On pages wider than a phone only large headlines are looked at.
  */
 export async function torn(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const found = new Set<string>();
-    const controls = "h1, h2, h3, h4, button, a, label, summary, legend, th, dt, [role=button], [role=tab], [role=menuitem], [role=option], [role=radio], [role=switch]";
+    const wide = window.innerWidth > 520;
+    const controls = wide ? "h1, h2, h3, h4" : "h1, h2, h3, h4, button, a, label, summary, legend, th, dt, [role=button], [role=tab], [role=menuitem], [role=option], [role=radio], [role=switch]";
     const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let text = walk.nextNode() as Text | null; text; text = walk.nextNode() as Text | null) {
       const holder = text.parentElement;
       const control = holder?.closest<HTMLElement>(controls);
       if (!holder || !control || !text.data.trim() || holder.closest("code, pre, kbd, svg, script, style, textarea, .ld-lang")) continue;
       if (!holder.checkVisibility({ opacityProperty: true, visibilityProperty: true } as CheckVisibilityOptions)) continue;
+      if (wide && Number.parseFloat(getComputedStyle(control).fontSize) < 32) continue;
       // Words for screen readers only stand in a box of one pixel.
       const box = holder.getBoundingClientRect();
       if (getComputedStyle(holder).display !== "inline" && (box.width <= 2 || box.height <= 2)) continue;
-      if (control.matches("h1, h2, h3, h4") && Number.parseFloat(getComputedStyle(holder).fontSize) > 20) continue;
       const own = holder.closest("[data-user-content], [translate=no]:not(html)");
-      for (const word of text.data.matchAll(/[\p{L}\p{M}\p{N}]{2,}/gu)) {
+      for (const word of text.data.matchAll(/[\p{L}\p{M}\p{N}]{2,}[.,:;!?…»”’)\]؟،؛۔।]*/gu)) {
         // Names of files and the like may break anywhere, a number may not.
-        if (/[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]/.test(word[0]) || (own && !/^\p{N}+$/u.test(word[0]))) continue;
+        if (/[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]/.test(word[0]) || (own && !/^[\p{N}\p{P}]+$/u.test(word[0]))) continue;
         const range = document.createRange();
         range.setStart(text, word.index);
         range.setEnd(text, word.index + word[0].length);
@@ -180,6 +206,136 @@ export async function torn(page: Page): Promise<string[]> {
       }
     }
     return [...found];
+  });
+}
+
+/**
+ * Text that is cut in the middle: by the edge of the window, or by a box that hides what sticks out of it.
+ * What is meant to be cut is cut in English, too: whoever asks compares the marks.
+ */
+export async function cut(page: Page): Promise<{ mark: string; what: string }[]> {
+  return page.evaluate(() => {
+    type Clip = { left: number; right: number; top: number; bottom: number; across: boolean; dots: boolean };
+    const found: { mark: string; what: string }[] = [];
+    const room = document.documentElement.clientWidth;
+    const open: Clip = { left: Number.NEGATIVE_INFINITY, right: Number.POSITIVE_INFINITY, top: Number.NEGATIVE_INFINITY, bottom: Number.POSITIVE_INFINITY, across: true, dots: false };
+    const moves = (value: string) => value === "auto" || value === "scroll";
+    const clips = new Map<Element, Clip>();
+    /** What every box from the page down to this one leaves to be seen. One that scrolls hides nothing for good. */
+    const clipOf = (box: Element): Clip => {
+      const known = clips.get(box);
+      if (known) return known;
+      let clip = open;
+      if (box !== document.body && box.parentElement) {
+        const css = getComputedStyle(box);
+        clip = css.position === "fixed" ? open : clipOf(box.parentElement);
+        const dots = clip.dots || css.textOverflow === "ellipsis" || css.webkitLineClamp !== "none";
+        const [x, y] = css.display === "inline" ? ["visible", "visible"] : [css.overflowX, css.overflowY];
+        if (dots !== clip.dots || x !== "visible" || y !== "visible") {
+          const edge = box.getBoundingClientRect();
+          clip = { ...clip, dots };
+          if (moves(x)) Object.assign(clip, { left: open.left, right: open.right, across: false });
+          else if (x !== "visible") Object.assign(clip, { left: Math.max(clip.left, edge.left), right: Math.min(clip.right, edge.right) });
+          if (moves(y)) Object.assign(clip, { top: open.top, bottom: open.bottom });
+          else if (y !== "visible") Object.assign(clip, { top: Math.max(clip.top, edge.top), bottom: Math.min(clip.bottom, edge.bottom) });
+        }
+      }
+      clips.set(box, clip);
+      return clip;
+    };
+    /** A copy for the eye, such as the mirror image of a headline: the same words stand beside it, and screen readers skip it. */
+    const copied = (holder: Element): boolean => {
+      const copy = holder.closest("[aria-hidden=true]");
+      const said = (from: Element) => (from.textContent ?? "").replace(/\s+/g, " ").trim();
+      if (!copy?.parentElement) return false;
+      return [...copy.parentElement.querySelectorAll("*")].some((one) => {
+        if (copy.contains(one) || one.closest("[aria-hidden=true]") || said(one) !== said(copy)) return false;
+        const box = one.getBoundingClientRect();
+        return box.width > 4 && box.height > 4;
+      });
+    };
+    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let text = walk.nextNode() as Text | null; text; text = walk.nextNode() as Text | null) {
+      const holder = text.parentElement;
+      // A drawing that is hidden from screen readers is decoration, such as a sheet of paper that lies half outside.
+      if (!holder || !text.data.trim() || holder.closest("script, style, noscript, textarea, select, canvas, .ld-lang, svg[aria-hidden=true]")) continue;
+      const clip = clipOf(holder);
+      if (clip.dots) continue;
+      const left = clip.across ? Math.max(clip.left, 0) : clip.left;
+      const right = clip.across ? Math.min(clip.right, room) : clip.right;
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      for (const line of range.getClientRects()) {
+        // Only what is partly there. What is out of sight altogether waits there on purpose.
+        if (line.width <= 3 || line.height <= 3 || Math.min(line.right, right) - Math.max(line.left, left) <= 3 || Math.min(line.bottom, clip.bottom) - Math.max(line.top, clip.top) <= 3) continue;
+        const beside = Math.max(line.right - right, left - line.left);
+        // The box of a line is higher than its letters.
+        const below = Math.max(line.bottom - clip.bottom, clip.top - line.top) - line.height * 0.24;
+        if (beside <= 3 && below <= 3) continue;
+        if (!holder.checkVisibility({ opacityProperty: true, visibilityProperty: true } as CheckVisibilityOptions) || copied(holder)) break;
+        const names: string[] = [];
+        for (let up: Element | null = holder; up && up !== document.body && names.length < 4; up = up.parentElement) {
+          names.push(up.tagName.toLowerCase() + (typeof up.className === "string" && up.className.trim() ? `.${up.className.trim().split(/\s+/)[0]}` : ""));
+        }
+        found.push({ mark: names.join(" < "), what: `“${text.data.trim().slice(0, 40)}” is cut, ${beside > 3 ? `${Math.round(beside)} px of its width` : `${Math.round(below)} px of its height`} (${names[0]})` });
+        break;
+      }
+    }
+    return found;
+  });
+}
+
+/**
+ * Lines of a large headline that run into each other: the tail of a g and the dots of an ü in the line below it.
+ * English has few letters that reach so far, so a tight headline looks right there.
+ */
+export async function clashes(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const pen = document.createElement("canvas").getContext("2d");
+    const found: string[] = [];
+    if (!pen) return found;
+    const signs = new Intl.Segmenter(document.documentElement.lang, { granularity: "grapheme" });
+    for (const head of document.querySelectorAll<HTMLElement>("h1, h2, h3")) {
+      if (Number.parseFloat(getComputedStyle(head).fontSize) < 24 || head.closest("[data-user-content], [translate=no]:not(html), svg")) continue;
+      if (!head.checkVisibility({ opacityProperty: true, visibilityProperty: true } as CheckVisibilityOptions)) continue;
+      // One that leans or is enlarged cannot be measured this way.
+      const frame = head.getBoundingClientRect();
+      if (Math.abs(frame.width / head.offsetWidth - 1) > 0.02 || Math.abs(frame.height / head.offsetHeight - 1) > 0.02) continue;
+      const all: { sign: string; left: number; right: number; line: number; up: number; down: number; size: number }[] = [];
+      const walk = document.createTreeWalker(head, NodeFilter.SHOW_TEXT);
+      for (let text = walk.nextNode() as Text | null; text; text = walk.nextNode() as Text | null) {
+        const holder = text.parentElement ?? head;
+        // Such as a copy that only keeps the place.
+        if (!holder.checkVisibility({ opacityProperty: true, visibilityProperty: true } as CheckVisibilityOptions)) continue;
+        const look = getComputedStyle(holder);
+        const size = Number.parseFloat(look.fontSize);
+        pen.font = `${look.fontStyle} ${look.fontWeight} ${look.fontSize} ${look.fontFamily}`;
+        for (const { segment, index } of signs.segment(text.data)) {
+          if (!segment.trim()) continue;
+          const range = document.createRange();
+          range.setStart(text, index);
+          range.setEnd(text, index + segment.length);
+          const box = range.getBoundingClientRect();
+          if (!box.width) continue;
+          const drawn = pen.measureText(look.textTransform === "uppercase" ? segment.toLocaleUpperCase(document.documentElement.lang) : segment);
+          const line = box.top + (box.height - drawn.fontBoundingBoxAscent - drawn.fontBoundingBoxDescent) / 2 + drawn.fontBoundingBoxAscent;
+          all.push({ sign: segment, left: box.left, right: box.right, line, up: drawn.actualBoundingBoxAscent, down: drawn.actualBoundingBoxDescent, size });
+        }
+      }
+      let worst = { by: 0, pair: "" };
+      for (const over of all) {
+        if (over.down < 0.03 * over.size) continue;
+        for (const under of all) {
+          const step = under.line - over.line;
+          if (step < 0.4 * over.size || step > 1.7 * over.size || Math.min(over.right, under.right) - Math.max(over.left, under.left) < 0.08 * over.size) continue;
+          const by = (over.down + under.up - step) / over.size;
+          if (by > worst.by) worst = { by, pair: `${over.sign} and ${under.sign}` };
+        }
+      }
+      // What lies over each other by more than that is meant to.
+      if (worst.by > 0.01 && worst.by < 0.35) found.push(`the lines of “${(head.innerText || "").replace(/\s+/g, " ").trim().slice(0, 40)}” touch (${worst.pair}, ${Math.round(worst.by * 100)} % of the size)`);
+    }
+    return found;
   });
 }
 

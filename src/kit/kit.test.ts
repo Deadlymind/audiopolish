@@ -1,18 +1,20 @@
 import { readdirSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { setDictionary } from "../i18n";
+import { isTranslated, plural, setDictionary, t, wordFor } from "../i18n";
 import { answers, appOf, apps, besidesOf, groups, kindsOf, originOf, takersOf } from "./apps";
 import { fromClassic, markOf } from "./classic";
 import { everyKey } from "./commands";
 import { callWords, languageOf, spoken } from "./early";
 import { readLetter, readTicket } from "./handoff";
 import { amend, back, begin, change, forward } from "./history";
+import { said } from "./i18n";
 import { accepts } from "./intake";
 import { Keeper, type News, type Shelf } from "./keep";
 import { matches, printed, type Stroke } from "./keys";
 import { Notes } from "./notes";
 import { fileName, readableSize } from "./save";
 import { find } from "./search";
+import { overlap, type Sign, sizeFor } from "./whole";
 
 const stroke = (key: string, held: Partial<Stroke> = {}): Stroke => ({ key, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, ...held });
 
@@ -619,6 +621,37 @@ describe("the saves of the classic design", () => {
   });
 });
 
+describe("a headline as large as its longest word allows", () => {
+  it("keeps its size where every word fits", () => {
+    expect(sizeFor(44, 288, 288)).toBe(44);
+    expect(sizeFor(44, 288, 288.4)).toBe(44);
+    expect(sizeFor(44, 0, 300)).toBe(44);
+  });
+  it("shrinks until the longest word fits, never more than a hair too far", () => {
+    for (const [size, room, width] of [[44, 288, 301], [42, 328, 471], [31.5, 200, 233]]) {
+      const next = sizeFor(size, room, width);
+      expect((width * next) / size).toBeLessThanOrEqual(room);
+      expect((width * (next + 0.11)) / size).toBeGreaterThan(room);
+    }
+  });
+  it("knows when the tail of one line stands on the dots of the next", () => {
+    // Letters of 100 px in lines 90 px apart: a g reaches 22 px down, an ü 76 px up, an x 52 px.
+    const sign = (left: number, line: number, up: number, down: number): Sign => ({ left, right: left + 50, line, up, down, size: 100 });
+    expect(overlap([sign(0, 100, 52, 22), sign(0, 190, 76, 1)])).toBeCloseTo(0.08);
+    expect(overlap([sign(0, 100, 52, 22), sign(0, 190, 52, 1)])).toBeCloseTo(-0.16);
+    // Side by side, two lines apart, or without a tail there is nothing to touch.
+    expect(overlap([sign(0, 100, 52, 22), sign(60, 190, 76, 1)])).toBe(-1);
+    expect(overlap([sign(0, 100, 52, 22), sign(0, 280, 76, 1)])).toBe(-1);
+    expect(overlap([sign(0, 100, 52, 1), sign(0, 190, 95, 1)])).toBe(-1);
+    expect(overlap([])).toBe(-1);
+  });
+  it("stays readable: beyond that a word has to break after all", () => {
+    expect(sizeFor(24, 100, 1000)).toBe(13.2);
+    expect(sizeFor(30, 100, 1000, 40)).toBe(20);
+    expect(sizeFor(72, 100, 1000)).toBe(20);
+  });
+});
+
 describe("search", () => {
   const list = ["Download PNG", "Copy PNG", "Undo", "Größe ändern"];
   const search = (query: string) => find(list, query, (one) => [one]);
@@ -631,5 +664,39 @@ describe("search", () => {
   it("does not mind accents", () => {
     expect(search("grosse")).toEqual([]);
     expect(search("andern")).toEqual(["Größe ändern"]);
+  });
+});
+
+describe("a translation that looks like an English text of the app", () => {
+  afterEach(() => setDictionary("en", {}));
+
+  it("is not translated once more", () => {
+    setDictionary("de", { Payment: "Rate", Rate: "Zins", "{count} payment": "{count} Rate", "{count} payments": "{count} Raten", Raten: "Zinsen", Off: "Aus" });
+    // Nobody has asked for it yet, so the page may still find the English word. The page's own asking does not count.
+    expect(wordFor("Payment")).toBe("Rate");
+    expect(isTranslated("Rate")).toBe(false);
+    expect(t("Payment")).toBe("Rate");
+    expect(isTranslated("Rate")).toBe(true);
+    expect(plural(2, "{count} payment", "{count} payments")).toBe("2 Raten");
+    expect(isTranslated("2 Raten")).toBe(true);
+    expect(t("Rate")).toBe("Zins");
+    expect(t("Off")).toBe("Aus");
+    expect(isTranslated("Zins") || isTranslated("Aus")).toBe(false);
+  });
+
+  it("is shown as it is in a message, which may also come in English", () => {
+    setDictionary("de", { Payment: "Rate", Rate: "Zins", Saved: "Gespeichert" });
+    expect(said("Saved")).toBe("Gespeichert");
+    expect(said("Payment")).toBe("Rate");
+    expect(said(t("Payment"))).toBe("Rate");
+    expect(said(said(t("Payment")))).toBe("Rate");
+    expect(said("Anything else")).toBe("Anything else");
+  });
+
+  it("is forgotten with the language", () => {
+    setDictionary("de", { Payment: "Rate", Rate: "Zins" });
+    t("Payment");
+    setDictionary("fr", { Payment: "Mensualité", Rate: "Taux" });
+    expect(isTranslated("Rate")).toBe(false);
   });
 });

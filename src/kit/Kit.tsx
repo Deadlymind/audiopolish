@@ -14,6 +14,7 @@ import { showPanel } from "./panels";
 import { setCurrentApp } from "./save";
 import { Shortcuts } from "./Shortcuts";
 import { Toasts } from "./toast";
+import { useWholeWords } from "./whole";
 import "./kit.css";
 
 /**
@@ -27,6 +28,7 @@ export function Kit({ app, pages, paletteKey = "mod+k" }: { app: string; pages: 
   setCurrentApp(app);
   useKitLanguage();
   useCommandKeys();
+  useWholeWords();
   useServiceWorker(!reading.test(usePathname()) || appOf(app)?.at === "/");
   useCommands([
     { id: "kit-palette", title: "", keys: [paletteKey, "mod+shift+p"], run: () => showPanel("palette"), whileWriting: true, onlyKeys: true },

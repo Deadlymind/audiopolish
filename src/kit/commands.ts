@@ -51,11 +51,17 @@ export function everyKey<T extends Listed>(commands: readonly T[]): T[] {
   });
 }
 
+/** Undo and redo, which the browser also does by itself in a field. */
+const isStep = (keys: string): boolean => /\bmod\b/i.test(keys) && /\+[zy]$/i.test(keys);
+/** Whether the app has had something of its own to take back since the page was opened. */
+let steps = false;
+
 const same = (a: readonly Listed[], b: readonly Listed[]) =>
   a.length === b.length && a.every((one, index) => one.id === b[index].id && one.title === b[index].title && String(one.keys) === String(b[index].keys));
 function refresh(): void {
   const next = collect();
   const keys = everyKey(everything());
+  steps ||= next.some((command) => command.run && command.when && keysOf(command).some(isStep));
   if (same(next, shown) && same(keys, printed)) return;
   shown = next;
   printed = keys;
@@ -105,6 +111,7 @@ export function runCommand(id: string): void {
 /** Fields that people move with the arrow keys. */
 const moved = "input:is([type=range], [type=radio])";
 const moving = /^(shift\+)?(left|right|up|down|home|end|pageup|pagedown)$/;
+const menus = '[popover="auto"]:popover-open, [popover=""]:popover-open';
 const pressed = "button, a, summary, input:is([type=checkbox], [type=radio], [type=color], [type=file]), [role=button], [role=checkbox], [role=radio], [role=switch], [role=tab], [role=option], [role^=menuitem]";
 
 /** Listens for the keys. Mounted once, by <Kit>. */
@@ -115,19 +122,29 @@ export function useCommandKeys(): void {
       const writing = isWriting(event.target);
       // An open dialog has the keyboard to itself.
       const dialog = document.querySelector("dialog:modal");
-      for (const command of collect()) {
-        if (!command.run) continue;
+      /** The keys of this command that were pressed, if it may answer them here. */
+      const meant = (command: Listed): string | undefined => {
         const hit = keysOf(command).find((keys) => matches(keys, event));
-        if (!hit) continue;
-        if (writing && !(command.whileWriting ?? hit.includes("mod"))) continue;
-        if (dialog && !(event.target instanceof Node && dialog.contains(event.target) && dialog.hasAttribute("data-commands"))) continue;
+        if (!hit) return undefined;
+        if (writing && !(command.whileWriting ?? hit.includes("mod"))) return undefined;
+        if (dialog && !(event.target instanceof Node && dialog.contains(event.target) && dialog.hasAttribute("data-commands"))) return undefined;
+        // Escape belongs to the menu that is open, and closes nothing but that.
+        if (/^esc(ape)?$/i.test(hit) && document.querySelector(menus)) return undefined;
         // Space and Enter belong to the button, switch or tab that has the focus. A slider leaves them free: playing goes on after a drag.
-        if (event.target instanceof HTMLElement && event.target.closest(hit === "space" || hit === "enter" ? pressed : moving.test(hit) ? moved : "none")) continue;
+        if (event.target instanceof HTMLElement && event.target.closest(hit === "space" || hit === "enter" ? pressed : moving.test(hit) ? moved : "none")) return undefined;
+        return hit;
+      };
+      for (const command of collect()) {
+        const hit = command.run && meant(command);
+        if (!hit) continue;
         event.preventDefault();
         // Held down, Space would play and pause in turn. Arrows, undo and zoom may repeat.
-        if (!(event.repeat && (hit === "space" || hit === "enter"))) command.run();
+        if (!(event.repeat && (hit === "space" || hit === "enter"))) command.run?.();
         return;
       }
+      // Nothing is left to take back, and the keys end here. The browser's own undo knows nothing of the texts
+      // that the app has put into the fields since then: it would add old letters to them.
+      if (steps && everything().some((command) => command.run && isStep(meant(command) ?? ""))) event.preventDefault();
     };
     window.addEventListener("keydown", press);
     return () => window.removeEventListener("keydown", press);

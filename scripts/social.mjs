@@ -172,6 +172,8 @@ function run() {
     return;
   }
   const copy = json("public/social/copy.json");
+  // Signs without a width only steer the lines of the share picture.
+  for (const [lang, text] of Object.entries(copy)) copy[lang] = String(text).replace(/[\u200b\u2060]/g, "");
   const dictionaries = {};
   for (const lang of languages) {
     if (typeof copy[lang] !== "string" || !copy[lang].trim()) throw Error("Missing social copy for " + lang);

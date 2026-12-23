@@ -4,10 +4,9 @@ import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import { type KeyboardEvent, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { languages } from "../app/language";
-import { t } from "../i18n";
 import { apps } from "./apps";
 import { keysOf, type Listed, runCommand, useCommandList, useKeyList } from "./commands";
-import { useKitText } from "./i18n";
+import { said, useKitText } from "./i18n";
 import { isApple, printed } from "./keys";
 import { Sheet, showPanel } from "./panels";
 import { currentApp } from "./save";
@@ -68,8 +67,8 @@ function Contents({ pages }: { pages: readonly Page[] }) {
     location.href = href;
   };
   const rows: Row[] = [
-    ...commands.flatMap(({ onlyKeys, run, ...command }: Listed) => (onlyKeys || !run ? [] : [{ id: command.id, title: t(command.title), group: command.group ? t(command.group) : k("Do"), keys: keysOf(command)[0], also: `${command.also ?? ""} ${command.title}`, run: () => runCommand(command.id) }])),
-    ...pages.map((page) => ({ id: `page-${page.href}`, title: t(page.title), group: k("Go to"), also: page.title, run: () => router.push(page.href) })),
+    ...commands.flatMap(({ onlyKeys, run, ...command }: Listed) => (onlyKeys || !run ? [] : [{ id: command.id, title: said(command.title), group: command.group ? said(command.group) : k("Do"), keys: keysOf(command)[0], also: `${command.also ?? ""} ${command.title}`, run: () => runCommand(command.id) }])),
+    ...pages.map((page) => ({ id: `page-${page.href}`, title: said(page.title), group: k("Go to"), also: page.title, run: () => router.push(page.href) })),
     { id: "k-theme", title: resolvedTheme === "dark" ? k("Switch to light colours") : k("Switch to dark colours"), group: k("Settings"), also: "theme dark light mode", run: () => setTheme(resolvedTheme === "dark" ? "light" : "dark") },
     { id: "k-keys", title: k("Keyboard shortcuts"), group: k("Settings"), keys: "?", also: "keys help", run: () => showPanel("keys") },
     { id: "k-apps", title: k("All Loadout apps"), group: k("Settings"), run: () => showPanel("apps") },

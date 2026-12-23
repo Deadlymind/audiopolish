@@ -911,6 +911,19 @@ body:has(.bench) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+/* Three modules side by side on a small tablet: the names of the readings need every pixel. */
+@media (min-width: 48rem) and (max-width: 62rem) {
+  .figures th,
+  .figures thead :is(td, th) {
+    font-size: 0.875rem;
+  }
+  .figures tr > :first-child {
+    padding-inline-start: 0.5rem;
+  }
+  .figures tr > :last-child {
+    padding-inline: 0.4rem 0.5rem;
+  }
+}
 @media (max-width: 75rem) {
   .bench {
     --beside: 19rem;

@@ -30,6 +30,28 @@ for (const [name, file] of all) {
   if (next !== text) writeFileSync(file, next);
 }
 
+// Each typeface comes with a stand-in: Arial, stretched to the width of that typeface, for the moment until it is there.
+// Browsers also took it for letters the typeface does not have, so Russian or Vietnamese stood in Arial up to 40 % too
+// large, and cut off at the top. It may only stand in for letters that the typeface itself brings.
+const styles = new Map([...all].filter(([name]) => name.endsWith(".css")).map(([, file]) => [file, readFileSync(file, "utf8")]));
+const face = /@font-face\s*\{([^{}]*)\}/g;
+const said = (rules, key) => rules.match(new RegExp(`(?:^|;)\\s*${key}\\s*:\\s*([^;]+)`))?.[1].trim().replace(/^["']|["']$/g, "");
+const letters = new Map();
+for (const text of styles.values()) {
+  for (const [, rules] of text.matchAll(face)) {
+    const name = said(rules, "font-family");
+    const range = said(rules, "unicode-range");
+    if (range && !name.endsWith(" Fallback")) letters.set(name, new Set([...(letters.get(name) ?? []), ...range.split(/\s*,\s*/)]));
+  }
+}
+for (const [file, text] of styles) {
+  const next = text.replace(face, (whole, rules) => {
+    const own = letters.get(said(rules, "font-family")?.replace(/ Fallback$/, ""));
+    return own && said(rules, "font-family").endsWith(" Fallback") && !said(rules, "unicode-range") ? whole.replace(/;?\s*\}$/, `;unicode-range:${[...own].join(",")}}`) : whole;
+  });
+  if (next !== text) writeFileSync(file, next);
+}
+
 // The start page of the tool, from the shared list of apps.
 const id = JSON.parse(readFileSync("package.json", "utf8")).name.replace("pdfkit-tools", "pdfkit");
 const list = readFileSync("src/kit/apps.ts", "utf8");
@@ -49,6 +71,9 @@ const shell = [...pages.map(pageAddress), ...[...wanted].filter((name) => !isMap
 // Fonts come in one file per alphabet. The ones a page needs are in the shell;
 // the others are kept as soon as a text uses them.
 const whole = [...all.keys()].filter((name) => name.startsWith("/_next/static/") && !wanted.has(name) && !isMap(name) && !/\.(woff2?|ttf|otf)$/.test(name) && !/_(ssg|build)Manifest|_clientMiddlewareManifest/.test(name));
+// What the router asks for on the way from page to page. Without it a browser that has no connection loads the next page
+// from the start, and all that only this visit knows is lost.
+const steps = pages.map((name) => name.replace(/\.html$/, ".txt")).filter((name) => all.has(name));
 // What the tool loads by itself while it runs, such as samples, word lists and workers.
 const own = [...all.keys()].filter((name) => /^\/(samples?|data|workers?|wasm|fonts|kit)\//.test(name) && !name.startsWith("/kit/locales/"));
 
@@ -58,8 +83,8 @@ const worker = readFileSync("scripts/sw.js", "utf8")
   .replace("@@RELEASE@@", release)
   .replace("@@ENTRY@@", entry)
   .replace("/*@@SHELL@@*/", () => lines(shell))
-  .replace("/*@@WHOLE@@*/", () => lines([...whole, ...own]));
+  .replace("/*@@WHOLE@@*/", () => lines([...whole, ...steps, ...own]));
 writeFileSync(path.join(out, "sw.js"), worker);
 
 const size = (names) => (names.reduce((sum, name) => sum + (all.has(name) ? statSync(all.get(name)).size : 0), 0) / 1e6).toFixed(1);
-console.log(`offline: ${shell.length} files to open every page (${size([...wanted])} MB), ${whole.length + own.length} more for the whole app (${size([...whole, ...own])} MB)`);
+console.log(`offline: ${shell.length} files to open every page (${size([...wanted])} MB), ${whole.length + steps.length + own.length} more for the whole app (${size([...whole, ...steps, ...own])} MB)`);

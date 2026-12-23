@@ -26,6 +26,7 @@ export const showChange = "@view-transition{navigation:auto;types:design}";
 const settle = `(function(here,keeps,links){try{
 var a=new URL(location.href),asked=a.searchParams.get("look"),isNew=here==="new",chosen=function(){return/loadout-look=new/.test(document.cookie)};
 if(!isNew&&links&&new RegExp(links).test(a.search+a.hash)){if(!asked){a.searchParams.set("look","new");location.replace(a.href);return}a.search="?look=classic";a.hash=""}
+if(!isNew&&links)addEventListener("hashchange",function(e){var u=new URL(e.newURL||location.href);if(new RegExp(links).test(u.search+u.hash)){u.searchParams.set("look","new");location.replace(u.href)}});
 if(asked){
 if((asked.indexOf("new")===0)!==isNew&&a.pathname!=="/"){a.pathname=a.pathname.replace(/[^/]+\\/?$/,"");location.replace(a.href);return}
 a.searchParams.delete("look");history.replaceState(history.state,"",a);
@@ -71,7 +72,8 @@ export const settles = (here: Design, keeps = false, links = ""): string => `${s
  * themselves, so that leaving the page loses nothing. Most do so a moment after the last key, so the button waits for that.
  *
  * `links` is for a classic design that cannot read the links people have shared from the new one: a regular expression
- * for what stands after ? or # in them. Such a link opens the new design for the visit, also when it was made without look=new.
+ * for what stands after ? or # in them. Such a link opens the new design for the visit, also when it was made without look=new,
+ * and also when it is pasted into the address of a page that is already open.
  */
 export function DesignArrives({ here, keeps = false, links }: { here: Design; keeps?: boolean; links?: string }) {
   // biome-ignore lint/security/noDangerouslySetInnerHtml: a fixed text, nothing from outside goes in

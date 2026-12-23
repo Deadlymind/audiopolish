@@ -7,6 +7,8 @@ import { Notes, type Write } from "./notes";
 const database = "loadout";
 const table = "drafts";
 const notes = new Notes(() => localStorage);
+/** How long the storage may take to open. */
+const patience = 15_000;
 
 /** What the database has not confirmed yet, the oldest first. */
 const running = new Set<Write>();
@@ -33,6 +35,8 @@ let settling: Promise<void> | undefined;
 function open(): Promise<IDBDatabase> {
   opening ??= new Promise((resolve, reject) => {
     const request = indexedDB.open(database, 1);
+    // Some browsers never answer. Then the page has to go on without the storage, and to say so.
+    setTimeout(() => reject(new Error("The storage on this device does not answer.")), patience);
     request.onupgradeneeded = () => request.result.createObjectStore(table);
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);

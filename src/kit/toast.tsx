@@ -5,7 +5,7 @@ import { type ReactNode, useEffect, useLayoutEffect, useRef, useState, useSyncEx
 import { createPortal } from "react-dom";
 import { t } from "../i18n";
 import { onEdit } from "./edits";
-import { useKitText } from "./i18n";
+import { said, useKitText } from "./i18n";
 
 export type ToastOptions = {
   id?: string;
@@ -93,11 +93,11 @@ const listen = (listener: () => void) => {
 };
 const none: readonly Item[] = [];
 /** Fixed texts of the app may come in English: they are looked up here. */
-const said = (text: ReactNode): ReactNode => (typeof text === "string" ? t(text) : text);
+const inWords = (text: ReactNode): ReactNode => (typeof text === "string" ? said(text) : text);
 
 /** On a phone a longer button goes below the text, so that the text keeps its room. */
 const isWide = ({ action }: Item): boolean => {
-  const label = action && said(action.label);
+  const label = action && inWords(action.label);
   return Boolean(action) && (typeof label !== "string" || label.length > 9);
 };
 
@@ -163,8 +163,8 @@ export function Toasts() {
           onPointerLeave={() => plan(item)}
         >
           <div className="k-toast-text">
-            <p>{said(item.text)}</p>
-            {item.description ? <p className="k-toast-more">{said(item.description)}</p> : null}
+            <p>{inWords(item.text)}</p>
+            {item.description ? <p className="k-toast-more">{inWords(item.description)}</p> : null}
             {item.more}
           </div>
           {item.action ? (
@@ -177,7 +177,7 @@ export function Toasts() {
                 if (items.includes(item)) dismiss(item.id);
               }}
             >
-              {said(item.action.label)}
+              {inWords(item.action.label)}
             </button>
           ) : null}
           <button type="button" className="k-icon-button" aria-label={k("Close")} onClick={() => dismiss(item.id)}>

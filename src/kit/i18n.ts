@@ -2,6 +2,7 @@
 // The kit's own words. They live apart from the app's dictionary, so that all
 // 47 apps share one translation of them.
 import { useEffect, useSyncExternalStore } from "react";
+import { isTranslated, t } from "../i18n";
 import { useLocale } from "../use-locale";
 import { takeWords, type Words } from "./early";
 
@@ -43,6 +44,12 @@ export function k(text: string, values?: Record<string, string | number>): strin
   const found = words[text] ?? text;
   return values ? found.replace(/\{(\w+)\}/g, (whole, name: string) => (name in values ? String(values[name]) : whole)) : found;
 }
+
+/**
+ * A text of the app that came in English or has been translated already. What is translated is not looked up once more:
+ * "Payment" is "Rate" in German, and the English "Rate" is "Zins".
+ */
+export const said = (text: string): string => (isTranslated(text) ? text : t(text));
 
 /** `k`, for components: they show the new words when the language changes. */
 export function useKitText(): typeof k {
