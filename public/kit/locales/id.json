@@ -145,5 +145,7 @@
   "Not every file could be opened.": "Tidak semua file dapat dibuka.",
   "Left out: {names}": "Dilewati: {names}",
   "Only {name} was opened.": "Hanya {name} yang dibuka.",
-  "This app takes one file at a time.": "Aplikasi ini membuka satu file setiap kali."
+  "This app takes one file at a time.": "Aplikasi ini membuka satu file setiap kali.",
+  "You also changed this in the classic design.": "Anda juga mengubah ini di desain klasik.",
+  "Open that version": "Buka versi itu"
 }

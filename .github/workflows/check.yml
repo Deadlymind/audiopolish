@@ -1,10 +1,10 @@
-# Checks every branch except main: code, unit tests, the built site in a real
+# Checks the work on the new design: code, unit tests, the built site in a real
 # browser, and pictures of every page. Publishing is a separate workflow.
 name: Check
 
 on:
   push:
-    branches-ignore: [main]
+    branches-ignore: [main, two-designs, new-design]
   pull_request:
   workflow_dispatch:
 

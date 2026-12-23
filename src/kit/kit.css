@@ -37,6 +37,10 @@
 :where(html[lang="ja"]) :where(h1, h2, h3, h4) {
   word-break: auto-phrase;
 }
+/* The words of the visitor's language are on their way, for 800 ms at most: see early.ts. */
+html[data-arriving] body {
+  opacity: 0;
+}
 
 /* Sheets */
 html:has(.k-sheet[open]) {

@@ -138,7 +138,7 @@
   "The language and the theme you chose.": "你选择的语言和主题。",
   "The pages themselves, so that they open without a connection.": "页面本身，以便断网时也能打开。",
   "What the web server sees": "网页服务器能看到什么",
-  "Opening a page is a request to a web server, and like every web server it sees the network address the request comes from. AudioPolish sets no cookies and contains no statistics and no advertising.": "打开页面就是向网页服务器发出请求，和所有服务器一样，它能看到请求来自哪个网络地址。AudioPolish 不设置 Cookie，没有统计，也没有广告。",
+  "Opening a page is a request to a web server, and like every web server it sees the network address the request comes from. AudioPolish contains no statistics, no advertising and no tracking cookies.": "打开页面就是向网页服务器发出请求，和所有服务器一样，它能看到请求来自哪个网络地址。AudioPolish 没有统计，没有广告，也没有跟踪 Cookie。",
   "What is in the files you save": "你保存的文件里有什么",
   "The sound and nothing else. Names, places and dates that were written into the original file are not copied into the new one. Listen once more before you share a recording: people in the background are still people.": "只有声音。原文件中写入的姓名、地点和日期不会复制到新文件。分享录音前请再听一遍：背景里的人也是活生生的人。",
   "Clear saved work": "清除已保存的内容",

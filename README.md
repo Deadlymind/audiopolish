@@ -22,9 +22,13 @@ It works with mouse, touch and keyboard (press `?` for the shortcuts, Ctrl K for
 
 How long a recording can be depends on the memory of the device: an hour in mono or half an hour in stereo on a computer with 8 GB, about a quarter of that on a small phone.
 
+## Two designs
+
+Two designs of this app live at the same address: the classic one, which visitors see first, and this new one. The button in the header changes between them, and a cookie remembers the choice. The branch `new-design` holds the finished state of the new design, [`main`](https://github.com/Deadlymind/audiopolish/tree/main) the classic one. `.github/workflows/publish.yml` on `main` builds both and publishes them together, and `src/design/` explains how the change works.
+
 ## Privacy
 
-The app is a folder of static files. There is no server that could receive a recording, no account, no statistics and no cookies. The open recording and its settings stay in the storage of your browser until you open another one or clear them on the [privacy page](https://audiopolish.deadlymind.com/privacy/).
+The app is a folder of static files. There is no server that could receive a recording, no account and no statistics. The open recording and its settings stay in the storage of your browser until you open another one or clear them on the [privacy page](https://audiopolish.deadlymind.com/privacy/). The one cookie there is remembers the design if you change it.
 
 ## How it is built
 
@@ -39,6 +43,7 @@ src/tool/      The editor
 src/batch/     Many files
 src/app/       Pages, metadata and languages
 src/kit/       Shared by all Loadout apps: palette, storage, files, sending work between apps
+src/design/    The button that changes between the two designs
 e2e/           Tests that use the built site in a real browser
 ```
 
@@ -62,6 +67,6 @@ npm run check    # lint, types, unit tests and the static build in out/
 npm run e2e      # the built site in a real browser, after npm run build
 ```
 
-A push to `main` runs `npm run check` on GitHub and publishes the site.
+GitHub checks every push to `flagship`. A push to `main` builds and tries both designs and publishes the site.
 
 AudioPolish is part of [Loadout](https://deadlymind.com/en/loadout), a set of free tools that run in the browser.

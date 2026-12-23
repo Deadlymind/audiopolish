@@ -138,7 +138,7 @@
   "The language and the theme you chose.": "اللغة والمظهر اللذان اخترتهما.",
   "The pages themselves, so that they open without a connection.": "الصفحات نفسها، كي تُفتح دون اتصال.",
   "What the web server sees": "ما يراه خادم الويب",
-  "Opening a page is a request to a web server, and like every web server it sees the network address the request comes from. AudioPolish sets no cookies and contains no statistics and no advertising.": "فتح صفحة هو طلب إلى خادم ويب، وككل خادم ويب فإنه يرى عنوان الشبكة الذي يأتي منه الطلب. لا يضع AudioPolish ملفات تعريف ارتباط، ولا يحتوي على إحصاءات ولا إعلانات.",
+  "Opening a page is a request to a web server, and like every web server it sees the network address the request comes from. AudioPolish contains no statistics, no advertising and no tracking cookies.": "فتح صفحة هو طلب إلى خادم ويب، وككل خادم ويب فإنه يرى عنوان الشبكة الذي يأتي منه الطلب. لا يحتوي AudioPolish على إحصاءات ولا إعلانات ولا ملفات تعريف ارتباط للتتبّع.",
   "What is in the files you save": "ما تحتويه الملفات التي تحفظها",
   "The sound and nothing else. Names, places and dates that were written into the original file are not copied into the new one. Listen once more before you share a recording: people in the background are still people.": "الصوت ولا شيء غيره. الأسماء والأماكن والتواريخ المكتوبة في الملف الأصلي لا تُنسخ إلى الجديد. استمع مرة أخرى قبل أن تشارك تسجيلًا: من في الخلفية أناس أيضًا.",
   "Clear saved work": "مسح العمل المحفوظ",

@@ -138,7 +138,7 @@
   "The language and the theme you chose.": "La lingua e il tema che hai scelto.",
   "The pages themselves, so that they open without a connection.": "Le pagine stesse, perché si aprano senza connessione.",
   "What the web server sees": "Cosa vede il server web",
-  "Opening a page is a request to a web server, and like every web server it sees the network address the request comes from. AudioPolish sets no cookies and contains no statistics and no advertising.": "Aprire una pagina è una richiesta a un server web, che come ogni server web vede l’indirizzo di rete da cui arriva. AudioPolish non imposta cookie e non contiene statistiche né pubblicità.",
+  "Opening a page is a request to a web server, and like every web server it sees the network address the request comes from. AudioPolish contains no statistics, no advertising and no tracking cookies.": "Aprire una pagina è una richiesta a un server web, che come ogni server web vede l’indirizzo di rete da cui arriva. AudioPolish non contiene statistiche, né pubblicità, né cookie di tracciamento.",
   "What is in the files you save": "Cosa c’è nei file che salvi",
   "The sound and nothing else. Names, places and dates that were written into the original file are not copied into the new one. Listen once more before you share a recording: people in the background are still people.": "Il suono e nient’altro. Nomi, luoghi e date scritti nel file originale non vengono copiati nel nuovo. Riascolta prima di condividere una registrazione: le persone sullo sfondo restano persone.",
   "Clear saved work": "Cancella il lavoro salvato",

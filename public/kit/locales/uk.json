@@ -145,5 +145,7 @@
   "Not every file could be opened.": "Не всі файли вдалося відкрити.",
   "Left out: {names}": "Пропущено: {names}",
   "Only {name} was opened.": "Відкрито лише {name}.",
-  "This app takes one file at a time.": "Застосунок відкриває по одному файлу."
+  "This app takes one file at a time.": "Застосунок відкриває по одному файлу.",
+  "You also changed this in the classic design.": "Ви змінювали це й у класичному дизайні.",
+  "Open that version": "Відкрити ту версію"
 }

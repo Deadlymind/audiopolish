@@ -1,0 +1,121 @@
+/* The button that changes the design. It sits next to the language button and looks like it: see language.css.
+   Its words show where the headers have room for them in all languages. The classic design is the one people
+   see first, so it says "New design" on more screens and marks the button with a dot on the others. */
+.ld-lang.ld-design {
+  color: inherit;
+  text-decoration: none;
+}
+.ld-design span {
+  display: none;
+  white-space: nowrap;
+}
+html:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"]) .ld-design span {
+  font-family: "Loadout Script", system-ui, sans-serif;
+}
+.ld-design[data-design="new"]::after {
+  content: "";
+  position: absolute;
+  top: 7px;
+  inset-inline-end: 7px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--brand, var(--primary, var(--accent, currentColor)));
+}
+@media (min-width: 1240px) {
+  .ld-lang.ld-design[data-design="new"] {
+    gap: 6px;
+    padding-inline: 10px 12px;
+    border: 1px solid color-mix(in srgb, currentColor 26%, transparent);
+  }
+  .ld-design[data-design="new"] span {
+    display: inline;
+  }
+  .ld-design[data-design="new"]::after {
+    content: none;
+  }
+}
+@media (min-width: 1400px) {
+  .ld-lang.ld-design[data-design="classic"] {
+    gap: 6px;
+    padding-inline: 10px 12px;
+    border: 1px solid color-mix(in srgb, currentColor 26%, transparent);
+  }
+  .ld-design[data-design="classic"] span {
+    display: inline;
+  }
+}
+/* On a tablet the classic headers are full in some languages. The button takes its room from the gaps, from the
+   word on the language button, which phones do without as well, and from the arrows on buttons. */
+@media (min-width: 721px) and (max-width: 900px) {
+  header:has([data-design="new"]) .ld-lang {
+    min-width: 32px;
+    padding-inline: 4px;
+  }
+  header:has([data-design="new"]) .ld-lang span,
+  header:has([data-design="new"]) a > .lucide-arrow-right {
+    display: none;
+  }
+  header:has([data-design="new"]) nav a {
+    padding-inline: 6px;
+  }
+  header :has(> nav):has([data-design="new"]) {
+    column-gap: 10px;
+  }
+}
+/* Outside English the classic header may break words anywhere. On a tablet that tore "Возможност/и" apart. */
+@media (min-width: 721px) and (max-width: 1100px) {
+  html:not([lang="en"]) body header:has([data-design="new"]) :is(a, button):not([aria-label]) {
+    overflow-wrap: break-word;
+  }
+  header:has([data-design="new"]) :has(> nav) > a {
+    flex-shrink: 0;
+  }
+}
+html[dir="rtl"] .ld-lang.ld-design {
+  direction: rtl;
+}
+.ld-design-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: start;
+}
+@media print {
+  .ld-design-row {
+    display: none !important;
+  }
+}
+
+/* The other design opens like a lens, from the corner where the button is. arrive.tsx asks for it. */
+@media (prefers-reduced-motion: no-preference) {
+  html:active-view-transition-type(design)::view-transition-group(root) {
+    animation-duration: 0.75s;
+  }
+  html:active-view-transition-type(design)::view-transition-old(root) {
+    animation: none;
+  }
+  html:active-view-transition-type(design)::view-transition-new(root) {
+    animation: ld-design-opens 0.75s cubic-bezier(0.5, 0, 0.1, 1) both;
+    mix-blend-mode: normal;
+  }
+  html[dir="rtl"]:active-view-transition-type(design)::view-transition-new(root) {
+    animation-name: ld-design-opens-rtl;
+  }
+}
+@keyframes ld-design-opens {
+  from {
+    clip-path: circle(0 at 82% 28px);
+  }
+  to {
+    clip-path: circle(150vmax at 82% 28px);
+  }
+}
+@keyframes ld-design-opens-rtl {
+  from {
+    clip-path: circle(0 at 18% 28px);
+  }
+  to {
+    clip-path: circle(150vmax at 18% 28px);
+  }
+}

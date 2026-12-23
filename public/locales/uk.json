@@ -138,7 +138,7 @@
   "The language and the theme you chose.": "Вибрані вами мову й тему.",
   "The pages themselves, so that they open without a connection.": "Самі сторінки, щоб вони відкривалися без зв’язку.",
   "What the web server sees": "Що бачить вебсервер",
-  "Opening a page is a request to a web server, and like every web server it sees the network address the request comes from. AudioPolish sets no cookies and contains no statistics and no advertising.": "Відкриття сторінки — це запит до вебсервера, і, як будь-який вебсервер, він бачить мережеву адресу, з якої надійшов запит. AudioPolish не ставить cookie, у ньому немає ні статистики, ні реклами.",
+  "Opening a page is a request to a web server, and like every web server it sees the network address the request comes from. AudioPolish contains no statistics, no advertising and no tracking cookies.": "Відкриття сторінки — це запит до вебсервера, і, як будь-який вебсервер, він бачить мережеву адресу, з якої надійшов запит. В AudioPolish немає ні статистики, ні реклами, ні файлів cookie для відстеження.",
   "What is in the files you save": "Що всередині збережених файлів",
   "The sound and nothing else. Names, places and dates that were written into the original file are not copied into the new one. Listen once more before you share a recording: people in the background are still people.": "Тільки звук. Імена, місця та дати, записані в оригінальному файлі, у новий не копіюються. Перш ніж ділитися записом, прослухайте його ще раз: люди на задньому плані все одно люди.",
   "Clear saved work": "Очистити збережене",

@@ -145,5 +145,7 @@
   "Not every file could be opened.": "Không phải tệp nào cũng mở được.",
   "Left out: {names}": "Đã bỏ qua: {names}",
   "Only {name} was opened.": "Chỉ mở {name}.",
-  "This app takes one file at a time.": "Ứng dụng này mỗi lần mở một tệp."
+  "This app takes one file at a time.": "Ứng dụng này mỗi lần mở một tệp.",
+  "You also changed this in the classic design.": "Bạn cũng đã thay đổi nội dung này trong giao diện cổ điển.",
+  "Open that version": "Mở phiên bản đó"
 }

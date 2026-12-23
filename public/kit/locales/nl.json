@@ -145,5 +145,7 @@
   "Not every file could be opened.": "Niet alle bestanden konden worden geopend.",
   "Left out: {names}": "Overgeslagen: {names}",
   "Only {name} was opened.": "Alleen {name} is geopend.",
-  "This app takes one file at a time.": "Deze app opent één bestand tegelijk."
+  "This app takes one file at a time.": "Deze app opent één bestand tegelijk.",
+  "You also changed this in the classic design.": "Je hebt dit ook in het klassieke ontwerp gewijzigd.",
+  "Open that version": "Die versie openen"
 }

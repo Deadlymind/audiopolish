@@ -1,3 +1,4 @@
+import { DesignNote } from "@/design/DesignSwitch";
 import { pageMetadata } from "../product";
 import { ClearWork } from "./ClearWork";
 import "../reading.css";
@@ -25,7 +26,8 @@ export default function Page() {
         <section>
           <h2>What the web server sees</h2>
           <div>
-            <p>Opening a page is a request to a web server, and like every web server it sees the network address the request comes from. AudioPolish sets no cookies and contains no statistics and no advertising.</p>
+            <p>Opening a page is a request to a web server, and like every web server it sees the network address the request comes from. AudioPolish contains no statistics, no advertising and no tracking cookies.</p>
+            <DesignNote />
           </div>
         </section>
         <section>

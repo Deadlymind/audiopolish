@@ -1,7 +1,8 @@
 // Takes pictures of the pages for people to look at. Nothing here can fail a
 // release; it only fills e2e/.shots.
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { type Browser, type Page, test } from "@playwright/test";
+import { appOf } from "../src/kit/apps";
 import { nameOf, routes, settle, type Size, sizes, type Theme } from "./site";
 
 const folder = "e2e/.shots";
@@ -69,4 +70,36 @@ for (const route of pages) {
     }
     await take(browser, route, "tablet", "light", name);
   });
+}
+
+// The home page and the tool in languages with long words, with other letters and from right to left, side by side.
+const tongues = ["de", "ru", "ar", "hi", "ja", "ko"];
+const id = (JSON.parse(readFileSync("package.json", "utf8")).name as string).replace("pdfkit-tools", "pdfkit");
+const places = wanted ? [] : [...new Set(["/", appOf(id)?.at ?? "/"])];
+for (const route of places) {
+  const name = route === "/" ? "home" : "tool";
+  for (const size of ["desktop", "phone"] as const) {
+    test(`pictures of ${name} in ${tongues.length} languages, ${size}`, async ({ browser }) => {
+      test.setTimeout(120_000);
+      mkdirSync(folder, { recursive: true });
+      const { width, height } = sizes[size];
+      const shown = size === "desktop" ? 640 : 316;
+      const parts: string[] = [];
+      for (const lang of tongues) {
+        const context = await browser.newContext({ viewport: { width, height }, hasTouch: size === "phone", isMobile: size === "phone", locale: "en-US", serviceWorkers: "block" });
+        const page = await context.newPage();
+        await page.goto(`${route}?lang=${lang}`);
+        await page.waitForFunction((code) => document.documentElement.lang === code, lang);
+        await settle(page, 900);
+        const picture = await page.screenshot({ type: "jpeg", quality: 82 });
+        await context.close();
+        parts.push(`<figure style="margin:0;font:14px sans-serif;color:#fff">${lang}<img style="display:block;width:${shown}px" src="data:image/jpeg;base64,${picture.toString("base64")}"></figure>`);
+      }
+      const page = await browser.newPage({ viewport: { width: size === "desktop" ? 3 * 652 + 12 : 6 * 328 + 12, height: 400 } });
+      await page.setContent(`<body style="margin:0;background:#5b606b;display:flex;flex-wrap:wrap;gap:12px;padding:12px">${parts.join("")}</body>`);
+      await page.waitForTimeout(150);
+      await page.screenshot({ path: `${folder}/tongues.${name}.${size}.jpg`, type: "jpeg", quality: 84, fullPage: true });
+      await page.close();
+    });
+  }
 }

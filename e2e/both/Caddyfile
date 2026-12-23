@@ -1,0 +1,74 @@
+# The rules of the live web server, for trying both designs before they are published.
+# {$HOST} is the address of the app. OTHER plays a second Loadout app with the same files.
+{
+	admin off
+	persist_config off
+	auto_https disable_redirects
+	skip_install_trust
+}
+
+(app) {
+	root * /srv/sites/{args[0]}/current
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		Content-Security-Policy "frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'"
+		-Server
+	}
+
+	# Next.js names these files after their content, so they never change.
+	@hashed path /_next/static/*
+	header @hashed Cache-Control "public, max-age=31536000, immutable"
+	@pages not path /_next/static/*
+	header @pages Cache-Control "no-cache"
+
+	# /faq is /faq/index.html in most apps and /faq.html in the older ones.
+	# Language links must also work for preview crawlers without JavaScript.
+	# Fall back to the base release during a rollout or for unknown codes.
+	map {query.lang} {ldprefix} {
+		~^(fr|ar|tr|es|de|it|pt|nl|pl|ru|uk|hi|bn|id|vi|ja|ko|zh|ur)$ /_localized/${1}
+		default ""
+	}
+
+	# An app can have two designs: the classic one, and the new one in the folder _new.
+	# The button in its header asks for one in the address, and a cookie remembers it.
+	# No cookie: the classic design. What only the new one has is found last.
+	map {query.look}{http.request.cookie.loadout-look} {look} {
+		~^new /_new
+		default ""
+	}
+	header @pages +Vary Cookie
+	@kept query look=new-kept
+	header @kept +Set-Cookie "loadout-look=new; Path=/; Domain=deadlymind.com; Max-Age=31536000; SameSite=Lax; Secure"
+	@visit query look=new
+	header @visit +Set-Cookie "loadout-look=new-visit; Path=/; SameSite=Lax; Secure"
+	@classic query look=classic
+	header @classic {
+		+Set-Cookie "loadout-look=; Path=/; Max-Age=0"
+		+Set-Cookie "loadout-look=; Path=/; Domain=deadlymind.com; Max-Age=0"
+	}
+	@second path /_new /_new/*
+	redir @second /?look=new
+
+	try_files {look}{ldprefix}{path}/index.html {look}{ldprefix}{path}.html {look}{ldprefix}{path} {look}{path} {look}{path}/index.html {look}{path}.html {ldprefix}{path}/index.html {ldprefix}{path}.html {path} {path}/index.html {path}.html /_new{path} /_new{path}/index.html /_new{path}.html
+	file_server
+
+	handle_errors {
+		root * /srv/sites/{args[0]}/current
+		@missing expression `{err.status_code} == 404`
+		handle @missing {
+			try_files {look}{ldprefix}/404.html {look}/404.html {ldprefix}/404.html /404.html
+			file_server {
+				status 404
+			}
+		}
+		respond "{err.status_code} {err.status_text}" {err.status_code}
+	}
+}
+
+https://{$HOST}:8443, https://{$OTHER}:8443 {
+	tls internal
+	import app app
+}

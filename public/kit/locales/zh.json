@@ -145,5 +145,7 @@
   "Not every file could be opened.": "部分文件无法打开。",
   "Left out: {names}": "已跳过：{names}",
   "Only {name} was opened.": "只打开了 {name}。",
-  "This app takes one file at a time.": "此应用一次只能打开一个文件。"
+  "This app takes one file at a time.": "此应用一次只能打开一个文件。",
+  "You also changed this in the classic design.": "您在经典设计中也改过这份内容。",
+  "Open that version": "打开那个版本"
 }

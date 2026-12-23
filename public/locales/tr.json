@@ -138,7 +138,7 @@
   "The language and the theme you chose.": "Seçtiğiniz dil ve tema.",
   "The pages themselves, so that they open without a connection.": "Bağlantısız açılabilsinler diye sayfaların kendisi.",
   "What the web server sees": "Web sunucusu neyi görür",
-  "Opening a page is a request to a web server, and like every web server it sees the network address the request comes from. AudioPolish sets no cookies and contains no statistics and no advertising.": "Bir sayfayı açmak web sunucusuna bir istektir ve her web sunucusu gibi o da isteğin geldiği ağ adresini görür. AudioPolish çerez koymaz; istatistik ve reklam içermez.",
+  "Opening a page is a request to a web server, and like every web server it sees the network address the request comes from. AudioPolish contains no statistics, no advertising and no tracking cookies.": "Bir sayfayı açmak web sunucusuna bir istektir ve her web sunucusu gibi o da isteğin geldiği ağ adresini görür. AudioPolish istatistik, reklam ve izleme çerezi içermez.",
   "What is in the files you save": "Kaydettiğiniz dosyalarda ne var",
   "The sound and nothing else. Names, places and dates that were written into the original file are not copied into the new one. Listen once more before you share a recording: people in the background are still people.": "Yalnızca ses. Orijinal dosyaya yazılmış adlar, yerler ve tarihler yenisine kopyalanmaz. Bir kaydı paylaşmadan önce bir daha dinleyin: arka plandaki insanlar da insandır.",
   "Clear saved work": "Kayıtlı çalışmaları temizle",

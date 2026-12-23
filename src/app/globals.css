@@ -402,7 +402,7 @@ canvas {
   display: grid;
   margin-block-start: 1rem;
 }
-.drawer nav a {
+.drawer :is(nav a, .ld-design-row) {
   padding: 0.9rem 0.6rem;
   border-block-end: 1px solid var(--groove);
   font-size: 1.25rem;
@@ -434,6 +434,28 @@ canvas {
     display: inline-flex;
   }
 }
+/* In these three the links fill the row. They stand closer, and the design button keeps to its icon. */
+html:is([lang="ru"], [lang="uk"], [lang="vi"]) .top .pages a {
+  padding-inline: 0.5rem;
+}
+html:is([lang="ru"], [lang="uk"], [lang="vi"]) .tools .ld-design {
+  padding-inline: 7px;
+  border: 0;
+}
+html:is([lang="ru"], [lang="uk"], [lang="vi"]) .tools .ld-design span {
+  display: none;
+}
+/* On a phone the design button is a row in the menu, after the pages. */
+@media (max-width: 45rem) {
+  .tools .ld-design {
+    display: none;
+  }
+}
+@media (min-width: 45.01rem) {
+  .drawer .ld-design-row {
+    display: none;
+  }
+}
 @media (max-width: 30rem) {
   .top > div {
     min-height: 3.5rem;
@@ -457,11 +479,20 @@ canvas {
 @media (min-width: 79.9rem) {
   body:has(.bench, .batch) .k-toasts:not([popover]) {
     inset-block: 0.5rem auto;
-    inset-inline: 13rem 39.5rem;
+    inset-inline: 13rem 42.5rem;
   }
   /* The same links take more room in other languages. */
   html:not([lang="en"]) body:has(.bench, .batch) .k-toasts:not([popover]) {
-    inset-inline-end: 46rem;
+    inset-inline-end: 48.5rem;
+  }
+}
+/* From here on the design button shows its name. */
+@media (min-width: 1400px) {
+  body:has(.bench, .batch) .k-toasts:not([popover]) {
+    inset-inline-end: 48.5rem;
+  }
+  html:not([lang="en"]) body:has(.bench, .batch) .k-toasts:not([popover]) {
+    inset-inline-end: 56rem;
   }
 }
 

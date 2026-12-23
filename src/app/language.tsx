@@ -3,6 +3,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { Languages } from "lucide-react";
 import { normalizeKey, t, setDictionary } from "@/i18n";
+import { languageOf, showPage, takeWords } from "@/kit/early";
 import { useLocale } from "@/use-locale";
 import "./language.css";
 
@@ -67,13 +68,41 @@ const hint: Record<Locale, string> = {
   zh: "语言",
   ur: "زبان",
 };
-function preference(): Locale {
-  const query = code(new URLSearchParams(location.search).get("lang"));
-  if (query) return query;
+/**
+ * The language to begin with. It counts as chosen when the address names it or somebody picked it here.
+ * The language of the browser does not: then the address stays as it is, and whoever gets a link reads their own.
+ */
+function preference(): { lang: Locale; chosen: boolean } {
+  let picked: string | null = null;
   try {
-    return code(localStorage.getItem(key)) || "en";
+    picked = localStorage.getItem(key);
+  } catch {}
+  const query = code(new URLSearchParams(location.search).get("lang"));
+  return {
+    lang:
+      code(languageOf(location.search, picked, navigator.languages ?? [])) ||
+      "en",
+    chosen: Boolean(query || code(picked)),
+  };
+}
+async function load(lang: Locale): Promise<Dictionary> {
+  const response = await fetch("/locales/" + lang + ".json", {
+    credentials: "omit",
+  });
+  if (!response.ok) throw Error();
+  return (await response.json()) as Dictionary;
+}
+/** A first failure may be a hiccup, or the page is just being left: nobody needs to hear of that. */
+async function wordsOf(lang: Locale): Promise<Dictionary> {
+  const checked = (map: Dictionary) => {
+    if (!map || typeof map !== "object" || Array.isArray(map)) throw Error();
+    return map;
+  };
+  try {
+    return checked(await (takeWords("app", lang) ?? load(lang)));
   } catch {
-    return "en";
+    await new Promise((resolve) => setTimeout(resolve, 900));
+    return checked(await load(lang));
   }
 }
 function request(lang: Locale) {
@@ -145,7 +174,7 @@ const failure = {
     "Cerrar",
   ],
   de: [
-    "Die Sprache konnte nicht geladen werden. Prüfe deine Verbindung und versuche es erneut.",
+    "Die Sprache konnte nicht geladen werden. Bitte die Verbindung prüfen und noch einmal versuchen.",
     "Schließen",
   ],
   it: [
@@ -189,6 +218,28 @@ const failure = {
     "زبان لوڈ نہیں ہو سکی۔ اپنا کنکشن چیک کریں اور دوبارہ کوشش کریں۔",
     "بند کریں",
   ],
+};
+const again: Record<Locale, string> = {
+  en: "Try again",
+  fr: "Réessayer",
+  ar: "إعادة المحاولة",
+  tr: "Tekrar dene",
+  es: "Reintentar",
+  de: "Erneut versuchen",
+  it: "Riprova",
+  pt: "Tentar novamente",
+  nl: "Opnieuw proberen",
+  pl: "Spróbuj ponownie",
+  ru: "Повторить",
+  uk: "Повторити",
+  hi: "फिर कोशिश करें",
+  bn: "আবার চেষ্টা করুন",
+  id: "Coba lagi",
+  vi: "Thử lại",
+  ja: "再試行",
+  ko: "다시 시도",
+  zh: "重试",
+  ur: "دوبارہ کوشش کریں",
 };
 
 export const localized = t;
@@ -255,9 +306,12 @@ export function LanguageRuntime() {
   }, [pathname]);
   const [failed, setFailed] = useState<Locale | null>(null);
   useEffect(() => {
+    const start = preference();
     let ticket = 0,
       active = true,
       current: Locale = "en",
+      { chosen } = start,
+      missing: Locale | undefined,
       words: Dictionary = Object.create(null);
     const entries = new WeakMap<Node, Map<string, Copy>>();
     function render(node: Node, attr: string, value: string) {
@@ -405,65 +459,66 @@ export function LanguageRuntime() {
       let map: Dictionary = {};
       if (lang !== "en") {
         try {
-          const response = await fetch(
-            "/locales/" + lang + ".json?v=20261222-4",
-            { credentials: "omit" },
-          );
-          if (!response.ok) throw Error();
-          map = await response.json();
-          if (!map || typeof map !== "object" || Array.isArray(map))
-            throw Error();
+          map = await wordsOf(lang);
         } catch {
           if (!active || id !== ticket) return;
+          // What was chosen stays chosen. The next page tries again, and so does this one once the connection is back.
+          missing = lang;
           setFailed(lang);
-          try {
-            localStorage.setItem(key, current);
-          } catch {}
-          syncAddress(current);
           notify(current);
+          showPage();
           return;
         }
       }
       if (!active || id !== ticket) return;
+      missing = undefined;
       setFailed(null);
       observer.disconnect();
       try {
         words = Object.assign(Object.create(null), map);
         setDictionary(lang, words);
         current = lang;
-        syncAddress(lang);
+        if (chosen) syncAddress(lang);
         notify(lang);
         head();
         walk(document.body);
       } finally {
+        showPage();
         listen();
       }
     }
     const onSelect = (e: Event) => {
       const l = code((e as CustomEvent).detail);
-      if (l) void set(l);
+      if (!l) return;
+      chosen = true;
+      void set(l);
     };
     const onStorage = (e: StorageEvent) => {
-      if (e.key === key) void set(code(e.newValue) || "en");
+      if (e.key !== key) return;
+      chosen = true;
+      void set(code(e.newValue) || "en");
+    };
+    const onLine = () => {
+      if (missing) void set(missing);
     };
     const onRoute = () => {
       const query = code(new URLSearchParams(location.search).get("lang"));
       if (query && query !== current) {
+        chosen = true;
         void set(query);
         return;
       }
-      syncAddress(current);
+      if (chosen) syncAddress(current);
       head();
     };
     window.addEventListener("loadout-route", onRoute);
     window.addEventListener("loadout-select", onSelect);
     window.addEventListener("storage", onStorage);
-    const start = preference();
+    window.addEventListener("online", onLine);
     try {
-      if (new URLSearchParams(location.search).has("lang") || start !== "en")
-        localStorage.setItem(key, start);
+      if (chosen) localStorage.setItem(key, start.lang);
     } catch {}
-    void set(start);
+    void set(start.lang);
     return () => {
       active = false;
       setDictionary("en", {});
@@ -471,6 +526,7 @@ export function LanguageRuntime() {
       window.removeEventListener("loadout-route", onRoute);
       window.removeEventListener("loadout-select", onSelect);
       window.removeEventListener("storage", onStorage);
+      window.removeEventListener("online", onLine);
     };
   }, []);
   const lang = failed || "en";
@@ -484,6 +540,9 @@ export function LanguageRuntime() {
       role="alert"
     >
       {failure[lang][0]}
+      <button type="button" onClick={() => request(lang)}>
+        {again[lang]}
+      </button>
       <button type="button" onClick={() => setFailed(null)}>
         {failure[lang][1]}
       </button>

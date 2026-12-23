@@ -145,5 +145,7 @@
   "Not every file could be opened.": "Nicht alle Dateien konnten geöffnet werden.",
   "Left out: {names}": "Ausgelassen: {names}",
   "Only {name} was opened.": "Nur {name} wurde geöffnet.",
-  "This app takes one file at a time.": "Diese App öffnet immer nur eine Datei."
+  "This app takes one file at a time.": "Diese App öffnet immer nur eine Datei.",
+  "You also changed this in the classic design.": "Du hast das auch im klassischen Design geändert.",
+  "Open that version": "Diese Fassung öffnen"
 }

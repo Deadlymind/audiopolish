@@ -145,5 +145,7 @@
   "Not every file could be opened.": "일부 파일을 열지 못했어요.",
   "Left out: {names}": "제외됨: {names}",
   "Only {name} was opened.": "{name}만 열었어요.",
-  "This app takes one file at a time.": "이 앱은 한 번에 한 파일만 열어요."
+  "This app takes one file at a time.": "이 앱은 한 번에 한 파일만 열어요.",
+  "You also changed this in the classic design.": "클래식 디자인에서도 이 내용을 바꾸셨어요.",
+  "Open that version": "그 버전 열기"
 }

@@ -145,5 +145,7 @@
   "Not every file could be opened.": "開けなかったファイルがあります。",
   "Left out: {names}": "スキップ: {names}",
   "Only {name} was opened.": "{name} だけを開きました。",
-  "This app takes one file at a time.": "このアプリが一度に開けるファイルは1つです。"
+  "This app takes one file at a time.": "このアプリが一度に開けるファイルは1つです。",
+  "You also changed this in the classic design.": "クラシックデザインでも変更されていました。",
+  "Open that version": "その版を開く"
 }

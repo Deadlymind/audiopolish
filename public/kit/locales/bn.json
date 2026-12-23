@@ -145,5 +145,7 @@
   "Not every file could be opened.": "সব ফাইল খোলা যায়নি।",
   "Left out: {names}": "বাদ পড়েছে: {names}",
   "Only {name} was opened.": "শুধু {name} খোলা হয়েছে।",
-  "This app takes one file at a time.": "এই অ্যাপ একবারে একটিই ফাইল খোলে।"
+  "This app takes one file at a time.": "এই অ্যাপ একবারে একটিই ফাইল খোলে।",
+  "You also changed this in the classic design.": "আপনি ক্লাসিক ডিজাইনেও এটি বদলেছেন।",
+  "Open that version": "সেই সংস্করণটি খুলুন"
 }

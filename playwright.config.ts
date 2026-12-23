@@ -9,6 +9,8 @@ const baseURL = process.env.BASE_URL ?? `http://${name}.localhost:4173`;
 
 export default defineConfig({
   testDir: "e2e",
+  // Needs both designs side by side: the publish workflow runs it.
+  testIgnore: ["both/**", "classic.spec.ts"],
   outputDir: "e2e/.results",
   fullyParallel: true,
   workers: process.env.CI ? 4 : 2,

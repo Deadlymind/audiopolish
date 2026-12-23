@@ -644,6 +644,14 @@ test.describe("on a phone", () => {
     expect(await covered(page)).toEqual([]);
   });
 
+  test("offers the other design at the end of the menu", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator(".top [data-design]")).toBeHidden();
+    await button(page, "Menu").tap();
+    await expect(page.locator(".drawer").getByRole("link").last()).toHaveText("Classic design");
+    await shoot(page, "audiopolish-phone-menu");
+  });
+
   test("shows the wave, the meters and the knob before anything is scrolled", async ({ page }) => {
     await inSight(page, "phone");
     // All six modules can be chosen without moving the row of names.

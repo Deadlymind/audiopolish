@@ -138,7 +138,7 @@
   "The language and the theme you chose.": "आपकी चुनी हुई भाषा और थीम।",
   "The pages themselves, so that they open without a connection.": "ख़ुद पेज, ताकि बिना इंटरनेट भी खुल सकें।",
   "What the web server sees": "वेब सर्वर क्या देखता है",
-  "Opening a page is a request to a web server, and like every web server it sees the network address the request comes from. AudioPolish sets no cookies and contains no statistics and no advertising.": "पेज खोलना वेब सर्वर से एक अनुरोध है, और हर वेब सर्वर की तरह वह देखता है कि अनुरोध किस नेटवर्क पते से आया। AudioPolish न कोई कुकी रखता है, न उसमें कोई आँकड़े या विज्ञापन हैं।",
+  "Opening a page is a request to a web server, and like every web server it sees the network address the request comes from. AudioPolish contains no statistics, no advertising and no tracking cookies.": "पेज खोलना वेब सर्वर से एक अनुरोध है, और हर वेब सर्वर की तरह वह देखता है कि अनुरोध किस नेटवर्क पते से आया। AudioPolish में न आँकड़े हैं, न विज्ञापन, न ट्रैकिंग कुकी।",
   "What is in the files you save": "आपकी सेव की हुई फ़ाइलों में क्या होता है",
   "The sound and nothing else. Names, places and dates that were written into the original file are not copied into the new one. Listen once more before you share a recording: people in the background are still people.": "आवाज़, और कुछ नहीं। मूल फ़ाइल में लिखे नाम, जगहें और तारीख़ें नई फ़ाइल में कॉपी नहीं होतीं। रिकॉर्डिंग साझा करने से पहले एक बार फिर सुनें: पीछे बोल रहे लोग भी लोग ही हैं।",
   "Clear saved work": "सेव किया काम साफ़ करें",

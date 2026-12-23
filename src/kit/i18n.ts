@@ -3,10 +3,11 @@
 // 47 apps share one translation of them.
 import { useEffect, useSyncExternalStore } from "react";
 import { useLocale } from "../use-locale";
+import { takeWords, type Words } from "./early";
 
-type Words = Record<string, string>;
 let words: Words = {};
 let shown = "en";
+let wanted = "en";
 const listeners = new Set<() => void>();
 const listen = (listener: () => void) => {
   listeners.add(listener);
@@ -15,16 +16,23 @@ const listen = (listener: () => void) => {
   };
 };
 
+async function ask(language: string): Promise<Words> {
+  const response = await fetch(`/kit/locales/${language}.json`, { credentials: "omit" });
+  return response.ok ? ((await response.json()) as Words) : {};
+}
+
 async function load(language: string): Promise<void> {
+  wanted = language;
   let next: Words = {};
   if (language !== "en") {
     try {
-      const response = await fetch(`/kit/locales/${language}.json`, { credentials: "omit" });
-      if (response.ok) next = (await response.json()) as Words;
+      next = await (takeWords("kit", language)?.catch(() => ask(language)) ?? ask(language));
     } catch {
       // English is better than nothing.
     }
   }
+  // Somebody may have picked another language in the meantime.
+  if (wanted !== language) return;
   words = next;
   shown = language;
   for (const listener of listeners) listener();
@@ -50,6 +58,6 @@ export function useKitText(): typeof k {
 export function useKitLanguage(): void {
   const language = useLocale();
   useEffect(() => {
-    if (language !== shown) void load(language);
+    if (language !== wanted) void load(language);
   }, [language]);
 }

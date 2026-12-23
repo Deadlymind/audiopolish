@@ -145,5 +145,7 @@
   "Not every file could be opened.": "Bazı dosyalar açılamadı.",
   "Left out: {names}": "Atlananlar: {names}",
   "Only {name} was opened.": "Yalnızca {name} açıldı.",
-  "This app takes one file at a time.": "Bu uygulama her seferinde tek dosya açar."
+  "This app takes one file at a time.": "Bu uygulama her seferinde tek dosya açar.",
+  "You also changed this in the classic design.": "Bunu klasik tasarımda da değiştirdiniz.",
+  "Open that version": "O sürümü aç"
 }

@@ -1,6 +1,9 @@
 // No "use client" here: the layout prints `noteEarly` into the page while it is built.
 // The page can be seen, typed into and clicked a moment before React listens. On a slow phone that
 // moment is long. <Arrive> notes down what somebody does until then, and <Kit> repeats it.
+// It also asks for the words of the visitor's language, so that they are there as soon as React is.
+
+export type Words = Record<string, string>;
 
 declare global {
   interface Window {
@@ -8,7 +11,44 @@ declare global {
     typedEarly?: Map<EventTarget, string | null>;
     /** The last button somebody pressed, and when. */
     clickedEarly?: { button: HTMLButtonElement; at: number };
+    /** The words of the visitor's language: the app's own, and those of the kit. */
+    wordsEarly?: { lang: string; app?: Promise<Words>; kit?: Promise<Words> };
   }
+}
+
+/** English, and every language with a file in public/locales. */
+export const spoken = "en ar bn de es fr hi id it ja ko nl pl pt ru tr uk ur vi zh";
+
+/**
+ * The language of a visit, by the rule of deadlymind.com: the one the address asks for, else the one picked
+ * here before, else the first one the browser asks for that we speak, else English.
+ */
+export function languageOf(search: string, picked: string | null, asked: readonly string[]): string {
+  const known = (code: string | null | undefined): code is string => Boolean(code) && ` ${spoken} `.includes(` ${code} `);
+  const wanted = new URLSearchParams(search).get("lang");
+  if (known(wanted)) return wanted;
+  if (known(picked)) return picked;
+  return asked.map((tag) => tag.toLowerCase().split("-")[0]).find(known) ?? "en";
+}
+
+/**
+ * Runs while the page arrives. Follows `languageOf`, asks for the words, and keeps the page out of sight until
+ * they are in place. After 800 ms English is better than nothing.
+ */
+export const callWords = `try{(function(h,s){function k(v){return !!v&&s.indexOf(" "+v+" ")>=0}var w=new URLSearchParams(location.search).get("lang");if(!k(w)){try{w=localStorage.getItem("loadout.language")}catch(e){}if(!k(w))w=(navigator.languages||[]).map(function(t){return t.toLowerCase().split("-")[0]}).find(k)||"en"}if(w==="en")return;function g(p){var f=fetch(p+w+".json",{credentials:"omit"}).then(function(r){if(!r.ok)throw Error(r.status);return r.json()});f.catch(function(){});return f}if(w==="ar"||w==="ur")h.dir="rtl";h.dataset.arriving="";setTimeout(function(){delete h.dataset.arriving},800);window.wordsEarly={lang:w,app:g("/locales/"),kit:g("/kit/locales/")}})(document.documentElement," ${spoken} ")}catch(e){}`;
+
+/** The words that were asked for early. Each part can be taken once. */
+export function takeWords(part: "app" | "kit", lang: string): Promise<Words> | undefined {
+  const early = window.wordsEarly;
+  if (early?.lang !== lang) return undefined;
+  const words = early[part];
+  delete early[part];
+  return words;
+}
+
+/** The words are in place, or will not come. */
+export function showPage(): void {
+  delete document.documentElement.dataset.arriving;
 }
 
 /**

@@ -3,6 +3,7 @@ import { LockKeyhole, Menu, Moon, Sun, X } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { ThemeProvider, useTheme } from "next-themes";
 import { useRef } from "react";
+import { DesignSwitch } from "@/design/DesignSwitch";
 import { Kit, LoadoutButton } from "@/kit";
 import { LanguageMenu } from "./language";
 import { product } from "./product";
@@ -41,13 +42,15 @@ function Frame({ children }: { children: React.ReactNode }) {
       <header className="top">
         <div>
           <a href="/" className="brand" translate="no">
-            <img src="/icon.svg" alt="" width={34} height={34} />
+            {/* Not /icon.svg: the classic design has its own icon at that address, and the browser may still hold it. */}
+            <img src={`/kit/icons/${product.id}.svg`} alt="" width={34} height={34} />
             {product.name}
           </a>
           <nav className="pages" aria-label="Pages">
             {links}
           </nav>
           <div className="tools">
+            <DesignSwitch here="new" />
             <LanguageMenu />
             <ThemeButton />
             <button type="button" className="plain square burger" aria-label="Menu" aria-haspopup="dialog" onClick={() => drawer.current?.showModal()}>
@@ -85,6 +88,7 @@ function Frame({ children }: { children: React.ReactNode }) {
           </a>
           {links}
         </nav>
+        <DesignSwitch here="new" row />
       </dialog>
     </>
   );

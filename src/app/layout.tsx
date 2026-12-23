@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Michroma, Titillium_Web } from "next/font/google";
+import { DesignArrives } from "@/design/arrive";
 import { Arrive } from "@/kit/Arrive";
 import "./globals.css";
 import { Shell } from "./chrome";
@@ -29,6 +30,9 @@ export const viewport: Viewport = {
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${engraved.variable} ${text.variable}`} suppressHydrationWarning>
+      <head>
+        <DesignArrives here="new" />
+      </head>
       <body>
         <Arrive />
         <Shell>{children}</Shell>
