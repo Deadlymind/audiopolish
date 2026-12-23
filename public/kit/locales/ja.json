@@ -97,6 +97,7 @@
   "Count, convert, sort, compare and clean up text.": "テキストの文字数カウント・変換・並べ替え・比較・整形。",
   "Clean up the text": "テキストを整える",
   "Clean up CSV and Excel files: duplicates, blank rows, formats.": "CSVやExcelの重複・空白行・書式をきれいに整理。",
+  "Put the rows on an invoice": "行を請求書に入れる",
   "Clean up the rows": "行データを整える",
   "Print personalized labels, badges and certificates in bulk.": "ラベル・名札・証明書を、個別の内容でまとめて印刷。",
   "Print a label for every row": "行ごとにラベルを印刷",

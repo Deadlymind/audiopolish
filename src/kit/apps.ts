@@ -24,6 +24,8 @@ export type App = {
   does: string;
   /** What this app would do with a file of each kind, for the "Send to" menu. */
   takes?: Partial<Record<Kind, string>>;
+  /** The endings it can read, when it does not read every file of the kinds above. */
+  only?: readonly string[];
   /** The page that receives files. */
   at: string;
   /** The host name, when it is not the id. */
@@ -57,7 +59,7 @@ export const apps: readonly App[] = [
   { id: "pdfkit", name: "PDFKit Tools", group: "documents", at: "/merge-pdf/", does: "Merge, split, rotate, convert and watermark PDF files.", takes: { pdf: "Merge, split or rotate it" } },
   { id: "formforge", name: "FormForge", group: "documents", at: "/editor/", does: "Turn a PDF into a fillable form.", takes: { pdf: "Add form fields" } },
   { id: "resumeforge", name: "ResumeForge", group: "documents", at: "/editor/", does: "A clean, ATS-friendly resume, as a PDF with real text." },
-  { id: "invoicecraft", name: "InvoiceCraft", group: "documents", at: "/app/", does: "Write invoices and quotations and get the PDF at once." },
+  { id: "invoicecraft", name: "InvoiceCraft", group: "documents", at: "/app/", does: "Write invoices and quotations and get the PDF at once.", takes: { table: "Put the rows on an invoice" }, only: ["csv", "tsv"] },
   { id: "signaturestudio", name: "SignatureStudio", group: "documents", at: "/editor/", does: "Professional email signatures in HTML.", takes: { image: "Put it in a signature" } },
   { id: "markdownpad", name: "MarkdownPad", group: "documents", at: "/editor/", does: "A Markdown editor with live preview and export.", takes: { text: "Edit the text" } },
   { id: "textkit", name: "TextKit", group: "documents", at: "/tools/text-cleaner/", does: "Count, convert, sort, compare and clean up text.", takes: { text: "Clean up the text" } },
@@ -172,8 +174,9 @@ const types: Partial<Record<Kind, RegExp>> = {
 };
 
 /** Every kind a file could be read as. A GeoJSON file is both a route and JSON. */
+const endingOf = (name: string): string => name.slice(name.lastIndexOf(".") + 1).toLowerCase();
 export function kindsOf(file: { name: string; type: string }): Kind[] {
-  const ending = file.name.slice(file.name.lastIndexOf(".") + 1).toLowerCase();
+  const ending = endingOf(file.name);
   const byName = (Object.keys(endings) as Kind[]).filter((kind) => endings[kind].includes(ending));
   if (byName.length) return byName;
   return (Object.keys(types) as Kind[]).filter((kind) => types[kind]?.test(file.type));
@@ -184,7 +187,7 @@ export function takersOf(file: { name: string; type: string }, except?: string):
   // A chat comes from a phone. A ZIP or text file that an app has just made never is one.
   const kinds = kindsOf(file).filter((kind) => kind !== "chat");
   return apps.flatMap((app) => {
-    if (app.id === except) return [];
+    if (app.id === except || (app.only && !app.only.includes(endingOf(file.name)))) return [];
     const kind = kinds.find((one) => app.takes?.[one]);
     return kind ? [{ app, does: app.takes?.[kind] ?? "" }] : [];
   });

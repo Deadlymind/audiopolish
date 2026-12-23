@@ -96,8 +96,14 @@ function change(event: MouseEvent<HTMLAnchorElement>, to: Design): void {
   document.head.append(style);
   // Somebody may be asked whether to leave the page, and stay.
   setTimeout(() => style.remove(), 8000);
-  window.scrollTo(0, 0);
-  location.replace(address.href);
+  // The classic design stores the last words up to half a second after they were typed.
+  const wait = Math.max(0, 1000 - (Date.now() - (window.loadoutTouched ?? 0)));
+  const go = () => {
+    window.scrollTo(0, 0);
+    location.replace(address.href);
+  };
+  if (wait) setTimeout(go, wait);
+  else go();
 }
 
 /**

@@ -145,6 +145,44 @@ export async function overflow(page: Page): Promise<string[]> {
   });
 }
 
+/**
+ * Words on buttons, links, tabs, labels and small headings that are torn in two, because a longer language needs more
+ * room than English. The browser of these tests has not learned to hyphenate, others set a hyphen there: fine in a
+ * large headline, which is left out here, but not on a button. Japanese and Chinese may break between signs.
+ */
+export async function torn(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const found = new Set<string>();
+    const controls = "h1, h2, h3, h4, button, a, label, summary, legend, th, dt, [role=button], [role=tab], [role=menuitem], [role=option], [role=radio], [role=switch]";
+    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let text = walk.nextNode() as Text | null; text; text = walk.nextNode() as Text | null) {
+      const holder = text.parentElement;
+      const control = holder?.closest<HTMLElement>(controls);
+      if (!holder || !control || !text.data.trim() || holder.closest("code, pre, kbd, svg, script, style, textarea, .ld-lang")) continue;
+      if (!holder.checkVisibility({ opacityProperty: true, visibilityProperty: true } as CheckVisibilityOptions)) continue;
+      // Words for screen readers only stand in a box of one pixel.
+      const box = holder.getBoundingClientRect();
+      if (getComputedStyle(holder).display !== "inline" && (box.width <= 2 || box.height <= 2)) continue;
+      if (control.matches("h1, h2, h3, h4") && Number.parseFloat(getComputedStyle(holder).fontSize) > 20) continue;
+      const own = holder.closest("[data-user-content], [translate=no]:not(html)");
+      for (const word of text.data.matchAll(/[\p{L}\p{M}\p{N}]{2,}/gu)) {
+        // Names of files and the like may break anywhere, a number may not.
+        if (/[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]/.test(word[0]) || (own && !/^\p{N}+$/u.test(word[0]))) continue;
+        const range = document.createRange();
+        range.setStart(text, word.index);
+        range.setEnd(text, word.index + word[0].length);
+        const boxes = [...range.getClientRects()].filter((box) => box.width > 0);
+        const tops = boxes.map((box) => box.top);
+        if (boxes.length > 1 && Math.max(...tops) - Math.min(...tops) > 0.6 * boxes[0].height) {
+          const all = (control.innerText || "").replace(/\s+/g, " ").trim();
+          found.add(all.length > word[0].length + 2 ? `“${word[0]}” in “${all.slice(0, 40)}”` : `“${word[0]}”`);
+        }
+      }
+    }
+    return [...found];
+  });
+}
+
 /** Writes a finding list next to the test results. */
 export function report(name: string, data: unknown): void {
   mkdirSync(reports, { recursive: true });

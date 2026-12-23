@@ -3,6 +3,7 @@
 // between them. What the classic design has saved belongs to it: this design reads it and takes over what is
 // news, and never changes, moves or deletes it.
 import { createElement, useEffect, useRef } from "react";
+import { flushSync } from "react-dom";
 import { useKitText } from "./i18n";
 import { toast } from "./toast";
 
@@ -101,7 +102,8 @@ export function useClassicWork(name: string, { ready, empty, read, open }: Optio
         const { news, taken } = fromClassic(name, [text], String);
         if (!news.length) return;
         if (now.current.empty) {
-          now.current.open(text);
+          // At once, so that the draft holds it before it counts as known: the page may be closed a moment later.
+          flushSync(() => now.current.open(text));
           taken();
           return;
         }

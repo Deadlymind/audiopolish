@@ -190,7 +190,7 @@ html:not([lang="en"]) header:has(.ld-lang) :is(a, button):not([aria-label]) {
     column-gap: 10px;
   }
   /* Not in the menu that opens over the page on phones. */
-  header:has(.ld-lang) nav a:not(:where([popover] a, dialog a, details a)) {
+  header:has(.ld-lang) nav a:not(:where(:popover-open a, dialog a, details a)) {
     padding-inline: 6px;
     font-size: 13px;
   }

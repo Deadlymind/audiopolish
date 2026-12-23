@@ -492,7 +492,8 @@ body:has(.bench) {
   }
   .deeds {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    /* A long word takes some room from the other three. */
+    grid-template-columns: repeat(4, minmax(min-content, 1fr));
     gap: 0.25rem;
   }
   .deeds .plain {
@@ -505,7 +506,7 @@ body:has(.bench) {
     font-size: 0.875rem;
     line-height: 1.15;
     text-align: center;
-    hyphens: auto;
+    overflow-wrap: normal;
   }
   .advice p {
     line-height: 1.25;
@@ -1122,7 +1123,7 @@ body:has(.bench) {
     z-index: 4;
     top: 0;
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(min-content, 1fr));
     gap: 3px;
     margin: 13px -0.5rem 0;
     padding: 0.4rem 0.5rem;
@@ -1136,6 +1137,7 @@ body:has(.bench) {
     background: color-mix(in srgb, var(--ink) 8%, transparent);
     font-weight: 600;
     line-height: 1.15;
+    overflow-wrap: normal;
   }
   .tabs button[aria-pressed="true"] {
     background: var(--ink);
@@ -1207,5 +1209,34 @@ body:has(.bench) {
   .deeds .plain,
   .transport .choice button {
     min-height: 2.75rem;
+  }
+}
+
+/* The smallest phones */
+@container window (max-width: 18rem) {
+  .deeds {
+    grid-template-columns: 1fr 1fr;
+  }
+  .deeds .plain {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 0.45rem;
+    min-height: 2.75rem;
+    padding-inline: 0.5rem;
+    text-align: start;
+  }
+}
+@media (max-width: 21.875rem) {
+  .dock {
+    gap: 0.55rem;
+    padding-inline: 0.6rem;
+  }
+  .dock .play {
+    width: 3.1rem;
+  }
+  .dock .key.main {
+    gap: 0.4rem;
+    padding-inline: 0.65rem;
+    overflow-wrap: normal;
   }
 }

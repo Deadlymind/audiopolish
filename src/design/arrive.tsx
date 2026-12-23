@@ -15,14 +15,17 @@ declare global {
   interface Window {
     /** Something on this page would be lost if the page went away. */
     loadoutOpenWork?: boolean;
+    /** When somebody last typed or pressed something on a page that stores its work by itself, a moment later. */
+    loadoutTouched?: number;
   }
 }
 
 /** Lets the browser draw the change from one design to the other. design.css says how. */
 export const showChange = "@view-transition{navigation:auto;types:design}";
 
-const settle = `(function(here,keeps){try{
+const settle = `(function(here,keeps,links){try{
 var a=new URL(location.href),asked=a.searchParams.get("look"),isNew=here==="new",chosen=function(){return/loadout-look=new/.test(document.cookie)};
+if(!isNew&&links&&new RegExp(links).test(a.search+a.hash)){if(!asked){a.searchParams.set("look","new");location.replace(a.href);return}a.search="?look=classic";a.hash=""}
 if(asked){
 if((asked.indexOf("new")===0)!==isNew&&a.pathname!=="/"){a.pathname=a.pathname.replace(/[^/]+\\/?$/,"");location.replace(a.href);return}
 a.searchParams.delete("look");history.replaceState(history.state,"",a);
@@ -36,11 +39,14 @@ if(window.caches)caches.keys().then(function(l){l.forEach(function(n){if(n.index
 var later=function(){setTimeout(clear,3000)};
 clear();if(worker){if(worker.controller)addEventListener("load",later);worker.addEventListener("controllerchange",later)}}
 addEventListener("pageshow",function(e){if(e.persisted&&chosen()!==isNew)location.reload()});
-if(!isNew&&!keeps){var mark=function(e){var t=e.target;if(!t||!t.closest||t.closest(".ld-lang"))return;
-if(e.type==="click"){var bar=t.closest("header");
-if(t.closest("a,nav,footer")||bar&&bar.querySelector("nav")||!t.closest("button,canvas,svg,[role=button],[contenteditable]")||!document.querySelector("canvas,textarea,input,[contenteditable]"))return}
+if(!isNew&&!keeps){var board="canvas,svg,[role=application],[role=slider]",mark=function(e){var t=e.target,n=e.type;if(!t||!t.closest||t.closest(".ld-lang"))return;
+if(n==="keydown"&&(!t.closest(board)||/^(Tab|Escape|Shift|Control|Alt|Meta)$/.test(e.key)))return;
+if(n==="click"||n==="pointerup"||n==="keydown"){var bar=t.closest("header");
+if(t.closest("a,nav,footer")||bar&&bar.querySelector("nav")||!t.closest("button,[role=button],[contenteditable],"+board)||!document.querySelector("canvas,textarea,input,[contenteditable],[role=application]"))return}
 window.loadoutOpenWork=true};
-["input","change","drop","paste","click"].forEach(function(n){addEventListener(n,mark,true)})}
+["input","change","drop","paste","click","pointerup","keydown"].forEach(function(n){addEventListener(n,mark,true)})}
+if(!isNew&&keeps)["input","change","drop","paste","click","pointerup","keydown"].forEach(function(n){addEventListener(n,function(e){
+if(!e.target||!e.target.closest||!e.target.closest(".ld-lang"))window.loadoutTouched=Date.now()},true)})
 }catch(e){}})`;
 
 /**
@@ -53,17 +59,21 @@ window.loadoutOpenWork=true};
  *
  * Whoever installs the new design as an app keeps it: the choice is remembered as if the button had been pressed.
  *
- * In the classic design it also notes when somebody has begun to work: typed, chosen or dropped something, or
- * pressed a button of a tool. The buttons of the site's header do not count.
+ * In the classic design it also notes when somebody has begun to work: typed, chosen or dropped something, pressed
+ * a button of a tool, or drawn on a board. No click follows a stroke with a finger or with the arrow keys, so those
+ * are heard as well; a finger that only scrolls ends in "pointercancel". The buttons of the site's header do not count.
  */
-export const settles = (here: Design, keeps = false): string => `${settle}("${here}",${keeps});`;
+export const settles = (here: Design, keeps = false, links = ""): string => `${settle}("${here}",${keeps},${JSON.stringify(links)});`;
 
 /**
  * The first thing in <head>. In <body> it comes too late: the browser may draw its first picture as soon as there
  * is a body, and by then the page must have agreed to the picture change. `keeps` is for apps that store open work by
- * themselves, so that leaving the page loses nothing.
+ * themselves, so that leaving the page loses nothing. Most do so a moment after the last key, so the button waits for that.
+ *
+ * `links` is for a classic design that cannot read the links people have shared from the new one: a regular expression
+ * for what stands after ? or # in them. Such a link opens the new design for the visit, also when it was made without look=new.
  */
-export function DesignArrives({ here, keeps = false }: { here: Design; keeps?: boolean }) {
+export function DesignArrives({ here, keeps = false, links }: { here: Design; keeps?: boolean; links?: string }) {
   // biome-ignore lint/security/noDangerouslySetInnerHtml: a fixed text, nothing from outside goes in
-  return <script data-keeps={keeps || undefined} dangerouslySetInnerHTML={{ __html: settles(here, keeps) }} />;
+  return <script data-keeps={keeps || undefined} dangerouslySetInnerHTML={{ __html: settles(here, keeps, links) }} />;
 }

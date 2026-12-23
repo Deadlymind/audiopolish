@@ -6,7 +6,7 @@ import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
 import { type Page, test } from "@playwright/test";
-import { covered, nameOf, report, routes, settle, sizes, watch } from "./site";
+import { covered, nameOf, overflow, report, routes, settle, sizes, torn, watch } from "./site";
 import { answer, resolveFile } from "./serve.mjs";
 
 const pages = routes().slice(0, 8);
@@ -161,6 +161,55 @@ test("shows its own words in full", async ({ page }) => {
   report("care-words", [...found].map(([what, where]) => `${where}: ${what}`));
 });
 
+// The translations come last, so nobody has seen them on a phone yet.
+test("keeps its words in one piece in every language", async ({ page }) => {
+  test.setTimeout(240_000);
+  const found = new Map<string, Set<string>>();
+  for (const route of pages) {
+    await page.goto(route);
+    await settle(page, 400);
+    for (const lang of ["en", "de", "nl", "fr", "es", "it", "pt", "pl", "ru", "uk", "tr", "vi", "id", "hi", "bn", "ar", "ur"]) {
+      await page.evaluate((wanted) => window.dispatchEvent(new CustomEvent("loadout-select", { detail: wanted })), lang);
+      const spoken = await page.waitForFunction((wanted) => document.documentElement.lang === wanted, lang, { timeout: 3000 }).then(
+        () => true,
+        () => false,
+      );
+      // A page without the language button, such as one that is shown inside another
+      if (!spoken) break;
+      for (const width of [360, 320]) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.waitForTimeout(90);
+        const said = await torn(page);
+        const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        if (over > 0) said.push(`the page is ${over} px wider than the screen`);
+        for (const one of said) found.set(one, (found.get(one) ?? new Set()).add(`${lang} ${width} ${route}`));
+      }
+    }
+  }
+  report("care-torn", [...found].map(([what, where]) => `${[...where][0]}: ${what}${where.size > 1 ? ` and ${where.size - 1} more` : ""}`));
+});
+
+// A drawing that was as wide as the window must not hold the page open after the window has become narrower.
+test("fits the screen after a phone was turned", async ({ page }) => {
+  test.setTimeout(240_000);
+  const found: string[] = [];
+  for (const route of pages) {
+    for (const [wide, high] of [
+      [844, 390],
+      [1180, 820],
+    ]) {
+      await page.setViewportSize({ width: wide, height: high });
+      await page.goto(route);
+      await settle(page, 700);
+      await page.setViewportSize({ width: high, height: wide });
+      await page.waitForTimeout(500);
+      const wider = await overflow(page);
+      if (wider.length) found.push(`${route} turned from ${wide} to ${high} px: ${wider.slice(0, 3).join(", ")}`);
+    }
+  }
+  report("care-turn", found);
+});
+
 test("lets everything be pressed", async ({ page }) => {
   test.setTimeout(240_000);
   const found = new Map<string, string>();
@@ -186,6 +235,24 @@ test("opens on a Mac without an error", async ({ page }) => {
     for (const problem of problems.splice(0)) found.add(`${route}: ${problem}`);
   }
   report("care-mac", [...found]);
+});
+
+// They are also built in English. What another language of the browser changes, such as the comma in 1,5, has to come later, too.
+test("opens in a browser of another language without an error", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const found = new Set<string>();
+  for (const locale of ["de-DE", "ar-EG", "bn-BD"]) {
+    const context = await browser.newContext({ locale });
+    const page = await context.newPage();
+    const problems = watch(page);
+    for (const route of pages) {
+      await page.goto(route);
+      await settle(page, 300);
+      for (const problem of problems.splice(0)) found.add(`${locale} ${route}: ${problem}`);
+    }
+    await context.close();
+  }
+  report("care-wake", [...found]);
 });
 
 /** The app's own pages that can be reached from the header right now, open menus included. */

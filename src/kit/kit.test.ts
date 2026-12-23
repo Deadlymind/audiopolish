@@ -48,6 +48,13 @@ describe("the list of apps", () => {
     expect(takersOf({ name: "x.glb", type: "" }).map(({ app }) => app.id)).toEqual(["scenestage"]);
   });
 
+  it("does not offer an app that reads only some files of a kind, unless it can read this one", () => {
+    const takers = (name: string) => takersOf({ name, type: "" }).map(({ app }) => app.id);
+    expect(takers("hours.csv")).toContain("invoicecraft");
+    expect(takers("hours.xlsx")).not.toContain("invoicecraft");
+    expect(takers("hours.xlsx")).toContain("cleansheet");
+  });
+
   it("sends files only to apps that can take them", () => {
     const [codes, trace] = ["qrstudio", "charttrace"].map((id) => appOf(id));
     if (!codes || !trace) throw new Error("an app is missing");

@@ -344,6 +344,7 @@
 }
 .flag strong {
   font-size: 1.1875rem;
+  white-space: nowrap;
 }
 .flag span {
   color: var(--soft);
@@ -431,6 +432,10 @@
   align-items: center;
   gap: 2rem 4rem;
   padding-block: 3.5rem 5.5rem;
+}
+/* The drawing is as wide as the window was. It must not hold the page open when a phone is turned upright. */
+.pauses > * {
+  min-width: 0;
 }
 .pauses header {
   display: grid;

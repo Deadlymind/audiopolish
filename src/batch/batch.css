@@ -237,6 +237,18 @@
     display: inline;
     font-weight: 400;
   }
+  /* Where the word needs the whole line, the number goes below it. */
+  .versions button {
+    flex-wrap: wrap;
+    row-gap: 0;
+    line-height: 1.2;
+  }
+  .versions button > * {
+    white-space: nowrap;
+  }
+  .versions button > :last-child {
+    margin-inline-start: auto;
+  }
 }
 @container pile (max-width: 28rem) {
   .pile li {
