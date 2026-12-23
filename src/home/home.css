@@ -665,3 +665,15 @@
     flex: 1 1 auto;
   }
 }
+
+/* The smallest phones: the first name has a third of the screen, up to its edge, and “Radiodiffusion” is long. */
+@media (max-width: 23.75rem) {
+  .flag {
+    width: max-content;
+    max-width: calc(var(--at) + 0.75rem);
+    padding-inline: 0 0.45rem;
+  }
+  .flag strong {
+    font-size: 1rem;
+  }
+}
