@@ -412,6 +412,9 @@ canvas {
 .drawer nav a[aria-current] {
   box-shadow: inset 4px 0 0 var(--ink);
 }
+[dir="rtl"] .drawer nav a[aria-current] {
+  box-shadow: inset -4px 0 0 var(--ink);
+}
 .drawer-top {
   display: flex;
   align-items: center;

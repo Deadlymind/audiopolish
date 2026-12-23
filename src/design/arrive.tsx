@@ -28,11 +28,13 @@ if((asked.indexOf("new")===0)!==isNew&&a.pathname!=="/"){a.pathname=a.pathname.r
 a.searchParams.delete("look");history.replaceState(history.state,"",a);
 if("onpagereveal"in window){var s=document.createElement("style"),gone=function(){s.remove()};s.textContent="${showChange}";s.setAttribute("data-design-change","");document.head.appendChild(s);
 addEventListener("pagereveal",function(e){if(e.viewTransition)e.viewTransition.finished.then(gone,gone);else gone()},{once:true})}}
-if(isNew){if(!chosen())document.cookie="loadout-look=new-visit;path=/;samesite=lax"}
+if(isNew){if(!chosen())document.cookie="loadout-look=new-visit;path=/;samesite=lax";
+addEventListener("appinstalled",function(){fetch("?look=new-kept",{method:"HEAD"}).catch(function(){})})}
 else{var worker=navigator.serviceWorker,clear=function(){
 if(worker)worker.getRegistrations().then(function(l){l.forEach(function(r){r.unregister()})}).catch(function(){});
 if(window.caches)caches.keys().then(function(l){l.forEach(function(n){if(n.indexOf("loadout-")===0&&n!=="loadout-shared")caches.delete(n)})}).catch(function(){})};
-clear();if(worker&&worker.controller)addEventListener("load",function(){setTimeout(clear,3000)})}
+var later=function(){setTimeout(clear,3000)};
+clear();if(worker){if(worker.controller)addEventListener("load",later);worker.addEventListener("controllerchange",later)}}
 addEventListener("pageshow",function(e){if(e.persisted&&chosen()!==isNew)location.reload()});
 if(!isNew&&!keeps){var mark=function(e){var t=e.target;if(!t||!t.closest||t.closest(".ld-lang"))return;
 if(e.type==="click"){var bar=t.closest("header");
@@ -46,7 +48,10 @@ window.loadoutOpenWork=true};
  * the address. A page that only the other design has gives way to the one above it, at last to the home page.
  * Somebody who opened a page that only the new design has stays in that design for the visit. The classic design
  * does not work offline, so it clears away what the new one kept for that. The worker of the new design still
- * serves the page that comes right after it and keeps its files again, so a second time a little later.
+ * serves the page that comes right after it and keeps its files again, so a second time a little later. A worker that
+ * was still being installed can take the page over after that, so once more when it does.
+ *
+ * Whoever installs the new design as an app keeps it: the choice is remembered as if the button had been pressed.
  *
  * In the classic design it also notes when somebody has begun to work: typed, chosen or dropped something, or
  * pressed a button of a tool. The buttons of the site's header do not count.
