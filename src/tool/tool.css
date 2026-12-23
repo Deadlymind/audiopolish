@@ -1254,6 +1254,17 @@ body:has(.bench) {
   }
 }
 
+/* On a tablet the readings stay on their glass: "Оригинал", "Результат". */
+@media (min-width: 701px) and (max-width: 900px) {
+  html:not([lang="en"]) .figures thead :is(td, th) {
+    font-size: 0.78rem;
+    letter-spacing: -0.02em;
+  }
+  html:not([lang="en"]) .figures tr > :last-child {
+    padding-inline-start: 0.3rem;
+  }
+}
+
 /* The smallest phones: three columns of keys and of figures with the long words of other languages */
 @media (max-width: 360px) {
   .tabs button {
