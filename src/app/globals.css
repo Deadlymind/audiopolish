@@ -493,7 +493,7 @@ html:is([lang="ru"], [lang="uk"], [lang="vi"]) .top .pages a {
 /* From here on the design button shows its name. */
 @media (min-width: 1400px) {
   body:has(.bench, .batch) .k-toasts:not([popover]) {
-    inset-inline-end: 48.5rem;
+    inset-inline-end: 47.5rem;
   }
   html:not([lang="en"]) body:has(.bench, .batch) .k-toasts:not([popover]) {
     inset-inline-end: 56rem;
