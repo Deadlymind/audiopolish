@@ -49,9 +49,9 @@ describe("the list of apps", () => {
   });
 
   it("sends files only to apps that can take them", () => {
-    const [pdf, press] = ["pdfkit", "imagepress"].map((id) => appOf(id));
-    if (!pdf || !press) throw new Error("an app is missing");
-    expect([answers(press, "shotframe.deadlymind.com"), answers(pdf, "formforge.localhost")]).toEqual([true, true]);
+    const [codes, trace] = ["qrstudio", "charttrace"].map((id) => appOf(id));
+    if (!codes || !trace) throw new Error("an app is missing");
+    expect([answers(codes, "shotframe.deadlymind.com"), answers(trace, "formforge.localhost")]).toEqual([true, true]);
   });
 
   it("finds the other apps next to a local preview, and online otherwise", () => {

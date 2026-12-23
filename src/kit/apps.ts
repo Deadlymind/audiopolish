@@ -190,9 +190,12 @@ export function takersOf(file: { name: string; type: string }, except?: string):
   });
 }
 
-/** Online these still run their old version, which cannot take files. Each one leaves this list when its new version is there. */
+/**
+ * Online these only have their classic design, which cannot take files. Each one leaves this list when its new design is
+ * there as well. An app that has not heard of it yet offers one app less, and nothing is broken.
+ */
 const notYet = new Set(
-  "bytekit cardcraft charttrace chatlink faviconforge gradientlab launchpage linkbio loanlens metacraft palettelab pdfkit regexlab resumeforge seedmill signaturestudio svgsmith tabsplit".split(" "),
+  "bytekit cardcraft chartsnap charttrace chatlink cleansheet faviconforge gradientlab imagepress invoicecraft jsonlens launchpage linkbio loanlens markdownpad metacraft palettelab pdfkit regexlab resumeforge seedmill signaturestudio svgsmith tabsplit textkit".split(" "),
 );
 export const answers = (app: App, hostname: string): boolean => !notYet.has(app.id) || !hostname.endsWith(".deadlymind.com");
 

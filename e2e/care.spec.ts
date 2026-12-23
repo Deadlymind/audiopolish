@@ -219,7 +219,7 @@ test("offers its pages on a phone too", async ({ page }) => {
   const [first] = narrow;
   if (first) {
     const link = page.locator("header, :popover-open, dialog[open], [role=menu]").locator(`a[href^='${first}']:visible`).last();
-    const opened = link.click({ timeout: 5000 }).then(() => page.waitForURL(`**${first}`, { timeout: 8000 }));
+    const opened = link.click({ timeout: 5000 }).then(() => page.waitForURL((address) => address.pathname === first, { timeout: 8000 }));
     await opened.catch(() => found.push(`${first} did not open from the menu`));
   }
   report("care-pages", found);
