@@ -7,6 +7,9 @@ const shell = [/*@@SHELL@@*/];
 /** The rest of the app. Fetched when the page asks for it, one file at a time. */
 const whole = [/*@@WHOLE@@*/];
 
+/** Both designs of the app live at one address. This asks for a file of the new one, and no cookie has a say in it. */
+const ask = (path, how) => fetch(`${path}?look=new`, { credentials: "omit", ...how });
+
 const cacheName = `loadout-${release}`;
 const sharedName = "loadout-shared";
 
@@ -14,7 +17,11 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(cacheName);
-      await cache.addAll(shell.map((path) => new Request(path, { cache: "no-cache" })));
+      // All of them or none: a page without its code is worse than no page.
+      const answers = await Promise.all(shell.map((path) => ask(path, { cache: "no-cache" })));
+      const missing = shell.filter((_, index) => !answers[index].ok || answers[index].redirected);
+      if (missing.length) throw new Error(`Not there: ${missing.join(", ")}`);
+      await Promise.all(shell.map((path, index) => cache.put(path, answers[index])));
       await self.skipWaiting();
     })(),
   );
@@ -37,7 +44,7 @@ self.addEventListener("message", (event) => {
       for (const path of whole) {
         if (await cache.match(path)) continue;
         try {
-          const response = await fetch(path, { priority: "low" });
+          const response = await ask(path, { priority: "low" });
           if (response.ok) await cache.put(path, response);
         } catch {
           // The connection went away. The next visit carries on from here.

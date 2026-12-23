@@ -21,6 +21,15 @@ try {
 const address = (file) => `/${path.relative(out, file).split(path.sep).join("/")}`;
 const all = new Map(files.map((file) => [address(file), file]));
 
+// Browsers fetch the manifest without cookies, so its address says which of the two designs it belongs to.
+// The markup and the data that React compares it with have to say the same.
+for (const [name, file] of all) {
+  if (!/\.(html|txt)$/.test(name)) continue;
+  const text = readFileSync(file, "utf8");
+  const next = text.replace(/(rel(?:=|\\?":)\\?"manifest\\?"[ ,]\\?"?href(?:=|\\?":)\\?"\/manifest\.webmanifest)(?!\?)/g, "$1?look=new");
+  if (next !== text) writeFileSync(file, next);
+}
+
 // The start page of the tool, from the shared list of apps.
 const id = JSON.parse(readFileSync("package.json", "utf8")).name.replace("pdfkit-tools", "pdfkit");
 const list = readFileSync("src/kit/apps.ts", "utf8");

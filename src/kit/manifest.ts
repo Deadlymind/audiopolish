@@ -35,7 +35,8 @@ export function appManifest(id: string, { description, themeColor, backgroundCol
     theme_color: themeColor,
     background_color: backgroundColor,
     icons: [
-      { src: "/icon.svg", sizes: "any", type: "image/svg+xml" },
+      // The classic design has an icon of the same name.
+      { src: "/icon.svg?look=new", sizes: "any", type: "image/svg+xml" },
       { src: "/icons/192.png", sizes: "192x192", type: "image/png" },
       { src: "/icons/512.png", sizes: "512x512", type: "image/png" },
       { src: "/icons/maskable.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
@@ -44,7 +45,8 @@ export function appManifest(id: string, { description, themeColor, backgroundCol
     ...(kinds.length
       ? {
           launch_handler: { client_mode: "focus-existing" },
-          file_handlers: [{ action: app.at, accept: Object.fromEntries(kinds.map((kind) => [mime[kind], endings[kind].map((ending) => `.${ending}`)])) }],
+          // Only the new design opens files that the system hands over.
+          file_handlers: [{ action: `${app.at}?look=new`, accept: Object.fromEntries(kinds.map((kind) => [mime[kind], endings[kind].map((ending) => `.${ending}`)])) }],
           share_target: {
             action: "/share/",
             method: "post",

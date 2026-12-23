@@ -63,6 +63,8 @@ test("the classic design finds the language and the theme as it left them, and h
   await open(page, "/editor/", "new");
   await expect(html).toHaveAttribute("lang", "fr");
   await expect(html).toHaveClass(/\bdark\b/);
+  // Only the new design has this page, so only its own dictionary has the word.
+  await expect(page.locator('.pages a[href="/batch/"]')).toHaveText("Plusieurs fichiers");
   await workHere(page);
   await page.reload();
   await stillHere(page);

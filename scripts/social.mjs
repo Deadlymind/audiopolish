@@ -144,7 +144,8 @@ function preview(file, fields, lang, dictionary, social, site) {
   const { name, copy } = social;
   const url = new URL("/" + file.replace(/(^|\/)index\.html$/, "$1").replace(/\.html$/, ""), site);
   if (lang !== "en") url.searchParams.set("lang", lang);
-  const image = new URL("/social/" + lang + ".png", site).href;
+  // Sites that show a card for a link fetch the picture without cookies. The classic design has one of the same name.
+  const image = new URL("/social/" + lang + ".png?look=new", site).href;
   const alt = name + " — " + copy[lang];
   const local = (field, key, fallback) => lang === "en" ? key :
     translated(key, dictionary, name, part => missing.push({ page: file, lang, field, key: part })) || fallback;

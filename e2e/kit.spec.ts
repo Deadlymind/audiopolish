@@ -144,7 +144,7 @@ test.describe("for somebody whose browser speaks Arabic", () => {
       await held;
       await route.continue();
     });
-    const words = page.waitForRequest("**/locales/ar.json");
+    const words = page.waitForRequest("**/locales/ar.json*");
     await page.goto("/", { waitUntil: "commit" });
     await words;
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
@@ -156,19 +156,19 @@ test.describe("for somebody whose browser speaks Arabic", () => {
 });
 
 test("keeps the language somebody picked when its words do not come", async ({ page }) => {
-  await page.route("**/locales/de.json", (route) => route.abort());
+  await page.route("**/locales/de.json*", (route) => route.abort());
   await page.goto("/?lang=de");
   const notice = page.locator("#ld-failure");
   await expect(notice).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   expect(await page.evaluate(picked)).toBe("de");
-  await page.unroute("**/locales/de.json");
+  await page.unroute("**/locales/de.json*");
   await notice.getByRole("button").first().click();
   await expect(page.locator("html")).toHaveAttribute("lang", "de");
   await expect(notice).toBeHidden();
 
   // Somebody who leaves before the words are there still reads German on the next page.
-  await page.route("**/locales/de.json", () => {});
+  await page.route("**/locales/de.json*", () => {});
   await page.goto("/?lang=de");
   await page.goto("/privacy/");
   expect(await page.evaluate(picked)).toBe("de");

@@ -529,7 +529,7 @@ describe("the language of a visit", () => {
         language,
         dir: /ar|ur/.test(language) ? "rtl" : "ltr",
         hidden: language !== "en",
-        calls: language === "en" ? [] : [`/locales/${language}.json`, `/kit/locales/${language}.json`],
+        calls: language === "en" ? [] : [`/locales/${language}.json?look=new`, `/kit/locales/${language}.json?look=new`],
       });
     }
   });

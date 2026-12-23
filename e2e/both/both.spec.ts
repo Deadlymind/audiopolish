@@ -1,6 +1,6 @@
 // Two designs at one address, and the button that changes between them. Runs against the packed site behind
 // the real web server, right before it is published: see .github/workflows/publish.yml on the branch main.
-import { readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { button, cookie, type Design, home, listen, open, other, press, shows, stored } from "./steps";
@@ -122,6 +122,48 @@ test("language and theme stay when the design changes", async ({ page }) => {
     await expect.poll(isDark).toBe(true);
   }
 });
+
+/** What the packed site holds for an address: the design's own file, else the one that only the other design has. */
+function packed(pathname: string, design: Design): Buffer | undefined {
+  for (const part of design === "new" ? ["_new", ""] : ["", "_new"]) {
+    const file = path.join(site, part, decodeURIComponent(pathname));
+    if (existsSync(file) && statSync(file).isFile()) return readFileSync(file);
+  }
+  return undefined;
+}
+
+for (const design of ["classic", "new"] as const)
+  test(`the ${design} design gets its own words, pictures and files`, async ({ page }) => {
+    const checked = new Set<string>();
+    const wrong = new Set<string>();
+    const work: Promise<unknown>[] = [];
+    page.on("response", (response) => {
+      const { origin, pathname } = new URL(response.url());
+      if (origin !== new URL(home).origin || !response.ok() || response.request().isNavigationRequest() || pathname.startsWith("/_next/")) return;
+      const own = packed(pathname, design);
+      if (!own) return;
+      checked.add(pathname);
+      work.push(response.body().then((body) => body.equals(own) || wrong.add(pathname), () => undefined));
+    });
+    await open(page, "/", design);
+    for (const route of new Set(["/", tool])) {
+      await page.goto(`${route}?lang=de`);
+      await shows(page, design);
+      await expect(page.locator("html")).toHaveAttribute("lang", "de");
+      await page.waitForTimeout(1200);
+    }
+    // The browser asks for this one without cookies, and only when somebody installs the app.
+    const manifest = await page.evaluate(async () => {
+      const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
+      if (!link) return null;
+      const answer = await fetch(link.href, { credentials: link.crossOrigin === "use-credentials" ? "include" : "omit" });
+      return { pathname: new URL(link.href).pathname, text: await answer.text() };
+    });
+    if (manifest && manifest.text !== packed(manifest.pathname, design)?.toString()) wrong.add(manifest.pathname);
+    await Promise.all(work);
+    expect([...wrong], "files of the other design").toEqual([]);
+    expect([...checked]).toContain("/locales/de.json");
+  });
 
 test("a language stays chosen when the page is left before its words are there", async ({ page }) => {
   await page.goto("/");

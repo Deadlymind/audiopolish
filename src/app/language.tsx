@@ -86,7 +86,8 @@ function preference(): { lang: Locale; chosen: boolean } {
   };
 }
 async function load(lang: Locale): Promise<Dictionary> {
-  const response = await fetch("/locales/" + lang + ".json", {
+  // The classic design has a file of the same name. See callWords in src/kit/early.ts.
+  const response = await fetch("/locales/" + lang + ".json?look=new", {
     credentials: "omit",
   });
   if (!response.ok) throw Error();
@@ -278,7 +279,7 @@ function social(lang: Locale) {
 
   // Keep editor data, fragments and tokens out of public preview URLs.
   const description = document.head.querySelector<HTMLMetaElement>('meta[name="description"]')?.content || data.copy[lang];
-  const image = new URL("/social/" + lang + ".png", location.origin).href;
+  const image = new URL("/social/" + lang + ".png?look=new", location.origin).href;
   const alt = data.name + " — " + data.copy[lang];
   for (const [key, value] of Object.entries({
     "og:locale": lang + "_" + regions[lang],

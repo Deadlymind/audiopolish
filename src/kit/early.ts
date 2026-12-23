@@ -34,8 +34,10 @@ export function languageOf(search: string, picked: string | null, asked: readonl
 /**
  * Runs while the page arrives. Follows `languageOf`, asks for the words, and keeps the page out of sight until
  * they are in place. After 800 ms English is better than nothing.
+ * Files that both designs of the app have under one name are asked for with ?look=new and without cookies: so the
+ * answer is right even while another tab shows the classic design, and it sets no cookie.
  */
-export const callWords = `try{(function(h,s){function k(v){return !!v&&s.indexOf(" "+v+" ")>=0}var w=new URLSearchParams(location.search).get("lang");if(!k(w)){try{w=localStorage.getItem("loadout.language")}catch(e){}if(!k(w))w=(navigator.languages||[]).map(function(t){return t.toLowerCase().split("-")[0]}).find(k)||"en"}if(w==="en")return;function g(p){var f=fetch(p+w+".json",{credentials:"omit"}).then(function(r){if(!r.ok)throw Error(r.status);return r.json()});f.catch(function(){});return f}if(w==="ar"||w==="ur")h.dir="rtl";h.dataset.arriving="";setTimeout(function(){delete h.dataset.arriving},800);window.wordsEarly={lang:w,app:g("/locales/"),kit:g("/kit/locales/")}})(document.documentElement," ${spoken} ")}catch(e){}`;
+export const callWords = `try{(function(h,s){function k(v){return !!v&&s.indexOf(" "+v+" ")>=0}var w=new URLSearchParams(location.search).get("lang");if(!k(w)){try{w=localStorage.getItem("loadout.language")}catch(e){}if(!k(w))w=(navigator.languages||[]).map(function(t){return t.toLowerCase().split("-")[0]}).find(k)||"en"}if(w==="en")return;function g(p){var f=fetch(p+w+".json?look=new",{credentials:"omit"}).then(function(r){if(!r.ok)throw Error(r.status);return r.json()});f.catch(function(){});return f}if(w==="ar"||w==="ur")h.dir="rtl";h.dataset.arriving="";setTimeout(function(){delete h.dataset.arriving},800);window.wordsEarly={lang:w,app:g("/locales/"),kit:g("/kit/locales/")}})(document.documentElement," ${spoken} ")}catch(e){}`;
 
 /** The words that were asked for early. Each part can be taken once. */
 export function takeWords(part: "app" | "kit", lang: string): Promise<Words> | undefined {

@@ -17,7 +17,7 @@ const listen = (listener: () => void) => {
 };
 
 async function ask(language: string): Promise<Words> {
-  const response = await fetch(`/kit/locales/${language}.json`, { credentials: "omit" });
+  const response = await fetch(`/kit/locales/${language}.json?look=new`, { credentials: "omit" });
   return response.ok ? ((await response.json()) as Words) : {};
 }
 
