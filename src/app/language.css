@@ -51,7 +51,16 @@
 }
 html:not([lang="en"]) :where(h1, h2, h3, h4, button, label, summary, p, nav a) {
   overflow-wrap: anywhere;
+}
+/* The browser may part words in running text, and only there: not in a headline, on a button or in a label. */
+html:not([lang="en"]) :where(p) {
   hyphens: auto;
+  hyphenate-limit-chars: 10 4 4;
+}
+/* The visitor's own words stay whole, too: they may be in another language than the page. */
+html:not([lang="en"]) :where([data-user-content], [contenteditable], [translate="no"]:not(html)),
+html:not([lang="en"]) :where([data-user-content], [contenteditable], [translate="no"]:not(html)) * {
+  hyphens: manual;
 }
 html:not([lang="en"]) :where(button:not([aria-label]), .btn) {
   white-space: normal;
@@ -226,13 +235,15 @@ html:not([lang="en"]) header:has(.ld-lang) [data-slot="button"][data-size="lg"]:
   display: inline;
 }
 
-/* Words in buttons and tabs stay whole in every language: a button is as wide as its longest word, and a tab has its name on one line, as in English. */
-html:not([lang="en"]) :where(button:not([aria-label]), .btn, [data-slot="tabs-trigger"], [data-slot="button"]) {
+/* Words in buttons and tabs stay whole in every language: a button is as wide as its longest word, and a tab in a row has its name on one line, as in English. Names that may be cut are left out. */
+html:not([lang="en"]) :where(
+    :is(button, .btn, [data-slot="button"], [data-slot="tabs-trigger"]):not([aria-label], .min-w-0, .truncate),
+    [data-slot="toggle-group-item"]:not([aria-label])
+  ) {
   min-width: min-content;
   overflow-wrap: break-word;
-  hyphens: manual;
 }
-html:not([lang="en"]) [data-slot="tabs-list"] > [data-slot="tabs-trigger"] {
+html:not([lang="en"]) [data-slot="tabs-list"]:not(.grid) > [data-slot="tabs-trigger"] {
   flex-basis: auto;
   min-width: max-content;
   white-space: nowrap;
@@ -240,5 +251,26 @@ html:not([lang="en"]) [data-slot="tabs-list"] > [data-slot="tabs-trigger"] {
 }
 html:not([lang="en"]) :where(label, summary, nav a) {
   overflow-wrap: break-word;
-  hyphens: manual;
+}
+/* A row of tabs that may grow is as high as its tabs. It was 32 px high, and the tabs hung out of it. */
+[data-slot="tabs-list"].h-auto {
+  height: auto;
+}
+/* A link that looks like a button takes a second line instead of growing wider than the page. */
+html:not([lang="en"]) :where(a[data-slot="button"]:not([aria-label])) {
+  max-width: 100%;
+  line-height: 1.2;
+  text-align: center;
+  white-space: normal;
+}
+/* Long words in the headlines stay whole on small phones. One of eighteen letters is the headline of the privacy page in Russian. */
+@media (max-width: 345px) {
+  html:not([lang="en"]) :is(.site-hero, .site-article) h1 {
+    font-size: 35px;
+  }
+}
+@media (max-width: 440px) {
+  html:is([lang="ru"], [lang="uk"]) .site-article h1 {
+    font-size: clamp(29px, 9.2vw, 40px);
+  }
 }
