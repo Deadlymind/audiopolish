@@ -315,6 +315,12 @@
   line-height: 1.38;
   letter-spacing: normal;
 }
+/* The words of this button take the room that the design button needs. */
+@media (max-width: 1360px) {
+  html:is([lang="ru"], [lang="uk"]) .site-guide span {
+    display: none;
+  }
+}
 @media (max-width: 1100px) {
   .site-top .row {
     gap: 6px;
