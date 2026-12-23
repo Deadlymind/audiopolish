@@ -314,7 +314,7 @@ html.dark .cut-studio {
 }
 .cut-studio .cut-options {
   display: grid;
-  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-columns: minmax(min-content, 1fr);
   grid-auto-flow: column;
   background: var(--bg);
   border: 1px solid var(--line);

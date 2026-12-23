@@ -225,3 +225,20 @@ html:not([lang="en"]) header:has(.ld-lang) [data-slot="button"][data-size="lg"]:
 .ld-missing .ld-lang span {
   display: inline;
 }
+
+/* Words in buttons and tabs stay whole in every language: a button is as wide as its longest word, and a tab has its name on one line, as in English. */
+html:not([lang="en"]) :where(button:not([aria-label]), .btn, [data-slot="tabs-trigger"], [data-slot="button"]) {
+  min-width: min-content;
+  overflow-wrap: break-word;
+  hyphens: manual;
+}
+html:not([lang="en"]) [data-slot="tabs-list"] > [data-slot="tabs-trigger"] {
+  flex-basis: auto;
+  min-width: max-content;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+html:not([lang="en"]) :where(label, summary, nav a) {
+  overflow-wrap: break-word;
+  hyphens: manual;
+}
