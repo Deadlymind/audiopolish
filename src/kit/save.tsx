@@ -1,5 +1,6 @@
 "use client";
 // Downloads, and what to do next with the file.
+import { locale } from "../i18n";
 import { type App, takersOf } from "./apps";
 import { sendTo } from "./handoff";
 import { k } from "./i18n";
@@ -28,11 +29,12 @@ export function fileName(title: string, ending: string, fallback = "untitled"): 
   return `${clean || fallback}.${last}`;
 }
 
+/** "4.2 MB", in the language the page shows. Not in the browser's own: until the words have arrived the page is English, and React compares it with what the server wrote. */
 export const readableSize = (bytes: number): string => {
   const units = ["B", "KB", "MB", "GB"];
   const step = Math.min(units.length - 1, bytes < 1000 ? 0 : Math.floor(Math.log10(bytes) / 3));
   const value = bytes / 1000 ** step;
-  return `${value.toLocaleString(undefined, { maximumFractionDigits: step && value < 10 ? 1 : 0 })} ${units[step]}`;
+  return `${value.toLocaleString(`${locale()}-u-nu-latn`, { maximumFractionDigits: step && value < 10 ? 1 : 0 })} ${units[step]}`;
 };
 
 function download(blob: Blob, name: string): void {

@@ -1,5 +1,6 @@
 import { readdirSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { setDictionary } from "../i18n";
 import { answers, appOf, apps, besidesOf, groups, kindsOf, originOf, takersOf } from "./apps";
 import { fromClassic, markOf } from "./classic";
 import { everyKey } from "./commands";
@@ -10,7 +11,7 @@ import { accepts } from "./intake";
 import { Keeper, type News, type Shelf } from "./keep";
 import { matches, printed, type Stroke } from "./keys";
 import { Notes } from "./notes";
-import { fileName } from "./save";
+import { fileName, readableSize } from "./save";
 import { find } from "./search";
 
 const stroke = (key: string, held: Partial<Stroke> = {}): Stroke => ({ key, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, ...held });
@@ -565,6 +566,15 @@ describe("files", () => {
     expect(fileName("Take 1.WAV", "wav")).toBe("Take 1.wav");
     expect(fileName("notes.txt", "pdf")).toBe("notes.txt.pdf");
     expect(fileName("a".repeat(300), "txt").length).toBeLessThan(90);
+  });
+  it("writes sizes in the language of the page, not of the browser", () => {
+    expect([readableSize(999), readableSize(4_200_000), readableSize(42_000_000)]).toEqual(["999 B", "4.2 MB", "42 MB"]);
+    setDictionary("de", {});
+    expect(readableSize(4_200_000)).toBe("4,2 MB");
+    setDictionary("ar", {});
+    expect(readableSize(42_000_000)).toBe("42 MB");
+    setDictionary("en", {});
+    expect(readableSize(4_200_000)).toBe("4.2 MB");
   });
 });
 

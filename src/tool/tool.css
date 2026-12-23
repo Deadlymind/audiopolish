@@ -1240,3 +1240,23 @@ body:has(.bench) {
     overflow-wrap: normal;
   }
 }
+
+/* The smallest phones: three columns of keys and of figures with the long words of other languages */
+@media (max-width: 360px) {
+  .tabs button {
+    padding-inline: 0.2rem;
+    font-size: 0.875rem;
+  }
+  .figures {
+    font-size: 0.875rem;
+  }
+  .figures thead :is(td, th) {
+    font-size: 0.8125rem;
+  }
+  .figures tr > :first-child {
+    padding-inline-start: 0.5rem;
+  }
+  .figures tr > :last-child {
+    padding-inline: 0.375rem 0.5rem;
+  }
+}

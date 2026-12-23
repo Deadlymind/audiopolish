@@ -344,7 +344,8 @@
 }
 .flag strong {
   font-size: 1.1875rem;
-  white-space: nowrap;
+  overflow-wrap: normal;
+  hyphens: manual;
 }
 .flag span {
   color: var(--soft);
